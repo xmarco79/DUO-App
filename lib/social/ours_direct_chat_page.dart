@@ -208,53 +208,19 @@ class _MediaMessageClipper extends CustomClipper<Path> {
 }
 
 class _MessageBubbleClipper extends CustomClipper<Path> {
- final bool isMine;
- final TextDirection textDirection;
- const _MessageBubbleClipper({required this.isMine, required this.textDirection});
+ const _MessageBubbleClipper();
 
  @override
  Path getClip(Size size) {
-  if (size.isEmpty) return Path();
-  final radius = math.min(22.0, math.min(size.height * .5, size.width * .5));
-  final tailHeight = math.min(6.0, size.height * .16);
-  final tailWidth = math.min(13.0, size.width * .24);
-  final bottom = size.height - tailHeight;
-  final tailOnRight = isMine
-   ? textDirection == TextDirection.ltr
-   : textDirection == TextDirection.rtl;
-  final path = Path()..moveTo(radius, 0)
-   ..lineTo(size.width - radius, 0)
-   ..quadraticBezierTo(size.width, 0, size.width, radius)
-   ..lineTo(size.width, bottom - radius);
-
-  if (tailOnRight) {
-   path
-    ..quadraticBezierTo(size.width, bottom, size.width - radius, bottom)
-    ..lineTo(size.width - tailWidth, bottom)
-    ..cubicTo(size.width - tailWidth * .35, bottom, size.width - tailWidth * .08, size.height, size.width, size.height)
-    ..cubicTo(size.width - .5, size.height - tailHeight * .2, size.width - tailWidth * .28, bottom, size.width - tailWidth, bottom)
-    ..lineTo(radius, bottom)
-    ..quadraticBezierTo(0, bottom, 0, bottom - radius)
-    ..lineTo(0, radius)
-    ..quadraticBezierTo(0, 0, radius, 0);
-  } else {
-   path
-    ..lineTo(size.width, bottom - radius)
-    ..quadraticBezierTo(size.width, bottom, size.width - radius, bottom)
-    ..lineTo(tailWidth, bottom)
-    ..cubicTo(tailWidth * .35, bottom, tailWidth * .08, size.height, 0, size.height)
-    ..cubicTo(.5, size.height - tailHeight * .2, tailWidth * .28, bottom, tailWidth, bottom)
-    ..lineTo(radius, bottom)
-    ..quadraticBezierTo(0, bottom, 0, bottom - radius)
-    ..lineTo(0, radius)
-    ..quadraticBezierTo(0, 0, radius, 0);
-  }
-  return path..close();
+  if(size.isEmpty)return Path();
+  final radius=math.min(22.0,math.min(size.height*.5,size.width*.5));
+  return Path()..addRRect(RRect.fromRectAndRadius(
+   Offset.zero&size,Radius.circular(radius),
+  ));
  }
 
  @override
- bool shouldReclip(covariant _MessageBubbleClipper oldClipper) =>
-  oldClipper.isMine != isMine || oldClipper.textDirection != textDirection;
+ bool shouldReclip(covariant _MessageBubbleClipper oldClipper)=>false;
 }
 
 class _OursUnifiedMessageSurface extends StatelessWidget {
@@ -291,7 +257,7 @@ class _OursUnifiedMessageSurface extends StatelessWidget {
    child:isVisual
     ?ClipRRect(borderRadius:BorderRadius.circular(16),child:content)
     :PhysicalShape(
-      clipper:_MessageBubbleClipper(isMine:isMine,textDirection:Directionality.of(context)),
+      clipper:_MessageBubbleClipper(),
       color:Colors.transparent,
       elevation:3.6,
       shadowColor:(isMine?skin.accent:Colors.black).withValues(alpha:isMine ? .16 : .26),
@@ -1551,7 +1517,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          if(isReplySwipeable&&_draggingReplyMessageId==m['id'].toString())
           Positioned(left:swipeSign>0?5:null,right:swipeSign<0?5:null,child:Opacity(opacity:(_replyDragOffset/58).clamp(0.0,1.0).toDouble(),child:Transform.scale(scale:(.72+(_replyDragOffset/58).clamp(0.0,1.0).toDouble()*.28),child:Icon(Icons.reply_rounded,color:skin.accent,size:22)))),
          Transform.translate(offset:Offset((_draggingReplyMessageId==m['id'].toString()?_replyDragOffset*swipeSign:0),0),child:Padding(padding:const EdgeInsets.fromLTRB(0,3,0,5),child:Align(widthFactor:1.0,alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:mine?CrossAxisAlignment.end:CrossAxisAlignment.start,children:[if(m['reply_to']!=null&&messages.any((r)=>r['id'].toString()==m['reply_to'].toString()))Builder(builder:(context){final original=messages.firstWhere((r)=>r['id'].toString()==m['reply_to'].toString());final originalType=(original['message_type']??'text').toString();
-         final originalBody=original['file_name']?.toString().isNotEmpty==true?original['file_name'].toString():originalType=='image'?t('صورة','Photo'):originalType=='video'?t('مقطع فيديو','Video'):originalType=='audio'?t('رسالة صوتية','Voice message'):originalType=='sticker'?t('ملصق','Sticker'):(original['body']??'').toString();return InkWell(onTap:()=>_jumpToMessage(original['id'].toString()),borderRadius:BorderRadius.circular(10),child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.of(ctx).size.width*.70),margin:const EdgeInsets.only(bottom:4),padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.68),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(original['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),Text(originalBody,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:11))])));}),PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper(isMine:mine,textDirection:Directionality.of(ctx))),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
+         final originalBody=original['file_name']?.toString().isNotEmpty==true?original['file_name'].toString():originalType=='image'?t('صورة','Photo'):originalType=='video'?t('مقطع فيديو','Video'):originalType=='audio'?t('رسالة صوتية','Voice message'):originalType=='sticker'?t('ملصق','Sticker'):(original['body']??'').toString();return InkWell(onTap:()=>_jumpToMessage(original['id'].toString()),borderRadius:BorderRadius.circular(10),child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.of(ctx).size.width*.70),margin:const EdgeInsets.only(bottom:4),padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.68),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(original['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),Text(originalBody,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:11))])));}),PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper()),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
          constraints:BoxConstraints(minWidth:0,maxWidth:MediaQuery.of(context).size.width*.78),padding:isOutlinedMedia?EdgeInsets.zero: (isVisualMessage?const EdgeInsets.all(2):const EdgeInsets.fromLTRB(14,10,14,12)),
          decoration:BoxDecoration(color:isVisualMessage?Colors.transparent:(highlightedMessageId==m['id'].toString()?Color.lerp(skin.accent,skin.mine,.55):(mine?skin.mine:skin.partner)),border:Border.all(color:highlightedMessageId==m['id'].toString()?skin.accent:(isOutlinedMedia?const Color(0xFFB9B4C6).withValues(alpha:.58):(mine?skin.accent.withValues(alpha:.20):_lavender.withValues(alpha:.14))),width:highlightedMessageId==m['id'].toString()?1.5:(isOutlinedMedia ? .8 : (isVisualMessage ? 0 : .55))),borderRadius:isOutlinedMedia?BorderRadius.circular(18):(isVisualMessage?BorderRadius.circular(15):null)),
          child:IntrinsicWidth(child:Column(crossAxisAlignment:CrossAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
