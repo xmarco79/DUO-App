@@ -1753,14 +1753,14 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
  }
  @override void dispose(){player.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
-  final playing=state.data==PlayerState.playing;return Container(width:250,padding:const EdgeInsets.symmetric(vertical:3),child:Row(mainAxisSize:MainAxisSize.min,children:[
-   IconButton(onPressed:loading?null:_toggle,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:42,height:42),icon:loading?SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2,color:widget.skin.accent)):Icon(playing?Icons.pause_circle_filled:Icons.play_circle_fill,color:widget.skin.accent,size:36)),
+  final playing=state.data==PlayerState.playing;return Container(width:218,padding:const EdgeInsets.symmetric(vertical:1),child:Row(mainAxisSize:MainAxisSize.min,children:[
+   IconButton(onPressed:loading?null:_toggle,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:loading?SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:1.8,color:widget.skin.accent)):Icon(playing?Icons.pause_rounded:Icons.play_arrow_rounded,color:widget.skin.accent,size:24)),
    Expanded(child:StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,durationSnap){
     final duration=durationSnap.data??Duration.zero;return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,posSnap){
      final position=posSnap.data??Duration.zero;final progress=duration.inMilliseconds==0?0.0:(position.inMilliseconds/duration.inMilliseconds).clamp(0.0,1.0);
      return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      LayoutBuilder(builder:(ctx,limits)=>GestureDetector(onTapDown:(e){final x=(e.localPosition.dx/limits.maxWidth).clamp(0.0,1.0);if(duration>Duration.zero)player.seek(Duration(milliseconds:(duration.inMilliseconds*x).round()));},child:SizedBox(width:limits.maxWidth,height:26,child:CustomPaint(painter:_VoiceWavePainter(widget.skin.accent,progress))))),
-      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(position),style:TextStyle(color:widget.skin.accent,fontSize:10)),Text(_time(duration),style:TextStyle(color:widget.skin.accent.withValues(alpha:.65),fontSize:10))])
+      LayoutBuilder(builder:(ctx,limits)=>GestureDetector(onTapDown:(e){final x=(e.localPosition.dx/limits.maxWidth).clamp(0.0,1.0);if(duration>Duration.zero)player.seek(Duration(milliseconds:(duration.inMilliseconds*x).round()));},child:SizedBox(width:limits.maxWidth,height:20,child:CustomPaint(painter:_VoiceWavePainter(widget.skin.accent,progress))))),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(position),style:TextStyle(color:widget.skin.accent,fontSize:9.5)),Text(_time(duration),style:TextStyle(color:widget.skin.accent.withValues(alpha:.65),fontSize:9.5))])
      ]);
     });
    })),
@@ -1983,7 +1983,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       final date=DateTime.tryParse(row['created_at']?.toString()??'')?.toLocal();
       final previous=i+1<rows.length?DateTime.tryParse(rows[rows.length-2-i]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
-      final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous).abs()>=const Duration(minutes:5);
+      final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous).abs()>const Duration(minutes:5);
       return Column(children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_selfDate(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
        if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_selfTime(row['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
