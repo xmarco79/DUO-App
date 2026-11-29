@@ -789,9 +789,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(_){}
   return null;
  }
- Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews}) async{
+ Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
   if(bytes.isEmpty)return;if(bytes.length>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-  final mime=_mime(name);if(mime.isEmpty){_show(t('نوع الملف غير مدعوم','Unsupported file type'));return;}setState(()=>uploading=true);
+  final mime=_mime(name);if(mime.isEmpty){_show(t('نوع الملف غير مدعوم','Unsupported file type'));return;}if(showUploading)setState(()=>uploading=true);
   final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
   final path=widget.conversationId+'/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
   try{
@@ -800,7 +800,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    catch(_){await db.storage.from(_bucket).remove([path]);rethrow;}
   }catch(e){
    try{await _queueMedia(bytes,name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
-  }finally{if(mounted)setState(()=>uploading=false);}
+  }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
  Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
@@ -1160,7 +1160,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  Future<void> _sendRecording() async{
   final r=recorder;if(r==null||!recording)return;recordingTimer?.cancel();recordingStartedAt=null;recordingElapsed=Duration.zero;setState((){sending=true;recording=false;});String? p;
   try{p=await r.stop();if(p==null)throw Exception('Recording unavailable');final f=File(p);if(!await f.exists())throw Exception('Recording not found');
-   await _upload(await f.readAsBytes(),'voice_'+DateTime.now().millisecondsSinceEpoch.toString()+'.m4a','audio');
+   await _upload(await f.readAsBytes(),'voice_'+DateTime.now().millisecondsSinceEpoch.toString()+'.m4a','audio',showUploading:false);
   }catch(e){_show(t('تعذر إرسال التسجيل: $e','Could not send recording: $e'));}
   finally{recordingTimer?.cancel();recordingStartedAt=null;recordingElapsed=Duration.zero;if(p!=null&&await File(p).exists())await File(p).delete();if(mounted)setState((){sending=false;recordingPath=null;});}
  }
@@ -1978,10 +1978,10 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
- Future<void> _uploadSelf(Uint8List bytes,String name,String type)async{
+ Future<void> _uploadSelf(Uint8List bytes,String name,String type,{bool showUploading=true})async{
   if(bytes.isEmpty)return;if(bytes.length>100*1024*1024){_notice(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
   final mime=_selfMime(name);if(mime.isEmpty){_notice(t('نوع الملف غير مدعوم','Unsupported file type'));return;}
-  setState(()=>uploading=true);
+  if(showUploading)setState(()=>uploading=true);
   final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
   final path='self/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
   try{
@@ -1992,7 +1992,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
     if(mounted)setState(()=>replyTo=null);_bottom();
    }catch(_){await db.storage.from('ours-direct-media').remove([path]);rethrow;}
   }catch(_){_notice(t('تعذر رفع المرفق. حاول مجددًا.','Could not upload attachment. Try again.'));}
-  finally{if(mounted)setState(()=>uploading=false);}
+  finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
  Future<void> _pickImage({bool sticker=false})async{
   try{
@@ -2029,7 +2029,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  Future<void> _stopRecording({bool send=true})async{
   final r=recorder;if(r==null||!recording)return;recordingTimer?.cancel();recordingStartedAt=null;recordingElapsed=Duration.zero;
   String? path;
-  try{path=await r.stop();if(send&&path!=null){final file=File(path);if(await file.exists())await _uploadSelf(await file.readAsBytes(),'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio');}}
+  try{path=await r.stop();if(send&&path!=null){final file=File(path);if(await file.exists())if(mounted)setState(()=>sending=true);await _uploadSelf(await file.readAsBytes(),'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio',showUploading:false);}}
   catch(_){_notice(t('تعذر إرسال التسجيل','Could not send recording'));}
   finally{if(path!=null){try{final file=File(path);if(await file.exists())await file.delete();}catch(_){}}
    if(mounted)setState((){recording=false;recordingPath=null;});}
