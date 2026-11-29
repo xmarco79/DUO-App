@@ -45,11 +45,20 @@ jobs:
 
           text = settings.read_text()
           kotlin_dsl = settings.suffix == ".kts"
-          mirror = (
-              'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          mirrors = (
+              [
+                  'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }',
+                  'maven { url = uri("https://maven.aliyun.com/repository/central/") }',
+                  'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }',
+              ]
               if kotlin_dsl else
-              "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
+              [
+                  "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }",
+                  "maven { url 'https://maven.aliyun.com/repository/central/' }",
+                  "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }",
+              ]
           )
+          mirror_block = "\\n        ".join(mirrors)
 
           def add_mirror(block_name, source):
               match = re.search(r"\b" + re.escape(block_name) + r"\s*\{", source)
@@ -65,13 +74,13 @@ jobs:
                       depth -= 1
                   i += 1
               block = source[match.start():i]
-              if "maven-central.storage-download.googleapis.com" in block:
+              if "maven.aliyun.com/repository/central" in block:
                   return source, False
               repos = re.search(r"repositories\s*\{", block)
               if not repos:
                   return source, False
               insert_at = match.start() + repos.end()
-              return source[:insert_at] + "\n        " + mirror + source[insert_at:], True
+              return source[:insert_at] + "\n        " + mirror_block + source[insert_at:], True
 
           changed = False
           for block_name in ("pluginManagement", "dependencyResolutionManagement"):
