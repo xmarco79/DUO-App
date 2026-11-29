@@ -1552,21 +1552,18 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
           else if(type=='image')FutureBuilder<String>(future:_signed(path),builder:(c,s){
-           if(s.hasError)return Text(t('تعذر تحميل الصورة','Could not load image'),style:TextStyle(color:skin.accent));
-           if(!s.hasData)return SizedBox(width:190,height:125,child:Center(child:CircularProgressIndicator(color:skin.accent)));
+           if(s.hasError)return Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر تحميل الصورة','Could not load image'),style:TextStyle(color:skin.accent)));
+           if(!s.hasData)return ClipRRect(borderRadius:BorderRadius.circular(18),child:Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:Icon(Icons.photo_outlined,color:skin.accent.withValues(alpha:.5),size:26))));
+           final url=s.data!;
            return GestureDetector(
-            onTap:()=>_openImageActions(s.data!,messageId:m['id'].toString()),
-            child:ClipRRect(
-             borderRadius:BorderRadius.circular(18),
-             child:ConstrainedBox(
-              constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
-              child:Image.network(
-               s.data!,
-               fit:BoxFit.contain,
-               errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Image unavailable'),style:TextStyle(color:skin.accent))),
-              ),
+            onTap:()=>_openImageActions(url,messageId:m['id'].toString()),
+            child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
+             constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+             child:Image.network(url,fit:BoxFit.contain,
+              frameBuilder:(context,child,frame,wasSynchronouslyLoaded)=>frame==null&&!wasSynchronouslyLoaded?Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:Icon(Icons.photo_outlined,color:skin.accent.withValues(alpha:.5),size:26))):AnimatedOpacity(opacity:frame==null?0:1,duration:const Duration(milliseconds:180),child:child),
+              errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Image unavailable'),style:TextStyle(color:skin.accent))),
              ),
-            ),
+            )),
            );
           })
           else if(type=='file')InkWell(onTap:()=>_downloadFile(path,name:m['file_name']?.toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[
