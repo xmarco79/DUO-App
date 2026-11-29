@@ -2032,7 +2032,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   try{path=await r.stop();if(send&&path!=null){final file=File(path);if(await file.exists())if(mounted)setState(()=>sending=true);await _uploadSelf(await file.readAsBytes(),'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio',showUploading:false);}}
   catch(_){_notice(t('تعذر إرسال التسجيل','Could not send recording'));}
   finally{if(path!=null){try{final file=File(path);if(await file.exists())await file.delete();}catch(_){}}
-   if(mounted)setState((){recording=false;recordingPath=null;});}
+   if(mounted)setState((){recording=false;recordingPath=null;sending=false;});}
  }
  Future<String> _signedSelf(String path){
   final old=urls[path];if(old!=null)return old;
