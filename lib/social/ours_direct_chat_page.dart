@@ -1602,7 +1602,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      ]):Column(mainAxisSize:MainAxisSize.min,children:[
       if(downloading)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:LinearProgressIndicator(value:downloadProgress,color:skin.accent,minHeight:2)),
       if(partnerTyping)Padding(padding:const EdgeInsetsDirectional.fromSTEB(16,0,16,6),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(t('يكتب الآن…','Typing…'),style:TextStyle(color:skin.accent,fontSize:11,fontStyle:FontStyle.italic)))),
-      if(replyTo!=null)Container(margin:const EdgeInsets.fromLTRB(12,0,12,6),padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(12)),child:Row(children:[Icon(Icons.reply,color:skin.accent,size:18),const SizedBox(width:8),Expanded(child:Text((replyTo!['file_name']??(replyTo!['message_type']=='image'?t('صورة','Photo'):replyTo!['message_type']=='video'?t('مقطع فيديو','Video'):replyTo!['message_type']=='audio'?t('رسالة صوتية','Voice message'):replyTo!['body']??'')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),IconButton(onPressed:()=>setState(()=>replyTo=null),icon:const Icon(Icons.close,size:17))])),
+      if(replyTo!=null)Padding(padding:const EdgeInsets.fromLTRB(12,0,12,6),child:Row(children:[Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),const SizedBox(width:8),Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(12,5,5,5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Text((replyTo!['file_name']??(replyTo!['message_type']=='image'?t('صورة','Photo'):replyTo!['message_type']=='video'?t('مقطع فيديو','Video'):replyTo!['message_type']=='audio'?t('رسالة صوتية','Voice message'):replyTo!['body']??'')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:const Icon(Icons.close,size:16))]))])),
       Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
       if(recording)IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent,size:22)),
       if(recording)Expanded(child:Container(
@@ -1793,17 +1793,14 @@ class _OursAiPageState extends State<OursAiPage>{
      decoration:_oursGlassPanelDecoration(skin),
      child:Column(mainAxisSize:MainAxisSize.min,children:[
       if(replyToMessage!=null)
-       Container(
-        margin:const EdgeInsets.fromLTRB(4,0,4,7),
-        padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),
-        decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),
-        child:Row(children:[
-         Icon(Icons.reply_rounded,color:skin.accent,size:18),
-         const SizedBox(width:8),
+       Padding(padding:const EdgeInsets.fromLTRB(4,0,4,7),child:Row(children:[
+        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
+        const SizedBox(width:8),
+        Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(12,5,5,5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Row(children:[
          Expanded(child:Text(replyToMessage!['content']??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),
-         IconButton(onPressed:()=>setState(()=>replyToMessage=null),icon:const Icon(Icons.close,size:17)),
-        ]),
-       ),
+         IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyToMessage=null),icon:const Icon(Icons.close,size:16)),
+        ])))
+       ])),
       Row(children:[
       Expanded(child:TextField(controller:input,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(isDense:true,hintText:t('اسأل OURS AI…','Ask OURS AI…'),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
       const SizedBox(width:5),IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),onPressed:sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:sending?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_rounded))
@@ -2297,17 +2294,14 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
            child: LinearProgressIndicator(color: skin.accent, minHeight: 2),
           ),
          if (replyTo != null)
-          Container(
-           margin: const EdgeInsets.fromLTRB(6, 0, 6, 7),
-           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-           decoration: BoxDecoration(color: skin.bg.withValues(alpha:.72), borderRadius: BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),
-           child: Row(children: [
-            Icon(Icons.reply, color: skin.accent, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: skin.accent, fontSize: 12))),
-            IconButton(onPressed: () => setState(() => replyTo = null), icon: const Icon(Icons.close, size: 17)),
-           ]),
-          ),
+          Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 7), child: Row(children: [
+           Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
+           const SizedBox(width:8),
+           Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(12,5,5,5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Row(children:[
+            Expanded(child:Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: skin.accent, fontSize: 12))),
+            IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed: () => setState(() => replyTo = null), icon: const Icon(Icons.close, size: 16)),
+           ])))
+          ])),
          Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
