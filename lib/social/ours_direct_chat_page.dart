@@ -1888,7 +1888,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  }
  Future<void> _load()async{
   try{
-   final data=await db.from('ours_self_messages').select().order('created_at');
+   final data=await db.from('ours_self_messages').select().order('created_at',ascending:true);
    if(mounted)setState(()=>rows..clear()..addAll(List<Map<String,dynamic>>.from(data)));
   }catch(_){_notice(t('تعذر تحميل الرسائل المحفوظة. تحقق من الاتصال.','Could not load saved messages. Check your connection.'));}
   finally{if(mounted)setState(()=>loading=false);}
