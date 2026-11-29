@@ -1774,6 +1774,7 @@ class _OursAiPageState extends State<OursAiPage>{
      final m=messages[i],mine=m['role']=='user',date=DateTime.tryParse(m['created_at']??'')?.toLocal(),previous=i>0?DateTime.tryParse(messages[i-1]['created_at']??'')?.toLocal():null;
      final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
      final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous)>const Duration(minutes:5);
+     final aiReplySwipeSign=mine?(Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0):(Directionality.of(c)==ui.TextDirection.rtl?-1.0:1.0);
      return Column(children:[
       if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_dateLabel(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
       if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_time(m['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
@@ -1801,6 +1802,10 @@ class _OursAiPageState extends State<OursAiPage>{
           children: [
            GestureDetector(
             onLongPress: () => setState(() => replyToMessage = Map<String, String>.from(m)),
+            onHorizontalDragEnd: (details) {
+             final velocity=(details.primaryVelocity??0)*aiReplySwipeSign;
+             if(velocity>350)setState(()=>replyToMessage=Map<String,String>.from(m));
+            },
             child: _OursUnifiedMessageSurface(
              skin: skin,
              isMine: mine,
@@ -2089,6 +2094,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       final previous=i+1<rows.length?DateTime.tryParse(rows[rows.length-2-i]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
       final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous).abs()>const Duration(minutes:5);
+      final selfReplySwipeSign=Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0;
       return Column(children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_selfDate(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
        if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_selfTime(row['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
@@ -2138,6 +2144,10 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
            children: [
             GestureDetector(
              onLongPress: () => _noteActions(row),
+             onHorizontalDragEnd: (details) {
+              final velocity=(details.primaryVelocity??0)*selfReplySwipeSign;
+              if(velocity>350)setState(()=>replyTo=row);
+             },
              child: _OursUnifiedMessageSurface(
               skin: skin,
               isMine: true,
