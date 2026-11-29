@@ -72,243 +72,125 @@ class _ChatAtmospherePainter extends CustomPainter {
   if(size.isEmpty)return;
   final rect=Offset.zero&size;
   final accent=skin.accent;
-  final palette=Color.lerp(skin.bg,skin.partner,.52)!;
+  final mid=Color.lerp(skin.bg,skin.partner,.42)!;
   canvas.drawRect(rect,Paint()..shader=LinearGradient(
    begin:Alignment.topLeft,end:Alignment.bottomRight,
-   colors:[skin.bg,palette,skin.bg],
+   colors:[Color.lerp(skin.bg,accent,.12)!,mid,skin.bg],
+   stops:const [0,.48,1],
   ).createShader(rect));
-  void glow(Offset center,double radius,Color color,double opacity){
-   canvas.drawCircle(center,radius,Paint()..shader=RadialGradient(colors:[color.withValues(alpha:opacity),color.withValues(alpha:0)]).createShader(Rect.fromCircle(center:center,radius:radius)));
-  }
-  void heart(Offset c,double r,Color color){
-   final p=Path()..moveTo(c.dx,c.dy+r*.42)
-    ..cubicTo(c.dx-r*.95,c.dy-r*.12,c.dx-r*.58,c.dy-r*.86,c.dx,c.dy-r*.38)
-    ..cubicTo(c.dx+r*.58,c.dy-r*.86,c.dx+r*.95,c.dy-r*.12,c.dx,c.dy+r*.42)..close();
-   canvas.drawPath(p,Paint()..color=color);
-  }
-  void flower(Offset c,double r,Color color,{Color center=const Color(0xFFFFD98B)}){
-   for(var k=0;k<6;k++){
-    canvas.save();canvas.translate(c.dx,c.dy);canvas.rotate(k*math.pi/3);
-    canvas.drawOval(Rect.fromCenter(center:Offset(0,-r*.62),width:r*.55,height:r*.88),Paint()..color=color);
-    canvas.restore();
-   }
-   canvas.drawCircle(c,r*.22,Paint()..color=center);
-  }
-  void fir(Offset c,double h,Color color){
-   final trunk=Rect.fromCenter(center:Offset(c.dx,c.dy+h*.32),width:h*.055,height:h*.55);
-   canvas.drawRect(trunk,Paint()..color=Color.lerp(color,Colors.black,.28)!);
-   for(var tier=0;tier<4;tier++){
-    final y=c.dy-h*.48+tier*h*.27;
-    final w=h*(.30+tier*.10);
-    final p=Path()..moveTo(c.dx,y)..lineTo(c.dx-w,y+h*.30)..quadraticBezierTo(c.dx,y+h*.23,c.dx+w,y+h*.30)..close();
-    canvas.drawPath(p,Paint()..color=Color.lerp(color,Colors.black,tier*.055)!);
-   }
-  }
-  void cloud(Offset c,double w,double h,Color color){
-   final p=Path()..addOval(Rect.fromCenter(center:Offset(c.dx-w*.22,c.dy),width:w*.55,height:h))
-    ..addOval(Rect.fromCenter(center:Offset(c.dx,c.dy-h*.14),width:w*.62,height:h*1.2))
-    ..addOval(Rect.fromCenter(center:Offset(c.dx+w*.22,c.dy),width:w*.55,height:h))
-    ..addRect(Rect.fromLTRB(c.dx-w*.4,c.dy-h*.1,c.dx+w*.4,c.dy+h*.38));
-   canvas.drawPath(p,Paint()..color=color);
-  }
-  void star(Offset c,double r,Color color){
-   final p=Path()..moveTo(c.dx,c.dy-r)..quadraticBezierTo(c.dx+r*.18,c.dy-r*.18,c.dx+r,c.dy)
-    ..quadraticBezierTo(c.dx+r*.18,c.dy+r*.18,c.dx,c.dy+r)
-    ..quadraticBezierTo(c.dx-r*.18,c.dy+r*.18,c.dx-r,c.dy)
-    ..quadraticBezierTo(c.dx-r*.18,c.dy-r*.18,c.dx,c.dy-r)..close();
-   canvas.drawPath(p,Paint()..color=color);
-  }
-  void hill(double y,Color color,double amplitude,double phase){
-   final p=Path()..moveTo(0,size.height*y)
-    ..cubicTo(size.width*.22,size.height*(y-amplitude),size.width*.72,size.height*(y+amplitude*.55),size.width,size.height*(y-amplitude*.2))
-    ..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
-   canvas.drawPath(p,Paint()..color=color);
-  }
-  // Atmospheric lighting is stronger at the edges so message text remains clear.
-  glow(Offset(size.width*.16,size.height*.12),size.width*.55,accent,.075);
-  glow(Offset(size.width*.88,size.height*.82),size.width*.52,skin.partner,.09);
 
+  void glow(Alignment center,double radius,Color color,double opacity){
+   final c=Offset(size.width*(center.x+1)/2,size.height*(center.y+1)/2);
+   canvas.drawCircle(c,size.width*radius,Paint()..shader=RadialGradient(
+    colors:[color.withValues(alpha:opacity),color.withValues(alpha:0)],
+   ).createShader(Rect.fromCircle(center:c,radius:size.width*radius)));
+  }
+  void dot(Offset p,double radius,double opacity){
+   canvas.drawCircle(p,radius,Paint()..color=accent.withValues(alpha:opacity));
+  }
+  void heart(Offset c,double s,double opacity){
+   final p=Path()..moveTo(c.dx,c.dy+s*.42)
+    ..cubicTo(c.dx-s*.95,c.dy-s*.12,c.dx-s*.58,c.dy-s*.86,c.dx,c.dy-s*.38)
+    ..cubicTo(c.dx+s*.58,c.dy-s*.86,c.dx+s*.95,c.dy-s*.12,c.dx,c.dy+s*.42)..close();
+   canvas.drawPath(p,Paint()..color=accent.withValues(alpha:opacity));
+  }
+  void petal(Offset c,double s,double angle,double opacity){
+   canvas.save();canvas.translate(c.dx,c.dy);canvas.rotate(angle);
+   canvas.drawOval(Rect.fromCenter(center:Offset(0,-s*.55),width:s*.48,height:s),Paint()..color=accent.withValues(alpha:opacity));
+   canvas.restore();
+  }
+
+  // Soft color blooms sit behind the conversation rather than competing with it.
+  glow(const Alignment(-.9,-.95),.78,accent,.13);
+  glow(const Alignment(.95,.92),.72,skin.mine,.10);
+  glow(const Alignment(.15,-.05),.62,skin.partner,.075);
+
+  // Instagram-DM-inspired theme motifs: small, sparse and mostly near the edges.
   switch(skin.id){
-   case 'forest':
-    glow(Offset(size.width*.52,size.height*.58),size.width*.65,const Color(0xFF4E9871),.12);
-    hill(.70,const Color(0xFF09251B).withValues(alpha:.58),.12,.1);
-    hill(.83,const Color(0xFF071811).withValues(alpha:.62),.09,.4);
-    for(var layer=0;layer<3;layer++){
-     final y=size.height*(.52+layer*.18);
-     final h=size.height*(.32+layer*.08);
-     final shade=[const Color(0xFF26533B),const Color(0xFF153B2B),const Color(0xFF0A2118)][layer].withValues(alpha:.43+layer*.08);
-     for(var i=0;i<10;i++){
-      final x=size.width*((i*127+layer*43)%997)/997;
-      fir(Offset(x,y),h*(.72+((i*5)%5)*.12),shade);
-     }
-    }
-    // Soft fog bands between the forest silhouettes.
-    for(var band=0;band<3;band++){
-     final y=size.height*(.48+band*.13);
-     canvas.drawRect(Rect.fromLTRB(0,y,size.width,y+size.height*.045),Paint()..shader=LinearGradient(colors:[Colors.white.withValues(alpha:.015),const Color(0xFF9ACFB2).withValues(alpha:.055),Colors.white.withValues(alpha:.012)]).createShader(Rect.fromLTRB(0,y,size.width,y+size.height*.045)));
-    }
-    for(var i=0;i<34;i++){
-     final x=size.width*((i*53)%997)/997,y=size.height*(.77+((i*19)%20)/100);
-     final leaf=Path()..moveTo(x,y)..quadraticBezierTo(x-size.width*.035,y-size.height*.025,x-size.width*.018,y-size.height*.055)..quadraticBezierTo(x+size.width*.014,y-size.height*.04,x,y)..close();
-     canvas.drawPath(leaf,Paint()..color=const Color(0xFF79B68A).withValues(alpha:.12));
+   case 'love':
+    for(var i=0;i<9;i++){
+     final x=size.width*((i*137+31)%997)/997;
+     final y=size.height*((i*173+71)%991)/991;
+     heart(Offset(x,y),size.width*(.012+(i%3)*.004),.10+(i%2)*.025);
     }
     break;
    case 'wildflower':
-    hill(.73,const Color(0xFF263B2D).withValues(alpha:.35),.10,.3);
-    hill(.86,const Color(0xFF16291F).withValues(alpha:.55),.08,.6);
-    for(var i=0;i<44;i++){
-     final x=size.width*((i*71)%997)/997,y=size.height*(.65+((i*37)%34)/100),h=size.height*(.055+((i*13)%15)/100);
-     canvas.drawLine(Offset(x,y),Offset(x-size.width*.008,y-h),Paint()..color=const Color(0xFF8CB17C).withValues(alpha:.22)..strokeWidth=1.3);
-     if(i%2==0)canvas.drawOval(Rect.fromCenter(center:Offset(x+size.width*.012,y-h*.52),width:size.width*.027,height:h*.24),Paint()..color=const Color(0xFF75A77C).withValues(alpha:.18));
-     flower(Offset(x-size.width*.008,y-h),3.5+(i%5)*.8,[const Color(0xFFE8C9F7),const Color(0xFFFFD4A1),const Color(0xFFFFBFD7),const Color(0xFFC9DDFF)][i%4].withValues(alpha:.42));
+   case 'meadow':
+   case 'lavender':
+   case 'sakura':
+    for(var i=0;i<13;i++){
+     final x=size.width*((i*83+29)%997)/997;
+     final y=size.height*((i*149+43)%991)/991;
+     final s=size.width*(.009+(i%3)*.003);
+     for(var k=0;k<4;k++)petal(Offset(x,y),s,k*math.pi/2,.10+(i%3)*.018);
+     dot(Offset(x,y),s*.20,.16);
     }
-    break;
-   case 'love':
-    glow(Offset(size.width*.5,size.height*.4),size.width*.75,const Color(0xFFBD4778),.10);
-    for(var i=0;i<26;i++){
-     final x=size.width*((i*113)%997)/997,y=size.height*((i*157)%991)/991,r=8.0+(i%6)*5;
-     heart(Offset(x,y),r,accent.withValues(alpha:.10+(i%4)*.018));
-    }
-    for(var i=0;i<30;i++){
-     final x=size.width*((i*59)%991)/991,y=size.height*((i*89)%997)/997;
-     canvas.save();canvas.translate(x,y);canvas.rotate(i*.61);
-     canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:5+(i%3)*2,height:12+(i%4)*3),Paint()..color=const Color(0xFFEFA0C2).withValues(alpha:.20));
-     canvas.restore();
-    }
-    for(var i=0;i<8;i++)star(Offset(size.width*((i*139)%997)/997,size.height*((i*79)%991)/991),3.5,accent.withValues(alpha:.28));
     break;
    case 'starlight':
-    glow(Offset(size.width*.76,size.height*.18),size.width*.25,const Color(0xFFFFE8B2),.18);
-    final moon=Offset(size.width*.77,size.height*.17);
-    canvas.drawCircle(moon,size.width*.095,Paint()..color=const Color(0xFFFFE9B9).withValues(alpha:.22));
-    canvas.drawCircle(Offset(moon.dx+size.width*.04,moon.dy-size.width*.025),size.width*.086,Paint()..color=skin.bg);
-    final constellation=[Offset(.12,.15),Offset(.27,.29),Offset(.41,.19),Offset(.56,.34),Offset(.73,.27),Offset(.89,.12),Offset(.81,.52),Offset(.58,.59)];
-    final line=Paint()..color=accent.withValues(alpha:.19)..strokeWidth=1.0;
-    for(var i=0;i<constellation.length-1;i++){final a=constellation[i],b=constellation[i+1];canvas.drawLine(Offset(a.dx*size.width,a.dy*size.height),Offset(b.dx*size.width,b.dy*size.height),line);}
-    for(var i=0;i<120;i++){
-     final x=size.width*((i*71)%997)/997,y=size.height*((i*137)%991)/991;
-     final r=1.0+(i%4)*.7;canvas.drawCircle(Offset(x,y),r,Paint()..color=const Color(0xFFDCE7FF).withValues(alpha:.18+(i%3)*.04));
-     if(i%11==0)star(Offset(x,y),r*2.4,accent.withValues(alpha:.27));
-    }
-    for(final p in constellation)star(Offset(p.dx*size.width,p.dy*size.height),3.4,accent.withValues(alpha:.32));
-    break;
-   case 'winter':
-    hill(.78,const Color(0xFF8AC7E5).withValues(alpha:.10),.10,.2);
-    hill(.88,const Color(0xFFB5DDF0).withValues(alpha:.12),.08,.5);
-    for(var i=0;i<42;i++){
-     final x=size.width*((i*83)%997)/997,y=size.height*((i*149)%991)/991,r=3.0+(i%6)*2.0;
-     for(var arm=0;arm<6;arm++){final a=arm*math.pi/3;canvas.drawLine(Offset(x,y),Offset(x+math.cos(a)*r,y+math.sin(a)*r),Paint()..color=accent.withValues(alpha:.23)..strokeWidth=1.0);}
+   case 'violet_night':
+   case 'ours':
+    for(var i=0;i<46;i++){
+     final x=size.width*((i*71+19)%997)/997;
+     final y=size.height*((i*137+53)%991)/991;
+     dot(Offset(x,y),.65+(i%3)*.45,.10+(i%4)*.018);
     }
     break;
-   case 'coffee':
-    glow(Offset(size.width*.76,size.height*.24),size.width*.33,const Color(0xFFD29A5D),.10);
-    final cup=RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(size.width*.76,size.height*.26),width:size.width*.23,height:size.height*.12),const Radius.circular(14));
-    canvas.drawRRect(cup,Paint()..color=const Color(0xFFD6B48B).withValues(alpha:.18));
-    canvas.drawRRect(cup,Paint()..color=accent.withValues(alpha:.38)..style=PaintingStyle.stroke..strokeWidth=1.5);
-    canvas.drawCircle(Offset(size.width*.88,size.height*.26),size.width*.04,Paint()..color=accent.withValues(alpha:.22)..style=PaintingStyle.stroke..strokeWidth=2);
-    for(var i=0;i<4;i++){
-     final steam=Path()..moveTo(size.width*(.68+i*.035),size.height*.18)..cubicTo(size.width*(.65+i*.035),size.height*.13,size.width*(.73+i*.035),size.height*.09,size.width*(.69+i*.035),size.height*.04);
-     canvas.drawPath(steam,Paint()..color=accent.withValues(alpha:.20)..style=PaintingStyle.stroke..strokeWidth=2.1);
-    }
-    for(var i=0;i<36;i++){
-     final x=size.width*((i*67)%997)/997,y=size.height*((i*127)%991)/991;
-     canvas.save();canvas.translate(x,y);canvas.rotate(i*.62);
-     canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:7+(i%4)*2,height:12+(i%3)*3),Paint()..color=accent.withValues(alpha:.10));
+   case 'forest':
+   case 'tropical':
+    for(var i=0;i<11;i++){
+     final x=size.width*((i*97+13)%997)/997;
+     final y=size.height*((i*163+37)%991)/991;
+     canvas.save();canvas.translate(x,y);canvas.rotate((i%5-2)*.28);
+     final leaf=Path()..moveTo(0,0)
+      ..quadraticBezierTo(size.width*.018,-size.width*.035,size.width*.052,-size.width*.012)
+      ..quadraticBezierTo(size.width*.02,size.width*.014,0,0)..close();
+     canvas.drawPath(leaf,Paint()..color=accent.withValues(alpha:.11));
      canvas.restore();
-    }
-    break;
-   case 'meadow':
-    hill(.76,const Color(0xFF395A2C).withValues(alpha:.20),.10,.3);
-    hill(.87,const Color(0xFF1D3521).withValues(alpha:.42),.08,.7);
-    for(var i=0;i<70;i++){
-     final x=size.width*((i*37)%997)/997,y=size.height*(.67+((i*17)%31)/100),h=size.height*(.025+((i*11)%10)/100);
-     canvas.drawLine(Offset(x,y),Offset(x+math.sin(i*.7)*size.width*.018,y-h),Paint()..color=accent.withValues(alpha:.19)..strokeWidth=1.4);
-    }
-    for(var i=0;i<26;i++){final x=size.width*((i*79)%997)/997,y=size.height*(.72+((i*13)%25)/100);flower(Offset(x,y-size.height*.04),4+(i%3),const Color(0xFFFFE6B7).withValues(alpha:.28));}
-    break;
-   case 'clear_sky':
-    glow(Offset(size.width*.78,size.height*.19),size.width*.27,const Color(0xFFFFE3A5),.12);
-    for(var i=0;i<9;i++){final x=size.width*(.08+i*.13),y=size.height*(.16+(i%4)*.11);cloud(Offset(x,y),size.width*(.14+(i%3)*.035),size.height*.055,Colors.white.withValues(alpha:.075));}
-    hill(.74,const Color(0xFF456E91).withValues(alpha:.08),.06,.5);
-    break;
-   case 'lavender':
-    hill(.84,const Color(0xFF3C2B50).withValues(alpha:.24),.08,.2);
-    for(var i=0;i<36;i++){
-     final x=size.width*((i*73)%997)/997,y=size.height*(.86+((i*19)%12)/100),h=size.height*(.10+((i*7)%13)/100);
-     canvas.drawLine(Offset(x,y),Offset(x-size.width*.01,y-h),Paint()..color=const Color(0xFF728B5A).withValues(alpha:.23)..strokeWidth=1.3);
-     for(var j=0;j<6;j++){final fy=y-h+j*h*.13;canvas.drawOval(Rect.fromCenter(center:Offset(x-size.width*.008,fy),width:6,height:11),Paint()..color=const Color(0xFFB9A2D5).withValues(alpha:.30));}
     }
     break;
    case 'sea':
-    glow(Offset(size.width*.52,size.height*.55),size.width*.55,const Color(0xFF3DC6D1),.11);
-    for(var layer=0;layer<6;layer++){
-     final y=size.height*(.50+layer*.075);
-     final wave=Path()..moveTo(0,y)..cubicTo(size.width*.22,y-size.height*.05,size.width*.62,y+size.height*.04,size.width,y-size.height*.035)..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
-     canvas.drawPath(wave,Paint()..color=Color.lerp(const Color(0xFF117A9C),const Color(0xFF05283B),layer/6)!.withValues(alpha:.11+layer*.025));
-     final highlight=Path()..moveTo(size.width*.08,y)..quadraticBezierTo(size.width*.42,y-size.height*.025,size.width*.75,y+size.height*.01);
-     canvas.drawPath(highlight,Paint()..color=accent.withValues(alpha:.16)..style=PaintingStyle.stroke..strokeWidth=1.5);
-    }
-    for(var i=0;i<22;i++){final x=size.width*((i*83)%997)/997,y=size.height*((i*137)%991)/991;canvas.drawCircle(Offset(x,y),2+(i%4),Paint()..color=accent.withValues(alpha:.09));}
-    break;
-   case 'tropical':
-    glow(Offset(size.width*.75,size.height*.20),size.width*.35,const Color(0xFFFFD27E),.10);
-    for(var i=0;i<24;i++){
-     final x=size.width*((i*61)%997)/997,y=size.height*((i*113)%991)/991;
-     canvas.save();canvas.translate(x,y);canvas.rotate((i%9-4)*.22);
-     final leaf=Path()..moveTo(0,0)..quadraticBezierTo(size.width*.04,-size.height*.07,size.width*.12,-size.height*.018)..quadraticBezierTo(size.width*.05,size.height*.018,0,0);
-     canvas.drawPath(leaf,Paint()..color=accent.withValues(alpha:.15));
-     canvas.drawLine(Offset.zero,Offset(size.width*.10,-size.height*.015),Paint()..color=accent.withValues(alpha:.12)..strokeWidth=1);
-     canvas.restore();
-    }
-    for(var layer=0;layer<4;layer++){final p=Path()..moveTo(0,size.height*(.56+layer*.08))..cubicTo(size.width*.2,size.height*(.48+layer*.08),size.width*.68,size.height*(.63+layer*.07),size.width,size.height*(.53+layer*.08))..lineTo(size.width,size.height)..lineTo(0,size.height)..close();canvas.drawPath(p,Paint()..color=const Color(0xFF168F85).withValues(alpha:.055+layer*.018));}
-    break;
-   case 'aurora':
-    glow(Offset(size.width*.5,size.height*.25),size.width*.55,const Color(0xFF58D4B5),.12);
-    for(var i=0;i<5;i++){
-     final p=Path()..moveTo(-size.width*.12,size.height*(.12+i*.09))
-      ..cubicTo(size.width*.2,size.height*(.02+i*.11),size.width*.57,size.height*(.45+i*.08),size.width*1.12,size.height*(.11+i*.14));
-     canvas.drawPath(p,Paint()..color=[accent,const Color(0xFF70BCEB),const Color(0xFF66E0B9),const Color(0xFF9D83D8),const Color(0xFF4FA9C7)][i].withValues(alpha:.13)..style=PaintingStyle.stroke..strokeWidth=24.0+i*9.0..maskFilter=const MaskFilter.blur(BlurStyle.normal,16));
-    }
-    for(var i=0;i<55;i++){final x=size.width*((i*71)%997)/997,y=size.height*((i*137)%991)/991;star(Offset(x,y),1.8+(i%3),accent.withValues(alpha:.16));}
-    break;
+   case 'clear_sky':
    case 'sunset':
-    glow(Offset(size.width*.78,size.height*.18),size.width*.28,const Color(0xFFFFB46C),.18);
-    canvas.drawCircle(Offset(size.width*.78,size.height*.19),size.width*.14,Paint()..color=const Color(0xFFFFC27C).withValues(alpha:.16));
-    hill(.66,const Color(0xFF6B3D3A).withValues(alpha:.18),.09,.1);
-    hill(.78,const Color(0xFF3C252B).withValues(alpha:.26),.08,.6);
-    for(var i=0;i<7;i++){final y=size.height*(.25+i*.045);canvas.drawLine(Offset(size.width*.65,y),Offset(size.width*.91,y),Paint()..color=accent.withValues(alpha:.10)..strokeWidth=1.2);}
-    break;
-   case 'sakura':
-    glow(Offset(size.width*.25,size.height*.15),size.width*.32,const Color(0xFFFFB5D4),.10);
-    for(var i=0;i<3;i++){
-     final branch=Path()..moveTo(size.width*(.04+i*.08),size.height*(.08+i*.13))..quadraticBezierTo(size.width*.35,size.height*(.22+i*.11),size.width*.68,size.height*(.06+i*.18))..quadraticBezierTo(size.width*.85,size.height*(.13+i*.14),size.width*.97,size.height*(.29+i*.11));
-     canvas.drawPath(branch,Paint()..color=const Color(0xFF6E465D).withValues(alpha:.24)..style=PaintingStyle.stroke..strokeWidth=3.0);
-    }
-    for(var i=0;i<45;i++){
-     final x=size.width*((i*83)%997)/997,y=size.height*((i*137)%991)/991;
-     canvas.save();canvas.translate(x,y);canvas.rotate(i*.41);
-     canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:6+(i%3)*2,height:12+(i%4)*2),Paint()..color=const Color(0xFFFFC6DF).withValues(alpha:.26));
-     canvas.restore();
+   case 'aurora':
+    for(var i=0;i<4;i++){
+     final y=size.height*(.18+i*.20);
+     final p=Path()..moveTo(-size.width*.05,y)
+      ..quadraticBezierTo(size.width*.28,y-size.height*.025,size.width*.52,y)
+      ..quadraticBezierTo(size.width*.78,y+size.height*.025,size.width*1.05,y-size.height*.005);
+     canvas.drawPath(p,Paint()..color=accent.withValues(alpha:.075)..style=PaintingStyle.stroke..strokeWidth:1.2);
     }
     break;
-   case 'violet_night':
-    glow(Offset(size.width*.74,size.height*.22),size.width*.3,const Color(0xFF9C80E5),.11);
-    for(var i=0;i<65;i++){final x=size.width*((i*73)%997)/997,y=size.height*((i*139)%991)/991;star(Offset(x,y),1.5+(i%3)*.8,accent.withValues(alpha:.20));}
-    final moon=Offset(size.width*.72,size.height*.20);canvas.drawCircle(moon,size.width*.09,Paint()..color=accent.withValues(alpha:.16));
-    break;
-   case 'ours':
-    for(var i=0;i<6;i++){
-     final r=size.width*(.18+i*.10);
-     canvas.drawOval(Rect.fromCenter(center:Offset(size.width*.52,size.height*.48),width:r*2,height:r*.72),Paint()..color=accent.withValues(alpha:.09-i*.009)..style=PaintingStyle.stroke..strokeWidth=1.0+i*.3);
+   case 'winter':
+    for(var i=0;i<12;i++){
+     final x=size.width*((i*89+17)%997)/997;
+     final y=size.height*((i*151+61)%991)/991;
+     final c=Offset(x,y),r=size.width*(.006+(i%3)*.002);
+     for(var k=0;k<3;k++){
+      final a=k*math.pi/3;
+      canvas.drawLine(Offset(c.dx-math.cos(a)*r,c.dy-math.sin(a)*r),Offset(c.dx+math.cos(a)*r,c.dy+math.sin(a)*r),Paint()..color=accent.withValues(alpha:.13)..strokeWidth:1);
+     }
     }
-    for(var i=0;i<48;i++){final x=size.width*((i*67)%997)/997,y=size.height*((i*131)%991)/991;star(Offset(x,y),1.4+(i%3)*.6,accent.withValues(alpha:.19));}
+    break;
+   case 'coffee':
+    for(var i=0;i<9;i++){
+     final x=size.width*((i*113+47)%997)/997;
+     final y=size.height*((i*157+23)%991)/991;
+     canvas.drawOval(Rect.fromCenter(center:Offset(x,y),width:size.width*.012,height:size.width*.024),Paint()..color=accent.withValues(alpha:.09));
+    }
     break;
   }
-  // Gentle edge shading improves contrast for the chat without hiding artwork.
-  canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.13),Colors.transparent,Colors.black.withValues(alpha:.22)]).createShader(rect));
+
+  // A restrained vignette keeps text and controls readable on every theme.
+  canvas.drawRect(rect,Paint()..shader=LinearGradient(
+   begin:Alignment.topCenter,end:Alignment.bottomCenter,
+   colors:[Colors.black.withValues(alpha:.12),Colors.transparent,Colors.black.withValues(alpha:.16)],
+   stops:const [0,.48,1],
+  ).createShader(rect));
  }
+
  @override
- bool shouldRepaint(covariant _ChatAtmospherePainter oldDelegate)=>oldDelegate.skin.id!=skin.id;
+ bool shouldRepaint(covariant _ChatAtmospherePainter oldDelegate)=>
+  oldDelegate.skin.id!=skin.id;
 }
 class _RoundedMediaMessageClipper extends CustomClipper<Path> {
  const _RoundedMediaMessageClipper();
