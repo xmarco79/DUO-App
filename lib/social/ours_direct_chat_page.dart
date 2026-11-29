@@ -1576,7 +1576,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
          ]))
-        ))))),
+        )))))),
          if(mine && m['local_pending']==true)
           PositionedDirectional(start:MediaQuery.of(ctx).size.width*.22-16,bottom:20,child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent))),
          if(mine && m['read_at']!=null)
