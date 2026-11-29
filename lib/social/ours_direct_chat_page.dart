@@ -157,7 +157,7 @@ class _ChatAtmospherePainter extends CustomPainter {
      final p=Path()..moveTo(-size.width*.05,y)
       ..quadraticBezierTo(size.width*.28,y-size.height*.025,size.width*.52,y)
       ..quadraticBezierTo(size.width*.78,y+size.height*.025,size.width*1.05,y-size.height*.005);
-     canvas.drawPath(p,Paint()..color=accent.withValues(alpha:.075)..style=PaintingStyle.stroke..strokeWidth:1.2);
+     canvas.drawPath(p,Paint()..color=accent.withValues(alpha:.075)..style=PaintingStyle.stroke..strokeWidth=1.2);
     }
     break;
    case 'winter':
@@ -167,7 +167,7 @@ class _ChatAtmospherePainter extends CustomPainter {
      final c=Offset(x,y),r=size.width*(.006+(i%3)*.002);
      for(var k=0;k<3;k++){
       final a=k*math.pi/3;
-      canvas.drawLine(Offset(c.dx-math.cos(a)*r,c.dy-math.sin(a)*r),Offset(c.dx+math.cos(a)*r,c.dy+math.sin(a)*r),Paint()..color=accent.withValues(alpha:.13)..strokeWidth:1);
+      canvas.drawLine(Offset(c.dx-math.cos(a)*r,c.dy-math.sin(a)*r),Offset(c.dx+math.cos(a)*r,c.dy+math.sin(a)*r),Paint()..color=accent.withValues(alpha:.13)..strokeWidth=1);
      }
     }
     break;
