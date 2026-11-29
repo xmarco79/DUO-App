@@ -93,6 +93,60 @@ jobs:
           print("Added Google-hosted Maven Central mirror before the default repositories.")
           PY
 
+      - name: Resolve Google Services plugin directly from Google Maven
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/settings.gradle.kts")
+          kotlin_dsl = settings.exists()
+          if not kotlin_dsl:
+              settings = Path("android/settings.gradle")
+          if not settings.exists():
+              raise SystemExit("Android settings.gradle was not generated")
+          text = settings.read_text()
+          if "com.google.gms:google-services:" in text:
+              print("Google Services plugin resolution rule already exists.")
+              raise SystemExit(0)
+          start = text.find("pluginManagement")
+          if start < 0:
+              raise SystemExit("pluginManagement block is missing")
+          brace = text.find("{", start)
+          depth = 1
+          end = brace + 1
+          while end < len(text) and depth:
+              if text[end] == "{":
+                  depth += 1
+              elif text[end] == "}":
+                  depth -= 1
+              end += 1
+          if depth:
+              raise SystemExit("Unbalanced pluginManagement block")
+          if kotlin_dsl:
+              rule = '''
+              resolutionStrategy {
+                  eachPlugin {
+                      if (requested.id.id == "com.google.gms.google-services") {
+                          useModule("com.google.gms:google-services:${requested.version}")
+                      }
+                  }
+              }
+              '''
+          else:
+              rule = '''
+              resolutionStrategy {
+                  eachPlugin {
+                      if (requested.id.id == 'com.google.gms.google-services') {
+                          useModule("com.google.gms:google-services:${requested.version}")
+                      }
+                  }
+              }
+              '''
+          text = text[:brace + 1] + rule + text[brace + 1:]
+          settings.write_text(text)
+          print("Configured direct Google Maven module resolution for Google Services.")
+          PY
+
       - name: Configure Firebase Android app
         shell: bash
         run: |
