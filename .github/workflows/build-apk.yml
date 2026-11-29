@@ -58,7 +58,7 @@ jobs:
                   "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }",
               ]
           )
-          mirror_block = "\\n        ".join(mirrors)
+          mirror_block = "\n        ".join(mirrors)
 
           def add_mirror(block_name, source):
               match = re.search(r"\b" + re.escape(block_name) + r"\s*\{", source)
