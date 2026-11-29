@@ -1821,9 +1821,23 @@ class _OursAiPageState extends State<OursAiPage>{
      margin:const EdgeInsets.fromLTRB(10,5,10,8),
      padding:const EdgeInsets.fromLTRB(9,10,9,9),
      decoration:_oursGlassPanelDecoration(skin),
-     child:Row(children:[
+     child:Column(mainAxisSize:MainAxisSize.min,children:[
+      if(replyToMessage!=null)
+       Container(
+        margin:const EdgeInsets.fromLTRB(4,0,4,7),
+        padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),
+        decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),
+        child:Row(children:[
+         Icon(Icons.reply_rounded,color:skin.accent,size:18),
+         const SizedBox(width:8),
+         Expanded(child:Text(replyToMessage!['content']??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),
+         IconButton(onPressed:()=>setState(()=>replyToMessage=null),icon:const Icon(Icons.close,size:17)),
+        ]),
+       ),
+      Row(children:[
       Expanded(child:TextField(controller:input,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(isDense:true,hintText:t('اسأل OURS AI…','Ask OURS AI…'),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
       const SizedBox(width:5),IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),onPressed:sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:sending?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_rounded))
+      ])
      ])))
    ]))
   ]));
