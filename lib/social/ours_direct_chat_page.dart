@@ -2206,7 +2206,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
            child: Row(children: [
             Icon(Icons.reply, color: skin.accent, size: 18),
             const SizedBox(width: 8),
-            Expanded(child: Text((replyTo!['body'] ?? replyTo!['file_name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: skin.accent, fontSize: 12))),
+            Expanded(child: Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: skin.accent, fontSize: 12))),
             IconButton(onPressed: () => setState(() => replyTo = null), icon: const Icon(Icons.close, size: 17)),
            ]),
           ),
