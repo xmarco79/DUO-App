@@ -208,52 +208,25 @@ class _MediaMessageClipper extends CustomClipper<Path> {
 }
 
 class _MessageBubbleClipper extends CustomClipper<Path> {
- const _MessageBubbleClipper({required this.tailOnLeft});
- final bool tailOnLeft;
+ const _MessageBubbleClipper();
 
  @override
  Path getClip(Size size) {
-  final w=size.width,h=size.height;
-  if(w<=0||h<=0)return Path();
-  // Reserve a real strip for the tail so the message body never collapses.
-  final tailWidth=math.min(12.0,math.max(8.0,w*.12));
-  final left=tailOnLeft?tailWidth:0.0;
-  final right=tailOnLeft?w:w-tailWidth;
-  final bodyWidth=math.max(1.0,right-left);
-  final radius=math.min(22.0,math.min(h*.5,bodyWidth*.5));
-  final body=Path()..addRRect(RRect.fromRectAndRadius(
-   Rect.fromLTRB(left,0,right,h),Radius.circular(radius),
+  if(size.isEmpty)return Path();
+  final radius=math.min(22.0,math.min(size.height*.5,size.width*.5));
+  return Path()..addRRect(RRect.fromRectAndRadius(
+   Offset.zero&size,Radius.circular(radius),
   ));
-  // A compact curved tail, unioned with the rounded body. It stays inside
-  // the clip bounds and cannot cut into short messages.
-  final tailHeight=math.min(13.0,h*.38);
-  final tail=Path();
-  if(tailOnLeft){
-   tail.moveTo(left+math.min(radius*.35,5.0),h-tailHeight*.72);
-   tail.cubicTo(left-tailWidth*.08,h-tailHeight*.30,tailWidth*.12,h-tailHeight*.08,0,h);
-   tail.cubicTo(tailWidth*.42,h,left+tailWidth*.34,h-tailHeight*.18,left+tailWidth*.78,h-tailHeight*.52);
-   tail.close();
-  }else{
-   tail.moveTo(right-math.min(radius*.35,5.0),h-tailHeight*.72);
-   tail.cubicTo(right+tailWidth*.08,h-tailHeight*.30,w-tailWidth*.12,h-tailHeight*.08,w,h);
-   tail.cubicTo(w-tailWidth*.42,h,right-tailWidth*.34,h-tailHeight*.18,right-tailWidth*.78,h-tailHeight*.52);
-   tail.close();
-  }
-  return Path.combine(PathOperation.union,body,tail);
  }
 
  @override
- bool shouldReclip(covariant _MessageBubbleClipper oldClipper)=>
-  oldClipper.tailOnLeft!=tailOnLeft;
+ bool shouldReclip(covariant _MessageBubbleClipper oldClipper)=>false;
 }
 
 class _OursUnifiedMessageSurface extends StatelessWidget {
  final _ChatSkin skin; final bool isMine,isVisual; final Widget child;
  const _OursUnifiedMessageSurface({required this.skin,required this.isMine,required this.child,this.isVisual=false});
  @override Widget build(BuildContext context){
-  final tailOnLeft=isMine
-   ?Directionality.of(context)==ui.TextDirection.rtl
-   :Directionality.of(context)==ui.TextDirection.ltr;
   final base=isMine?skin.mine:skin.partner;
   final bubbleGradient=LinearGradient(
    begin:Alignment.topLeft,end:Alignment.bottomRight,
@@ -284,7 +257,7 @@ class _OursUnifiedMessageSurface extends StatelessWidget {
    child:isVisual
     ?ClipRRect(borderRadius:BorderRadius.circular(16),child:content)
     :PhysicalShape(
-      clipper:_MessageBubbleClipper(tailOnLeft:tailOnLeft),
+      clipper:_MessageBubbleClipper(),
       color:Colors.transparent,
       elevation:3.6,
       shadowColor:(isMine?skin.accent:Colors.black).withValues(alpha:isMine ? .16 : .26),
@@ -1542,7 +1515,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
         child:Stack(clipBehavior:Clip.none,alignment:AlignmentDirectional.centerStart,children:[
          if(isReplySwipeable&&_draggingReplyMessageId==m['id'].toString())
           Positioned(left:swipeSign>0?5:null,right:swipeSign<0?5:null,child:Opacity(opacity:(_replyDragOffset/58).clamp(0.0,1.0).toDouble(),child:Transform.scale(scale:(.72+(_replyDragOffset/58).clamp(0.0,1.0).toDouble()*.28),child:Icon(Icons.reply_rounded,color:skin.accent,size:22)))),
-         Transform.translate(offset:Offset((_draggingReplyMessageId==m['id'].toString()?_replyDragOffset*swipeSign:0),0),child:Padding(padding:const EdgeInsets.fromLTRB(0,7,0,25),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper(tailOnLeft:mine?Directionality.of(context)==ui.TextDirection.rtl:Directionality.of(context)==ui.TextDirection.ltr)),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
+         Transform.translate(offset:Offset((_draggingReplyMessageId==m['id'].toString()?_replyDragOffset*swipeSign:0),0),child:Padding(padding:const EdgeInsets.fromLTRB(0,7,0,25),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper()),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
          constraints:BoxConstraints(minWidth:isOutlinedMedia||isVisualMessage?0:72,maxWidth:MediaQuery.of(context).size.width*.78),padding:isOutlinedMedia?EdgeInsets.zero: (isVisualMessage?const EdgeInsets.all(2):const EdgeInsets.fromLTRB(14,10,14,12)),
          decoration:BoxDecoration(color:isVisualMessage?Colors.transparent:(highlightedMessageId==m['id'].toString()?Color.lerp(skin.accent,skin.mine,.55):(mine?skin.mine:skin.partner)),border:Border.all(color:highlightedMessageId==m['id'].toString()?skin.accent:(isOutlinedMedia?const Color(0xFFB9B4C6).withValues(alpha:.58):(mine?skin.accent.withValues(alpha:.20):_lavender.withValues(alpha:.14))),width:highlightedMessageId==m['id'].toString()?1.5:(isOutlinedMedia ? .8 : (isVisualMessage ? 0 : .55))),borderRadius:isOutlinedMedia?BorderRadius.circular(18):(isVisualMessage?BorderRadius.circular(15):null)),
          child:IntrinsicWidth(child:Column(crossAxisAlignment:CrossAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
