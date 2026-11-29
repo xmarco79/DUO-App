@@ -648,28 +648,26 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }finally{_syncingOutbox=false;}
  }
  Future<void> _load() async{
+  List<Map<String,dynamic>> cachedRows=<Map<String,dynamic>>[];
   try{
    final prefs=await SharedPreferences.getInstance();
-   // Load hide records BEFORE showing cached messages so deleted-for-me notes never flash.
+   // Resolve server-side hide records before any cached content can be displayed.
    final hidden=await db.from('ours_direct_message_hides').select('message_id').eq('user_id',uid).timeout(const Duration(seconds:6));
    hiddenIds..clear()..addAll(hidden.map((r)=>r['message_id'].toString()));
    final cached=prefs.getString(_chatCacheKey);
    if(cached!=null){
     try{
-     final rows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList().where((m)=>!hiddenIds.contains(m['id'].toString())).toList();
-     final queued=await _readOutbox();
-     final combined=<String,Map<String,dynamic>>{};
-     for(final row in rows){combined[row['id'].toString()]=row;}
-     for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))combined[row['id'].toString()]=row;}
-     if(mounted)setState((){messages..clear()..addAll(combined.values);messages.sort(_compareMessages);loading=false;});
-    }catch(_){}
+     cachedRows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    }catch(_){cachedRows=<Map<String,dynamic>>[];}
    }
+   // Do not render the cache before the authoritative server query completes:
+   // otherwise a message deleted while this chat was closed briefly reappears.
    final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:8));
    final ordered=List<Map<String,dynamic>>.from(rows).where((m)=>!hiddenIds.contains(m['id'].toString())).toList()..sort(_compareMessages);
    final queued=await _readOutbox();final merged=<String,Map<String,dynamic>>{};
    for(final row in ordered){merged[row['id'].toString()]=row;}
-   for(final row in queued){merged[row['id'].toString()]=row;}
-   if(!mounted)return;setState((){messages..clear()..addAll(merged.values);loading=false;});
+   for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
+   if(!mounted)return;setState((){messages..clear()..addAll(merged.values);messages.sort(_compareMessages);loading=false;});
    await _persistChatCache();await _syncPendingText();await _syncPendingMedia();await _cacheRecentMedia();
    try{final pins=await db.from('ours_direct_message_pins').select('message_id').eq('user_id',uid).eq('conversation_id',widget.conversationId);if(mounted)setState(()=>pinnedMessageIds..clear()..addAll(pins.map((r)=>r['message_id'].toString())));}catch(_){}
    await db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});
@@ -677,8 +675,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(e){
    final queued=await _readOutbox();
    if(mounted){
-    if(queued.isNotEmpty){setState(()=>messages.removeWhere((m)=>m['local_pending']==true));setState(()=>messages.addAll(queued));messages.sort(_compareMessages);}
-    setState(()=>loading=false);_bottom();
+    final fallback=<String,Map<String,dynamic>>{};
+    for(final row in cachedRows){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
+    for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
+    setState((){messages..clear()..addAll(fallback.values);messages.sort(_compareMessages);loading=false;});
+    _bottom();
     if(messages.isEmpty)_show(t('لا توجد رسائل محفوظة على هذا الجهاز بعد.','No messages have been saved on this device yet.'));
    }
   }
