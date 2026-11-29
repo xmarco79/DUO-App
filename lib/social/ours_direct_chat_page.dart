@@ -1540,10 +1540,13 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              ]),
             )
             :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
-             ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Container(width:220,height:145,color:skin.partner,child:Stack(fit:StackFit.expand,children:[
-              if(m['mime_type']?.toString().startsWith('video/')==true)ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Container(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.accent.withValues(alpha:.30),skin.partner.withValues(alpha:.88),skin.mine.withValues(alpha:.55)])))) else ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.cover,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
-              Container(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)]))),
-              Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),const SizedBox(height:8),Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)])
+             ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
+              if(m['mime_type']?.toString().startsWith('video/')==true)
+               _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
+              else
+               ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
+              Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
+              Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),const SizedBox(height:8),Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)]))))
              ]))))
              :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
@@ -2201,6 +2204,31 @@ class _PreviewStrokePainter extends CustomPainter{
  @override bool shouldRepaint(covariant _PreviewStrokePainter old)=>old.strokes!=strokes;
 }
 
+
+class _TemporaryVideoAspectPreview extends StatefulWidget {
+ final String url;final Color accent;
+ const _TemporaryVideoAspectPreview({required this.url,required this.accent});
+ @override State<_TemporaryVideoAspectPreview> createState()=>_TemporaryVideoAspectPreviewState();
+}
+class _TemporaryVideoAspectPreviewState extends State<_TemporaryVideoAspectPreview>{
+ VideoPlayerController? controller;
+ @override void initState(){super.initState();_initialize();}
+ Future<void> _initialize()async{
+  final player=VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  controller=player;
+  try{await player.initialize();await player.pause();if(mounted)setState((){});}
+  catch(_){await player.dispose();if(identical(controller,player))controller=null;if(mounted)setState((){});}
+ }
+ @override void dispose(){controller?.dispose();super.dispose();}
+ @override Widget build(BuildContext context){
+  final player=controller;
+  final ratio=player!=null&&player.value.isInitialized&&player.value.aspectRatio>0?player.value.aspectRatio:16/9;
+  return AspectRatio(aspectRatio:ratio,child:Stack(fit:StackFit.expand,children:[
+   DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[widget.accent.withValues(alpha:.30),const Color(0xFF302A40),widget.accent.withValues(alpha:.18)]))),
+   if(player!=null&&player.value.isInitialized)ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:VideoPlayer(player)),
+  ]));
+ }
+}
 
 class _LibraryVideoPreview extends StatefulWidget {
  final String url;final Color accent;
