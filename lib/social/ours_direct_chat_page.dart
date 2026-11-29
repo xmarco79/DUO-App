@@ -1670,6 +1670,7 @@ class OursAiPage extends StatefulWidget{
 class _OursAiPageState extends State<OursAiPage>{
  final db=Supabase.instance.client,input=TextEditingController(),scroll=ScrollController();
  final messages=<Map<String,String>>[];
+ Map<String,String>? replyToMessage;
  bool sending=false,includeContext=false;String? wallpaperPath;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';String t(String a,String e)=>ar?a:e;
  @override void initState(){super.initState();_restore();_loadAppearance();}
@@ -1701,10 +1702,25 @@ class _OursAiPageState extends State<OursAiPage>{
  }
  Future<void> _send({String? preset,String task='chat'}) async{
   final text=(preset??input.text).trim();if(text.isEmpty||sending)return;
-  setState(()=>sending=true);messages.add({'role':'user','content':text,'created_at':DateTime.now().toIso8601String()});input.clear();_persist();_bottom();
+  final reply = replyToMessage;
+  setState(() {
+   sending = true;
+   messages.add({
+    'role': 'user',
+    'content': text,
+    'created_at': DateTime.now().toIso8601String(),
+    if (reply != null) 'reply_to': reply['content'] ?? '',
+    if (reply != null) 'reply_role': reply['role'] ?? 'assistant',
+   });
+   replyToMessage = null;
+  });
+  input.clear();_persist();_bottom();
   try{
    final ctx=includeContext?await _context():<Map<String,String>>[];
-   final history=(messages.length>12?messages.sublist(messages.length-12):messages).map((m)=>{'role':m['role']??'user','content':m['content']??''}).toList();
+   final history=(messages.length>12?messages.sublist(messages.length-12):messages).map((m)=>({
+    'role':m['role']??'user',
+    'content':((m['reply_to']?.isNotEmpty==true)?'Replying to: ${m['reply_to']}\\n\\n':'')+(m['content']??'')
+   })).toList();
    final r=await db.functions.invoke('ours-ai',body:{'space_id':widget.spaceId,'task':task,'messages':history,'context':ctx});
    final data=r.data is Map?Map<String,dynamic>.from(r.data):<String,dynamic>{};
    if(r.status!=200){final e=data['error']?.toString()??'';if(e=='GEMINI_SETUP_REQUIRED')throw Exception(t('مفتاح الذكاء الاصطناعي غير مضبوط على الخادم.','AI provider key is not configured on the server.'));
