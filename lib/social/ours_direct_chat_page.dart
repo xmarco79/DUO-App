@@ -1992,6 +1992,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_selfDate(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
        if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_selfTime(row['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
        Align(
+        widthFactor: 1.0,
         alignment: AlignmentDirectional.centerEnd,
         child: Column(
          mainAxisSize: MainAxisSize.min,
@@ -2103,7 +2104,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
              ),
             ),
             if (row['local_pending'] == true)
-             PositionedDirectional(start: -16, top: 0, bottom: 0, child: Center(child: SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.6, color: skin.accent)))),
+             PositionedDirectional(end: -16, top: 0, bottom: 0, child: Center(child: SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.6, color: skin.accent)))),
            ],
           ),
          ],
