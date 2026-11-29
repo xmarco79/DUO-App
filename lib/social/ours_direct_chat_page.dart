@@ -1822,29 +1822,86 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
  final player=AudioPlayer();bool loading=false;
  String _time(Duration d)=>'${d.inMinutes.toString().padLeft(2,'0')}:${(d.inSeconds%60).toString().padLeft(2,'0')}';
  Future<void> _toggle() async{
-  if(player.state==PlayerState.playing){await player.pause();return;}setState(()=>loading=true);
-  try{await player.play(UrlSource(await widget.signed(widget.path)));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play. Check your connection')));}
+  if(player.state==PlayerState.playing){await player.pause();return;}
+  setState(()=>loading=true);
+  try{await player.play(UrlSource(await widget.signed(widget.path)));}
+  catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play. Check your connection')));}
   finally{if(mounted)setState(()=>loading=false);}
  }
  @override void dispose(){player.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
-  final playing=state.data==PlayerState.playing;return Container(width:218,padding:const EdgeInsets.symmetric(vertical:1),child:Row(mainAxisSize:MainAxisSize.min,children:[
-   IconButton(onPressed:loading?null:_toggle,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:loading?SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:1.8,color:widget.skin.accent)):Icon(playing?Icons.pause_rounded:Icons.play_arrow_rounded,color:widget.skin.accent,size:24)),
-   Expanded(child:StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,durationSnap){
-    final duration=durationSnap.data??Duration.zero;return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,posSnap){
-     final position=posSnap.data??Duration.zero;final progress=duration.inMilliseconds==0?0.0:(position.inMilliseconds/duration.inMilliseconds).clamp(0.0,1.0);
-     return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      LayoutBuilder(builder:(ctx,limits)=>GestureDetector(onTapDown:(e){final x=(e.localPosition.dx/limits.maxWidth).clamp(0.0,1.0);if(duration>Duration.zero)player.seek(Duration(milliseconds:(duration.inMilliseconds*x).round()));},child:SizedBox(width:limits.maxWidth,height:20,child:CustomPaint(painter:_VoiceWavePainter(widget.skin.accent,progress))))),
-      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(_time(position),style:TextStyle(color:widget.skin.accent,fontSize:9.5)),Text(_time(duration),style:TextStyle(color:widget.skin.accent.withValues(alpha:.65),fontSize:9.5))])
-     ]);
-    });
-   })),
-  ]));
- });
+ @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(
+  stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
+   final playing=state.data==PlayerState.playing;
+   return SizedBox(
+    width:194,
+    child:Row(mainAxisSize:MainAxisSize.min,children:[
+     Material(
+      color:widget.skin.accent.withValues(alpha:.14),
+      shape:CircleBorder(side:BorderSide(color:widget.skin.accent.withValues(alpha:.30),width:.8)),
+      child:InkWell(
+       customBorder:const CircleBorder(),
+       onTap:loading?null:_toggle,
+       child:SizedBox(
+        width:31,height:31,
+        child:Center(
+         child:loading
+          ?SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:1.7,color:widget.skin.accent))
+          :Icon(playing?Icons.pause_rounded:Icons.play_arrow_rounded,color:widget.skin.accent,size:19),
+        ),
+       ),
+      ),
+     ),
+     const SizedBox(width:9),
+     Expanded(child:StreamBuilder<Duration>(
+      stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,durationSnap){
+       final duration=durationSnap.data??Duration.zero;
+       return StreamBuilder<Duration>(
+        stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,posSnap){
+         final position=posSnap.data??Duration.zero;
+         final progress=duration.inMilliseconds==0?0.0:(position.inMilliseconds/duration.inMilliseconds).clamp(0.0,1.0);
+         return Column(
+          mainAxisSize:MainAxisSize.min,
+          crossAxisAlignment:CrossAxisAlignment.stretch,
+          children:[
+           LayoutBuilder(builder:(ctx,limits)=>GestureDetector(
+            behavior:HitTestBehavior.opaque,
+            onTapDown:(e){
+             final x=(e.localPosition.dx/limits.maxWidth).clamp(0.0,1.0);
+             if(duration>Duration.zero)player.seek(Duration(milliseconds:(duration.inMilliseconds*x).round()));
+            },
+            child:SizedBox(
+             width:limits.maxWidth,height:16,
+             child:CustomPaint(painter:_VoiceWavePainter(widget.skin.accent,progress)),
+            ),
+           )),
+           const SizedBox(height:2),
+           Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+            Text(_time(position),style:TextStyle(color:widget.skin.accent,fontSize:9,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()])),
+            Text(_time(duration),style:TextStyle(color:widget.skin.accent.withValues(alpha:.62),fontSize:9,fontFeatures:const [FontFeature.tabularFigures()])),
+           ]),
+          ],
+         );
+        },
+       );
+      },
+     )),
+    ]),
+   );
+  },
+ );
 }
 class _VoiceWavePainter extends CustomPainter{
  final Color accent;final double progress;const _VoiceWavePainter(this.accent,this.progress);
- @override void paint(Canvas canvas,Size size){const count=36;const gap=2.2;final barWidth=(size.width-gap*(count-1))/count;for(var i=0;i<count;i++){final value=(math.sin(i*.67).abs()*.48+math.cos(i*.23).abs()*.38+(i%7)*.025).clamp(.13,.95);final h=size.height*value;final rect=Rect.fromLTWH(i*(barWidth+gap), (size.height-h)/2,barWidth,h);canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(barWidth)),Paint()..color=i/count<progress?accent:accent.withValues(alpha:.35));}}
+ @override void paint(Canvas canvas,Size size){
+  const count=30;const gap=1.65;
+  final barWidth=(size.width-gap*(count-1))/count;
+  for(var i=0;i<count;i++){
+   final value=(math.sin(i*.67).abs()*.48+math.cos(i*.23).abs()*.38+(i%7)*.025).clamp(.16,.94);
+   final h=size.height*value;
+   final rect=Rect.fromLTWH(i*(barWidth+gap),(size.height-h)/2,barWidth,h);
+   canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(barWidth)),Paint()..color:i/count<progress?accent:accent.withValues(alpha:.30));
+  }
+ }
  @override bool shouldRepaint(covariant _VoiceWavePainter old)=>old.progress!=progress||old.accent!=accent;
 }
 
