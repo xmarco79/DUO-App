@@ -1579,7 +1579,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          ]))
         )))))),
          if(mine && m['local_pending']==true)
-          PositionedDirectional(start:MediaQuery.of(ctx).size.width*.22-16,bottom:20,child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent))),
+          PositionedDirectional(end:-16,top:0,bottom:0,child:Center(child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent)))),
          if(mine && m['read_at']!=null)
           PositionedDirectional(end:0,bottom:-15,child:Text(t('تمت المشاهدة','Seen'),style:TextStyle(color:skin.accent.withValues(alpha:.88),fontSize:9,fontWeight:FontWeight.w700))),
        ]),
@@ -1723,7 +1723,7 @@ class _OursAiPageState extends State<OursAiPage>{
      return Column(children:[
       if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_dateLabel(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
       if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_time(m['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
-      Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Stack(clipBehavior:Clip.none,children:[_OursUnifiedMessageSurface(skin:skin,isMine:mine,child:Text(m['content']??'',textAlign:TextAlign.start,style:const TextStyle(height:1.32,fontSize:14.5,color:Colors.white))),if(sending&&mine&&i==messages.length-1)PositionedDirectional(start:-16,top:0,bottom:0,child:Center(child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent))))]))
+      Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Stack(clipBehavior:Clip.none,children:[_OursUnifiedMessageSurface(skin:skin,isMine:mine,child:Text(m['content']??'',textAlign:TextAlign.start,style:const TextStyle(height:1.32,fontSize:14.5,color:Colors.white))),if(sending&&mine&&i==messages.length-1)PositionedDirectional(end:-16,top:0,bottom:0,child:Center(child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent))))]))
      ]);
     })),
     
