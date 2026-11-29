@@ -1777,7 +1777,43 @@ class _OursAiPageState extends State<OursAiPage>{
      return Column(children:[
       if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_dateLabel(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
       if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_time(m['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
-      Align(widthFactor:1.0,alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Stack(clipBehavior:Clip.none,children:[_OursUnifiedMessageSurface(skin:skin,isMine:mine,child:Text(m['content']??'',textAlign:TextAlign.start,style:const TextStyle(height:1.32,fontSize:14.5,color:Colors.white))),if(sending&&mine&&i==messages.length-1)PositionedDirectional(end:-16,top:0,bottom:0,child:Center(child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent))))]))
+      Align(
+       widthFactor: 1.0,
+       alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+         if (m['reply_to']?.isNotEmpty == true)
+          Container(
+           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+           margin: const EdgeInsets.only(bottom: 5),
+           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+           decoration: BoxDecoration(color: skin.partner.withValues(alpha: .82), borderRadius: BorderRadius.circular(13), border: Border.all(color: skin.accent.withValues(alpha: .30), width: .8)),
+           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(t('الرسالة الأصلية', 'Original message'), style: TextStyle(color: skin.accent, fontSize: 9, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(m['reply_to']!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .86), fontSize: 11)),
+           ]),
+          ),
+         Stack(
+          clipBehavior: Clip.none,
+          children: [
+           GestureDetector(
+            onLongPress: () => setState(() => replyToMessage = Map<String, String>.from(m)),
+            child: _OursUnifiedMessageSurface(
+             skin: skin,
+             isMine: mine,
+             child: Text(m['content'] ?? '', textAlign: TextAlign.center, textDirection: Directionality.of(context), style: const TextStyle(height: 1.32, fontSize: 14.5, color: Colors.white)),
+            ),
+           ),
+           if (sending && mine && i == messages.length - 1)
+            PositionedDirectional(end: -16, top: 0, bottom: 0, child: Center(child: SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.6, color: skin.accent)))),
+          ],
+         ),
+        ],
+       ),
+      )
      ]);
     })),
     
