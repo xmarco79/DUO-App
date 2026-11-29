@@ -1261,9 +1261,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12),side:BorderSide(color:skin.accent.withValues(alpha:.20),width:.7)),
    constraints:BoxConstraints.tightFor(width:menuWidth),
    items:[
-    _messageMenuItem('reply',t('رد','Reply'),Icons.reply_rounded),
     _messageMenuItem('copy',t('نسخ','Copy'),Icons.copy_rounded),
     _messageMenuItem('pin',isPinned?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),isPinned?Icons.push_pin_outlined:Icons.push_pin_rounded),
+    _messageMenuItem('reply',t('رد','Reply'),Icons.reply_rounded),
     if(mine&&type=='text')_messageMenuItem('edit',t('تعديل','Edit'),Icons.edit_rounded),
     _messageMenuItem('local',t('حذف لديك','Delete for me'),Icons.delete_outline_rounded,color:Colors.orangeAccent),
     if(mine)_messageMenuItem('everyone',t('حذف لدى الجميع','Delete for everyone'),Icons.delete_forever_rounded,color:Colors.redAccent),
