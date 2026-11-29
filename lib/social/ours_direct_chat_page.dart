@@ -1599,7 +1599,43 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      ]):Column(mainAxisSize:MainAxisSize.min,children:[
       if(downloading)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:LinearProgressIndicator(value:downloadProgress,color:skin.accent,minHeight:2)),
       if(partnerTyping)Padding(padding:const EdgeInsetsDirectional.fromSTEB(16,0,16,6),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(t('يكتب الآن…','Typing…'),style:TextStyle(color:skin.accent,fontSize:11,fontStyle:FontStyle.italic)))),
-      if(replyTo!=null)Padding(padding:const EdgeInsets.fromLTRB(12,0,12,6),child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:20),const SizedBox(width:8),Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(12)),child:Row(children:[Expanded(child:Text((replyTo!['file_name']??replyTo!['body']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:const Icon(Icons.close,size:16))]))])),
+       if (replyTo != null)
+        Padding(
+         padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+         child: Row(
+          children: [
+           Icon(Icons.reply_rounded, color: skin.accent, size: 20),
+           const SizedBox(width: 8),
+           Expanded(
+            child: Container(
+             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+             decoration: BoxDecoration(
+              color: skin.partner,
+              borderRadius: BorderRadius.circular(12),
+             ),
+             child: Row(
+              children: [
+               Expanded(
+                child: Text(
+                 (replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),
+                 maxLines: 1,
+                 overflow: TextOverflow.ellipsis,
+                 style: TextStyle(color: skin.accent, fontSize: 12),
+                ),
+               ),
+               IconButton(
+                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                padding: EdgeInsets.zero,
+                onPressed: () => setState(() => replyTo = null),
+                icon: const Icon(Icons.close, size: 16),
+               ),
+              ],
+             ),
+            ),
+           ),
+          ],
+         ),
+        ),
       Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
       if(recording)IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent,size:22)),
       if(recording)Expanded(child:Container(
@@ -1893,7 +1929,10 @@ class _VoiceWavePainter extends CustomPainter{
    final value=(math.sin(i*.67).abs()*.48+math.cos(i*.23).abs()*.38+(i%7)*.025).clamp(.16,.94);
    final h=size.height*value;
    final rect=Rect.fromLTWH(i*(barWidth+gap),(size.height-h)/2,barWidth,h);
-   canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(barWidth)),Paint()..color:i/count<progress?accent:accent.withValues(alpha:.30));
+   canvas.drawRRect(
+    RRect.fromRectAndRadius(rect, Radius.circular(barWidth)),
+    Paint()..color = (i / count < progress ? accent : accent.withValues(alpha: .30)),
+   );
   }
  }
  @override bool shouldRepaint(covariant _VoiceWavePainter old)=>old.progress!=progress||old.accent!=accent;
