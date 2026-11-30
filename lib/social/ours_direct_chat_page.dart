@@ -1912,13 +1912,27 @@ class _DirectAudioBubble extends StatefulWidget{
  @override State<_DirectAudioBubble> createState()=>_DirectAudioBubbleState();
 }
 class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
- final player=AudioPlayer();bool loading=false;
+ final player=AudioPlayer();bool loading=false,sourceReady=false;Duration totalDuration=Duration.zero;
  String _time(Duration d)=>'${d.inMinutes.toString().padLeft(2,'0')}:${(d.inSeconds%60).toString().padLeft(2,'0')}';
+ @override void initState(){super.initState();_prepareSource();}
+ Future<bool> _prepareSource() async{
+  try{
+   final url=await widget.signed(widget.path);
+   await player.setSource(UrlSource(url));
+   final duration=await player.getDuration();
+   if(mounted)setState(()=>totalDuration=duration??Duration.zero);
+   sourceReady=true;return true;
+  }catch(_){sourceReady=false;return false;}
+ }
  Future<void> _toggle() async{
   if(player.state==PlayerState.playing){await player.pause();return;}
+  if(loading)return;
   setState(()=>loading=true);
-  try{await player.play(UrlSource(await widget.signed(widget.path)));}
-  catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play')));}
+  try{
+   if(!sourceReady&&!await _prepareSource())throw Exception('Audio source unavailable');
+   if(player.state==PlayerState.completed)await player.seek(Duration.zero);
+   await player.resume();
+  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play')));}
   finally{if(mounted)setState(()=>loading=false);}
  }
  @override void dispose(){player.dispose();super.dispose();}
@@ -1927,7 +1941,8 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
    final playing=state.data==PlayerState.playing;
    return SizedBox(width:194,child:Row(mainAxisSize:MainAxisSize.min,children:[
     StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,d){
-     final duration=d.data??Duration.zero;
+     final streamedDuration=d.data??Duration.zero;
+     final duration=streamedDuration>Duration.zero?streamedDuration:totalDuration;
      return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,p){
       final position=p.data??Duration.zero;
       return Text(_time(playing?position:duration),style:TextStyle(color:widget.skin.accent,fontSize:9,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()]));
@@ -1935,7 +1950,8 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
     }),
     const SizedBox(width:7),
     Expanded(child:StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,d){
-     final duration=d.data??Duration.zero;
+     final streamedDuration=d.data??Duration.zero;
+     final duration=streamedDuration>Duration.zero?streamedDuration:totalDuration;
      return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,p){
       final position=p.data??Duration.zero;
       final progress=duration.inMilliseconds==0?0.0:(position.inMilliseconds/duration.inMilliseconds).clamp(0.0,1.0);
