@@ -253,7 +253,7 @@ class _OursUnifiedMessageSurface extends StatelessWidget {
    child:child,
   );
   return Padding(
-   padding:const EdgeInsets.symmetric(vertical:2),
+   padding:const EdgeInsets.symmetric(vertical:.75),
    child:isVisual
     ?ClipRRect(borderRadius:BorderRadius.circular(16),child:content)
     :PhysicalShape(
