@@ -1662,17 +1662,17 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       ]);
      })),
      if(replyTo != null && !recording)
-      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Container(
-       padding:const EdgeInsetsDirectional.fromSTEB(12,8,8,8),decoration:_oursGlassPanelDecoration(skin,radius:18),
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
+       padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
        child:Row(children:[
-        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
-        const SizedBox(width:9),
+        Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
+        const SizedBox(width:7),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),
-         const SizedBox(height:2),
-         Text((replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:12)),
+         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),
+         const SizedBox(height:1),
+         Text((replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)),
         ])),
-        IconButton(constraints:const BoxConstraints.tightFor(width:32,height:32),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:17)),
+        IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
        ]),
       )),
     SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,5,10,8),padding:const EdgeInsets.fromLTRB(9,10,9,9),decoration:_oursGlassPanelDecoration(skin),
@@ -1877,12 +1877,12 @@ class _OursAiPageState extends State<OursAiPage>{
      decoration:_oursGlassPanelDecoration(skin),
      child:Column(mainAxisSize:MainAxisSize.min,children:[
       if(replyToMessage!=null)
-       Padding(padding:const EdgeInsets.fromLTRB(4,0,4,7),child:Row(children:[
-        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
-        const SizedBox(width:8),
-        Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(12,5,5,5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Row(children:[
-         Expanded(child:Text(replyToMessage!['content']??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:12))),
-         IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyToMessage=null),icon:const Icon(Icons.close,size:16)),
+       Padding(padding:const EdgeInsets.fromLTRB(4,0,4,5),child:Row(children:[
+        Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
+        const SizedBox(width:7),
+        Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(9,3,3,3),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
+         Expanded(child:Text(replyToMessage!['content']??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:11,height:1.15))),
+         IconButton(constraints:const BoxConstraints.tightFor(width:26,height:26),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyToMessage=null),icon:Icon(Icons.close,color:skin.accent,size:14)),
         ])))
        ])),
       Row(children:[
@@ -2330,17 +2330,17 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       ]);
      })),
      if(replyTo != null && !recording)
-      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Container(
-       padding:const EdgeInsetsDirectional.fromSTEB(12,8,8,8),decoration:_oursGlassPanelDecoration(skin,radius:18),
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
+       padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
        child:Row(children:[
-        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
-        const SizedBox(width:9),
+        Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
+        const SizedBox(width:7),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),
-         const SizedBox(height:2),
-         Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:12)),
+         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),
+         const SizedBox(height:1),
+         Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)),
         ])),
-        IconButton(constraints:const BoxConstraints.tightFor(width:32,height:32),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:17)),
+        IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
        ]),
       )),
     SafeArea(
