@@ -1659,7 +1659,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
            ]))
           ]))
           else if(type=='audio'&&m['local_pending']==true)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:skin.accent,size:26),const SizedBox(width:9),Text(t('جارٍ إرسال التسجيل','Sending voice message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))])
-          else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,ar:ar)
+          else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,cache:_cachedMediaFile,ar:ar)
           else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
          ]))
@@ -1906,18 +1906,24 @@ class _OursAiPageState extends State<OursAiPage>{
 }
 
 class _DirectAudioBubble extends StatefulWidget{
- final String path;final _ChatSkin skin;final Future<String> Function(String) signed;final bool ar;
- const _DirectAudioBubble({required this.path,required this.skin,required this.signed,required this.ar});
+ final String path;final _ChatSkin skin;final Future<String> Function(String) signed;final Future<File?> Function(String) cache;final bool ar;
+ const _DirectAudioBubble({required this.path,required this.skin,required this.signed,required this.cache,required this.ar});
  @override State<_DirectAudioBubble> createState()=>_DirectAudioBubbleState();
 }
 class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
- final player=AudioPlayer();bool loading=false,sourceReady=false;Duration totalDuration=Duration.zero;
+ final player=AudioPlayer();bool loading=false,sourceReady=false;Duration totalDuration=Duration.zero;String? cachedSourcePath;
  String _time(Duration d)=>'${d.inMinutes.toString().padLeft(2,'0')}:${(d.inSeconds%60).toString().padLeft(2,'0')}';
  @override void initState(){super.initState();player.onDurationChanged.listen((duration){if(mounted&&duration>Duration.zero)setState(()=>totalDuration=duration);});_prepareSource();}
  Future<bool> _prepareSource() async{
   try{
-   final url=await widget.signed(widget.path);
-   await player.setSource(UrlSource(url));
+   final cached=await widget.cache(widget.path);
+   if(cached!=null){
+    cachedSourcePath=cached.path;
+    await player.setSource(DeviceFileSource(cached.path));
+   }else{
+    final url=await widget.signed(widget.path);
+    await player.setSource(UrlSource(url));
+   }
    var duration=await player.getDuration();
    if(duration==null||duration==Duration.zero){await Future<void>.delayed(const Duration(milliseconds:250));duration=await player.getDuration();}
    if(mounted&&duration!=null&&duration>Duration.zero)setState(()=>totalDuration=duration!);
@@ -1935,14 +1941,18 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
     // Starting from stopped/completed must call play with a fresh source;
     // resume() only resumes a paused player and can silently do nothing otherwise.
     await player.stop();
-    final freshUrl=await widget.signed(widget.path);
-    await player.play(UrlSource(freshUrl));
+    if(cachedSourcePath!=null){
+     await player.play(DeviceFileSource(cachedSourcePath!));
+    }else{
+     final freshUrl=await widget.signed(widget.path);
+     await player.play(UrlSource(freshUrl));
+    }
     sourceReady=true;
    }
   }catch(_){sourceReady=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play')));}
   finally{if(mounted)setState(()=>loading=false);}
  }
- @override void didUpdateWidget(covariant _DirectAudioBubble oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path){sourceReady=false;totalDuration=Duration.zero;unawaited(() async {await player.stop();await _prepareSource();}());}}
+ @override void didUpdateWidget(covariant _DirectAudioBubble oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path){sourceReady=false;cachedSourcePath=null;totalDuration=Duration.zero;unawaited(() async {await player.stop();await _prepareSource();}());}}
  @override void dispose(){player.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(
   stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
