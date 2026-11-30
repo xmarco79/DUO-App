@@ -1929,19 +1929,20 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
   if(loading)return;
   setState(()=>loading=true);
   try{
-   if(player.state==PlayerState.completed){
+   if(player.state==PlayerState.paused){
+    await player.resume();
+   }else{
+    // Starting from stopped/completed must call play with a fresh source;
+    // resume() only resumes a paused player and can silently do nothing otherwise.
     await player.stop();
     final freshUrl=await widget.signed(widget.path);
     await player.play(UrlSource(freshUrl));
     sourceReady=true;
-   }else{
-    if(!sourceReady&&!await _prepareSource())throw Exception('Audio source unavailable');
-    await player.resume();
    }
   }catch(_){sourceReady=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play')));}
   finally{if(mounted)setState(()=>loading=false);}
  }
- @override void didUpdateWidget(covariant _DirectAudioBubble oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path){sourceReady=false;totalDuration=Duration.zero;unawaited(player.stop().then((_)=>_prepareSource()));}}
+ @override void didUpdateWidget(covariant _DirectAudioBubble oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path){sourceReady=false;totalDuration=Duration.zero;unawaited(() async {await player.stop();await _prepareSource();}());}}
  @override void dispose(){player.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(
   stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
