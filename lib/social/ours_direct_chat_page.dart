@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui' show ImageFilter;
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
@@ -20,6 +21,7 @@ import 'package:video_player/video_player.dart';
 import 'ours_profile_page.dart';
 
 const _navy=Color(0xFF10101C),_gold=Color(0xFFD9BC86),_lavender=Color(0xFFB9A2D5),_bucket='ours-direct-media';
+class OursMessageFonts{static const names=<String>['Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro','Roboto','Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'];}
 class _ChatSkin{
  final String id,ar,en;final Color bg,mine,partner,accent;
  const _ChatSkin(this.id,this.ar,this.en,this.bg,this.mine,this.partner,this.accent);
@@ -475,10 +477,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  double _replyDragOffset=0;
  bool loading=true,sending=false,recording=false,uploading=false,downloading=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
  Timer? _outboxTimer;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
+ String _messageFontFamily='Noto Sans Arabic';
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';
  String t(String a,String e)=>ar?a:e;String get uid=>db.auth.currentUser!.id;
  
- @override void initState(){super.initState();localPartnerName=widget.partnerName;_loadSkin();_load();_listen();_startLiveStatus();_outboxTimer=Timer.periodic(const Duration(seconds:15),(_){_syncPendingText();_syncPendingMedia();});}
+ @override void initState(){super.initState();localPartnerName=widget.partnerName;_loadMessageFont();_loadSkin();_load();_listen();_startLiveStatus();_outboxTimer=Timer.periodic(const Duration(seconds:15),(_){_syncPendingText();_syncPendingMedia();});}
  Future<void> _changeLocalNickname() async{
   final prefs=await SharedPreferences.getInstance();final key='ours_partner_alias_${uid}_${widget.partnerId}';
   final controller=TextEditingController(text:prefs.getString(key)??widget.partnerName);
@@ -553,6 +556,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    unawaited(live.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));
   });
  }
+ Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'Noto Sans Arabic';if(mounted)setState(()=>_messageFontFamily=value);}
+ Future<void> _setMessageFont(String value) async {if(!OursMessageFonts.names.contains(value))return;final prefs=await SharedPreferences.getInstance();await prefs.setString('ours_message_font_${widget.conversationId}',value);if(mounted)setState(()=>_messageFontFamily=value);}
  String _presenceLabel(){
   if(partnerTyping)return t('يكتب الآن…','Typing…');
   if(partnerOnline)return t('متصل الآن','Online now');
@@ -1485,7 +1490,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     _oursHeaderCircleButton(icon:Icons.call_outlined,accent:skin.accent,tooltip:t('اتصال صوتي','Voice call'),onPressed:()=>_callInfo(false)),
     _oursHeaderCircleButton(icon:Icons.videocam_outlined,accent:skin.accent,tooltip:t('اتصال مرئي','Video call'),onPressed:()=>_callInfo(true),iconSize:20),
     _oursHeaderCircleButton(icon:Icons.more_vert_rounded,accent:skin.accent,tooltip:t('تفاصيل المحادثة','Chat details'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(detailsContext,refreshDetails)=>_ChatDetailsPage(
-     partnerId:widget.partnerId,partnerName:localPartnerName??widget.partnerName,skin:skin,
+     partnerId:widget.partnerId,partnerName:localPartnerName??widget.partnerName,skin:skin,conversationId:widget.conversationId,messageFontFamily:_messageFontFamily,onMessageFontChanged:_setMessageFont,
      profile:()=>OursProfilePage(userId:widget.partnerId),nickname:_changeLocalNickname,
      search:_searchMessages,media:()=>_showChatLibrary('media'),files:()=>_showChatLibrary('files'),
      themes:()async{await _chooseSkin();refreshDetails((){});},wallpaper:_chooseWallpaper)))),iconSize:20),
@@ -1660,7 +1665,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           ]))
           else if(type=='audio'&&m['local_pending']==true)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:skin.accent,size:26),const SizedBox(width:9),Text(t('جارٍ إرسال التسجيل','Sending voice message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))])
           else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,cache:_cachedMediaFile,ar:ar)
-          else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
+          else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:GoogleFonts.getFont(_messageFontFamily,color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
          ]))
         ))])])))),
@@ -2522,25 +2527,47 @@ class _MarkupPainter extends CustomPainter{
  @override void paint(Canvas canvas,Size size){for(final stroke in strokes){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*size.width,stroke.points.first.dy*size.height);for(final p in stroke.points.skip(1))path..lineTo(p.dx*size.width,p.dy*size.height);canvas.drawPath(path,Paint()..color=stroke.color..strokeWidth=4..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}}
  @override bool shouldRepaint(covariant _MarkupPainter old)=>old.strokes!=strokes;
 }
-class _ChatDetailsPage extends StatelessWidget{
- final String partnerId,partnerName;final _ChatSkin skin;final Widget Function() profile;final VoidCallback nickname,search,media,files;final Future<void> Function() themes,wallpaper;
- const _ChatDetailsPage({required this.partnerId,required this.partnerName,required this.skin,required this.profile,required this.nickname,required this.search,required this.media,required this.files,required this.themes,required this.wallpaper});
+class _ChatDetailsPage extends StatefulWidget{
+ final String partnerId,partnerName,conversationId,messageFontFamily;final _ChatSkin skin;final Widget Function() profile;final VoidCallback nickname,search,media,files;final Future<void> Function() themes,wallpaper;final Future<void> Function(String) onMessageFontChanged;
+ const _ChatDetailsPage({required this.partnerId,required this.partnerName,required this.conversationId,required this.messageFontFamily,required this.onMessageFontChanged,required this.skin,required this.profile,required this.nickname,required this.search,required this.media,required this.files,required this.themes,required this.wallpaper});
+ @override State<_ChatDetailsPage> createState()=>_ChatDetailsPageState();
+}
+class _ChatDetailsPageState extends State<_ChatDetailsPage>{
+ late String selectedFont;
+ static const fonts=OursMessageFonts.names;
+ @override void initState(){super.initState();selectedFont=widget.messageFontFamily;}
+ @override void didUpdateWidget(covariant _ChatDetailsPage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.messageFontFamily!=widget.messageFontFamily)selectedFont=widget.messageFontFamily;}
  @override Widget build(BuildContext context){final ar=Localizations.localeOf(context).languageCode=='ar';String t(String a,String e)=>ar?a:e;
- Widget section(String title)=>Padding(padding:const EdgeInsets.fromLTRB(5,20,5,9),child:Text(title,style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w800,letterSpacing:.4)));
- Widget tile(IconData icon,String title,String subtitle,VoidCallback action)=>_ChatDetailTile(icon:icon,title:title,subtitle:subtitle,accent:skin.accent,onTap:action);
+ Widget section(String title)=>Padding(padding:const EdgeInsets.fromLTRB(5,20,5,9),child:Text(title,style:TextStyle(color:widget.skin.accent,fontSize:12,fontWeight:FontWeight.w800,letterSpacing:.4)));
+ Widget tile(IconData icon,String title,String subtitle,VoidCallback action)=>_ChatDetailTile(icon:icon,title:title,subtitle:subtitle,accent:widget.skin.accent,onTap:action);
+ final skin=widget.skin;
  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,6,10,4),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin,radius:22))),title:Text(t('تفاصيل المحادثة','Chat details')),centerTitle:true),body:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,28),children:[
   Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.mine,skin.partner,skin.bg]),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Column(children:[
    Container(width:86,height:86,decoration:BoxDecoration(shape:BoxShape.circle,color:skin.accent.withValues(alpha:.14),border:Border.all(color:skin.accent.withValues(alpha:.6),width:2)),child:Icon(Icons.person_rounded,color:skin.accent,size:44)),
-   const SizedBox(height:12),Text(partnerName,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:21)),Text(t('مساحتكما الخاصة','Your private space'),style:TextStyle(color:skin.accent,fontSize:11)),
-   const SizedBox(height:14),FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>profile())),icon:const Icon(Icons.person_outline_rounded),label:Text(t('الملف الشخصي','Profile')),style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg))
+   const SizedBox(height:12),Text(widget.partnerName,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:21)),Text(t('مساحتكما الخاصة','Your private space'),style:TextStyle(color:skin.accent,fontSize:11)),
+   const SizedBox(height:14),FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>widget.profile())),icon:const Icon(Icons.person_outline_rounded),label:Text(t('الملف الشخصي','Profile')),style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg))
   ])),
   section(t('المحتوى المشترك','Shared content')),
-  Row(children:[Expanded(child:_ChatDetailTile(icon:Icons.photo_library_rounded,title:t('الوسائط','Media'),subtitle:t('صور ومقاطع','Photos & videos'),accent:skin.accent,onTap:media)),const SizedBox(width:10),Expanded(child:_ChatDetailTile(icon:Icons.folder_rounded,title:t('الملفات','Files'),subtitle:t('ملفات ومرفقات','Files & attachments'),accent:skin.accent,onTap:files))]),
+  Row(children:[Expanded(child:_ChatDetailTile(icon:Icons.photo_library_rounded,title:t('الوسائط','Media'),subtitle:t('صور ومقاطع','Photos & videos'),accent:skin.accent,onTap:widget.media)),const SizedBox(width:10),Expanded(child:_ChatDetailTile(icon:Icons.folder_rounded,title:t('الملفات','Files'),subtitle:t('ملفات ومرفقات','Files & attachments'),accent:skin.accent,onTap:widget.files))]),
+  section(t('مظهر الرسائل','Message appearance')),
+  Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.20))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.text_fields_rounded,color:skin.accent,size:21)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('خط الرسائل','Message font'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:14)),const SizedBox(height:3),Text(t('يتغير نص الرسائل في هذه المحادثة فقط','Changes message text in this chat only'),style:TextStyle(color:skin.accent.withValues(alpha:.78),fontSize:10.5))]))]),
+   const SizedBox(height:14),
+   Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.mine.withValues(alpha:.8),skin.partner.withValues(alpha:.85)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:skin.accent.withValues(alpha:.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(t('معاينة الرسالة','Message preview'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),
+    const SizedBox(height:7),
+    Text(t('أجمل التفاصيل هي التي نتشاركها معًا','The little things are better when shared'),style:GoogleFonts.getFont(selectedFont,color:Colors.white,fontSize:16.5,height:1.35,fontWeight:FontWeight.w600)),
+   ])),
+   const SizedBox(height:13),
+   Wrap(spacing:7,runSpacing:7,children:fonts.map((name){final selected=selectedFont==name;return ChoiceChip(label:Text(name,style:TextStyle(color:selected?skin.bg:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),selected:selected,showCheckmark:false,selectedColor:skin.accent,backgroundColor:skin.bg.withValues(alpha:.75),side:BorderSide(color:selected?skin.accent:skin.accent.withValues(alpha:.18)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),onSelected:(_ )async{setState(()=>selectedFont=name);await widget.onMessageFontChanged(name);});}).toList()),
+   const SizedBox(height:7),
+   Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:selectedFont=='Noto Sans Arabic'?null:()async{setState(()=>selectedFont='Noto Sans Arabic');await widget.onMessageFontChanged('Noto Sans Arabic');},icon:const Icon(Icons.restart_alt_rounded,size:16),label:Text(t('استعادة الخط الافتراضي','Restore default font')),style:TextButton.styleFrom(foregroundColor:skin.accent)))
+  ])),
   section(t('إدارة المحادثة','Conversation')),
-  tile(Icons.search_rounded,t('البحث في الرسائل','Search messages'),t('اعثر على رسالة بسرعة','Find a message quickly'),search),
-  tile(Icons.person_pin_rounded,t('اسم خاص للطرف الآخر','Private nickname'),t('اسم يظهر في جهازك فقط','Only on your device'),nickname),
-  tile(Icons.palette_rounded,t('أجواء المحادثة','Chat atmosphere'),t('ثيمات حية وألوان مميزة','Vibrant themes and colors'),()=>themes()),
-  tile(Icons.wallpaper_rounded,t('خلفية المحادثة','Chat wallpaper'),t('اختر صورة واضبط وضوحها بشكل مستقل عن الثيم','Choose a photo and adjust visibility independently'),()=>wallpaper()),
+  tile(Icons.search_rounded,t('البحث في الرسائل','Search messages'),t('اعثر على رسالة بسرعة','Find a message quickly'),widget.search),
+  tile(Icons.person_pin_rounded,t('اسم خاص للطرف الآخر','Private nickname'),t('اسم يظهر في جهازك فقط','Only on your device'),widget.nickname),
+  tile(Icons.palette_rounded,t('أجواء المحادثة','Chat atmosphere'),t('ثيمات حية وألوان مميزة','Vibrant themes and colors'),()=>widget.themes()),
+  tile(Icons.wallpaper_rounded,t('خلفية المحادثة','Chat wallpaper'),t('اختر صورة واضبط وضوحها بشكل مستقل عن الثيم','Choose a photo and adjust visibility independently'),()=>widget.wallpaper()),
  ]));
  }
 }

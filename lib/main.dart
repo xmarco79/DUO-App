@@ -120,28 +120,14 @@ const _oursChatThemes = [
 
 class OursAppSettings {
   static final ValueNotifier<Locale> locale = ValueNotifier(const Locale('ar'));
-  static final ValueNotifier<String> fontFamily = ValueNotifier('Roboto');
+  static final ValueNotifier<String> fontFamily = ValueNotifier('Noto Sans Arabic');
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     locale.value = Locale(prefs.getString('ours_language') ?? 'ar');
-    final savedFont = prefs.getString('ours_font_family');
-    final migratedFont = savedFont == null || !supportedFonts.contains(savedFont) ? 'Roboto' : savedFont;
-    fontFamily.value = supportedFonts.contains(migratedFont) ? migratedFont : 'Roboto';
-    if (savedFont == null || !supportedFonts.contains(savedFont)) await prefs.setString('ours_font_family', 'Roboto');
+    fontFamily.value = 'Noto Sans Arabic';
   }
 
-  static const supportedFonts = <String>{
-    'Roboto',
-    'Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro',
-    'Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'
-  };
-  static Future<void> setFontFamily(String value) async {
-    final normalized = supportedFonts.contains(value) ? value : 'Roboto';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ours_font_family', normalized);
-    fontFamily.value = normalized;
-  }
 
   static Future<void> setLanguage(String languageCode) async {
     final normalized = languageCode == 'en' ? 'en' : 'ar';
@@ -2305,9 +2291,6 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   String email = '';
   String? avatarUrl;
   String languageCode = 'ar';
-  String fontFamily = 'Noto Sans Arabic';
-  String fontCategory = 'all';
-  bool showAllFonts = false;
   bool uploadingAvatar = false;
   bool loading = true;
   bool saving = false;
@@ -2324,21 +2307,10 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   Future<void> loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final savedFont = prefs.getString('ours_font_family');
-    final migratedFont = savedFont == null || savedFont == 'Amiri'
-        ? 'Noto Sans Arabic'
-        : savedFont;
-    final normalizedFont = OursAppSettings.supportedFonts.contains(migratedFont)
-        ? migratedFont
-        : 'Noto Sans Arabic';
-    if (savedFont == null || savedFont == 'Amiri') {
-      await prefs.setString('ours_font_family', 'Noto Sans Arabic');
-    }
     setState(() {
       quietMode = prefs.getBool('ours_quiet_mode') ?? false;
       confirmBeforeDelete = prefs.getBool('ours_confirm_delete') ?? true;
       languageCode = prefs.getString('ours_language') ?? 'ar';
-      fontFamily = normalizedFont;
     });
   }
 
@@ -2959,255 +2931,6 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
                     ),
                   ),
                   Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [gold.withOpacity(.24), lavender.withOpacity(.10)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: gold.withOpacity(.24)),
-                              ),
-                              child: const Icon(Icons.text_fields_rounded, color: gold, size: 22),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(oursText(context, 'مكتبة الخطوط', 'Font library'),
-                                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 3),
-                                  Text(oursText(context, 'اختر طابعًا يعبّر عنك — التغيير يطبق على التطبيق كاملًا',
-                                    'Choose your style — changes apply throughout the app'),
-                                    style: const TextStyle(color: lavender, fontSize: 10.5, height: 1.35)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [gold.withOpacity(.13), purple.withOpacity(.72), navy.withOpacity(.85)],
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
-                            ),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: gold.withOpacity(.28)),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: gold.withOpacity(.13),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(Icons.auto_awesome_rounded, color: gold, size: 22),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(oursText(context, 'الخط الحالي', 'CURRENT FONT'),
-                                      style: TextStyle(color: gold.withOpacity(.9), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
-                                    const SizedBox(height: 3),
-                                    Text(fontFamily,
-                                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                                    const SizedBox(height: 4),
-                                    Text(oursText(context, 'أهلاً بك في عالم OURS', 'Welcome to OURS'),
-                                      style: GoogleFonts.getFont(fontFamily, color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                                    Text(oursText(context, 'معاينة مباشرة للخط المختار', 'Live preview of your selected font'),
-                                      style: const TextStyle(color: lavender, fontSize: 10)),
-                                  ],
-                                ),
-                              ),
-                              const Icon(Icons.check_circle_rounded, color: gold, size: 22),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () => setState(() => showAllFonts = !showAllFonts),
-                            icon: Icon(showAllFonts ? Icons.expand_less_rounded : Icons.grid_view_rounded, size: 19),
-                            label: Text(showAllFonts
-                              ? oursText(context, 'إخفاء مكتبة الخطوط', 'Hide font library')
-                              : oursText(context, 'استعراض الخطوط الـ14', 'Browse all 14 fonts')),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: gold,
-                              side: BorderSide(color: gold.withOpacity(.45)),
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
-                          ),
-                        ),
-                        if (showAllFonts) ...[
-                        const SizedBox(height: 16),
-                        Text(oursText(context, 'تصفّح حسب النمط', 'BROWSE BY STYLE'),
-                          style: const TextStyle(color: lavender, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .8)),
-                        const SizedBox(height: 9),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              ['all', oursText(context, 'الكل', 'All')],
-                              ['arabic', oursText(context, 'عربي', 'Arabic')],
-                              ['latin', oursText(context, 'إنجليزي', 'English')],
-                            ].map((category) {
-                              final selected = fontCategory == category[0];
-                              return Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 7),
-                                child: ChoiceChip(
-                                  label: Text(category[1]),
-                                  selected: selected,
-                                  onSelected: (_) => setState(() => fontCategory = category[0]),
-                                  showCheckmark: false,
-                                  labelStyle: TextStyle(
-                                    color: selected ? navy : lavender,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  selectedColor: gold,
-                                  backgroundColor: navy.withOpacity(.65),
-                                  side: BorderSide(color: selected ? gold : lavender.withOpacity(.18)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: visibleFonts.length,
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 9,
-                            mainAxisSpacing: 9,
-                            childAspectRatio: 1.30,
-                          ),
-                          itemBuilder: (context, index) {
-                            final font = visibleFonts[index];
-                            final name = font['name']!;
-                            final selected = fontFamily == name;
-                            return Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(15),
-                                onTap: () async {
-                                  setState(() => fontFamily = name);
-                                  await OursAppSettings.setFontFamily(name);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: selected ? gold.withOpacity(.13) : navy.withOpacity(.62),
-                                    borderRadius: BorderRadius.circular(15),
-                                    border: Border.all(
-                                      color: selected ? gold : lavender.withOpacity(.14),
-                                      width: selected ? 1.5 : 1,
-                                    ),
-                                    boxShadow: selected ? [
-                                      BoxShadow(color: gold.withOpacity(.08), blurRadius: 13, spreadRadius: 1),
-                                    ] : null,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(color: selected ? gold : Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                                          ),
-                                          if (selected) const Icon(Icons.check_circle_rounded, color: gold, size: 16),
-                                        ],
-                                      ),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: AlignmentDirectional.centerStart,
-                                        child: Text(font['sample']!,
-                                          maxLines: 1,
-                                          style: GoogleFonts.getFont(name, color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                                      ),
-                                      Text(font['group'] == 'arabic'
-                                          ? oursText(context, 'خط عربي مريح', 'Arabic typeface')
-                                          : oursText(context, 'خط إنجليزي واضح', 'English typeface'),
-                                        style: const TextStyle(color: lavender, fontSize: 9)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(15),
-                          decoration: BoxDecoration(
-                            color: navy.withOpacity(.72),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: lavender.withOpacity(.16)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(oursText(context, 'شكل الخط داخل OURS', 'HOW IT LOOKS IN OURS'),
-                                style: const TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7)),
-                              const SizedBox(height: 10),
-                              Text(oursText(context, 'مرحبًا بك في عالمنا الخاص', 'Welcome to our private universe'),
-                                style: GoogleFonts.getFont(fontFamily, color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 5),
-                              Text(oursText(context, 'التفاصيل الصغيرة تصنع تجربة أجمل.', 'Little details make the experience beautiful.'),
-                                style: GoogleFonts.getFont(fontFamily, color: lavender, fontSize: 13)),
-                              const SizedBox(height: 5),
-                              Text('OURS  ·  MADE FOR TWO',
-                                style: GoogleFonts.getFont(fontFamily, color: gold.withOpacity(.9), fontSize: 10, letterSpacing: 1.1)),
-                            ],
-                          ),
-                        ),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton.icon(
-                            onPressed: () async {
-                              setState(() {
-                                fontFamily = 'Roboto';
-                                fontCategory = 'all';
-                                showAllFonts = false;
-                              });
-                              await OursAppSettings.setFontFamily('Roboto');
-                            },
-                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                            label: Text(oursText(context, 'استعادة الخط الافتراضي', 'Restore default font')),
-                          ),
-                        ),
-                        ],
-                      ],
-                    ),
-                  ),
                   Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
                   settingsRow(
                     icon: Icons.delete_outline_rounded,
