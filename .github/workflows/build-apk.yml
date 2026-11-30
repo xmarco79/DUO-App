@@ -11,6 +11,7 @@ on:
       - feature/stable-bubble-refinement-20261126
       - feature/unified-self-ai-chat-ui-20261127
       - feature/compact-reply-preview-20261130
+      - feature/compact-chat-header-20261201
   pull_request:
     branches:
       - feature/full-ours-worlds
