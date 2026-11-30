@@ -667,6 +667,15 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final queued=await _readOutbox();final merged=<String,Map<String,dynamic>>{};
    for(final row in ordered){merged[row['id'].toString()]=row;}
    for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
+   // Restore queued media before the first frame so pending attachments survive chat restarts.
+   final queuedMedia=await _readMediaOutbox();
+   for(final item in queuedMedia){
+    final id=item['id'].toString();
+    if(hiddenIds.contains(id))continue;
+    final localPath=item['local_file_path']?.toString()??'';
+    if(localPath.isEmpty||!await File(localPath).exists())continue;
+    merged[id]={...item,'body':localPath,'local_pending':true,'local_pending_media':true};
+   }
    if(!mounted)return;setState((){messages..clear()..addAll(merged.values);messages.sort(_compareMessages);loading=false;});
    await _persistChatCache();await _syncPendingText();await _syncPendingMedia();await _cacheRecentMedia();
    try{final pins=await db.from('ours_direct_message_pins').select('message_id').eq('user_id',uid).eq('conversation_id',widget.conversationId);if(mounted)setState(()=>pinnedMessageIds..clear()..addAll(pins.map((r)=>r['message_id'].toString())));}catch(_){}
@@ -802,7 +811,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   File? localPreview;
   var optimisticAdded=false;
   try{
-   if(type=='image'||type=='view_once'||type=='view_twice'){
+   {
     final root=await getApplicationSupportDirectory();
     final dir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
     await dir.create(recursive:true);
@@ -1557,7 +1566,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
+          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
             ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
              ?Container(
@@ -1603,7 +1613,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
-           else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
+           else if(type=='video'&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:m['local_pending']==true?null:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:Stack(alignment:Alignment.center,children:[_TemporaryVideoAspectPreview(url:'',accent:skin.accent,file:File(localImagePath)),if(m['local_pending']==true)Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.68),borderRadius:BorderRadius.circular(20)),child:Row(mainAxisSize:MainAxisSize.min,children:[SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:1.7,color:Colors.white)),const SizedBox(width:7),Text(t('جارٍ الإرسال','Sending'),style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))]))])))
+          else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
           else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
             GestureDetector(
              onTap:()=>_openImageActions('',messageId:m['id'].toString(),localFile:File(localImagePath)),
@@ -1640,7 +1651,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              ),
              );
            })
-           else if(type=='file')InkWell(onTap:()=>_downloadFile(path,name:m['file_name']?.toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[
+           else if(type=='file')InkWell(onTap:m['local_pending']==true?null:()=>_downloadFile(path,name:m['file_name']?.toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[
            Icon(Icons.insert_drive_file_outlined,color:skin.accent,size:30),const SizedBox(width:8),
            Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text((m['file_name']??path.split('/').last.replaceFirst(RegExp(r'^\d+_'),'' )).toString(),maxLines:2,overflow:TextOverflow.ellipsis),
@@ -1648,6 +1659,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
             Text(t('اضغط لفتح الملف','Tap to open file'),style:TextStyle(color:skin.accent,fontSize:10))
            ]))
           ]))
+          else if(type=='audio'&&m['local_pending']==true)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:skin.accent,size:26),const SizedBox(width:9),Text(t('جارٍ إرسال التسجيل','Sending voice message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))])
           else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,ar:ar)
           else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
