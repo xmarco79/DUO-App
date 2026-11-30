@@ -1661,6 +1661,20 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       ),
       ]);
      })),
+     if(replyTo != null && !recording)
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Container(
+       padding:const EdgeInsetsDirectional.fromSTEB(12,8,8,8),decoration:_oursGlassPanelDecoration(skin,radius:18),
+       child:Row(children:[
+        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
+        const SizedBox(width:9),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),
+         const SizedBox(height:2),
+         Text((replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:12)),
+        ])),
+        IconButton(constraints:const BoxConstraints.tightFor(width:32,height:32),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:17)),
+       ]),
+      )),
     SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,5,10,8),padding:const EdgeInsets.fromLTRB(9,10,9,9),decoration:_oursGlassPanelDecoration(skin),
      child:recording?Row(children:[
       IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:sending?null:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.close_rounded,color:skin.accent.withValues(alpha:.82),size:21)),
@@ -1673,44 +1687,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      ]):Column(mainAxisSize:MainAxisSize.min,children:[
       if(downloading)Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:LinearProgressIndicator(value:downloadProgress,color:skin.accent,minHeight:2)),
       if(partnerTyping)Padding(padding:const EdgeInsetsDirectional.fromSTEB(16,0,16,6),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(t('يكتب الآن…','Typing…'),style:TextStyle(color:skin.accent,fontSize:11,fontStyle:FontStyle.italic)))),
-       if (replyTo != null)
-        Padding(
-         padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-         child: Row(
-          children: [
-           Icon(Icons.reply_rounded, color: skin.accent, size: 20),
-           const SizedBox(width: 8),
-           Expanded(
-            child: Container(
-             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-             decoration: BoxDecoration(
-              color: skin.partner,
-              borderRadius: BorderRadius.circular(12),
-             ),
-             child: Row(
-              children: [
-               Expanded(
-                child: Text(
-                 (replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),
-                 maxLines: 1,
-                 overflow: TextOverflow.ellipsis,
-                 style: TextStyle(color: skin.accent, fontSize: 12),
-                ),
-               ),
-               IconButton(
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                onPressed: () => setState(() => replyTo = null),
-                icon: const Icon(Icons.close, size: 16),
-               ),
-              ],
-             ),
-            ),
-           ),
-          ],
-         ),
-        ),
-      Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+       Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
       if(recording)IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent,size:22)),
       if(recording)Expanded(child:Container(
        padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),
@@ -2352,6 +2329,20 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
        )
       ]);
      })),
+     if(replyTo != null && !recording)
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Container(
+       padding:const EdgeInsetsDirectional.fromSTEB(12,8,8,8),decoration:_oursGlassPanelDecoration(skin,radius:18),
+       child:Row(children:[
+        Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
+        const SizedBox(width:9),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),
+         const SizedBox(height:2),
+         Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:12)),
+        ])),
+        IconButton(constraints:const BoxConstraints.tightFor(width:32,height:32),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:17)),
+       ]),
+      )),
     SafeArea(
      top: false,
      child: Container(
@@ -2403,15 +2394,6 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
            child: LinearProgressIndicator(color: skin.accent, minHeight: 2),
           ),
-         if (replyTo != null)
-          Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 7), child: Row(children: [
-           Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.14),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Icon(Icons.reply_rounded,color:skin.accent,size:18)),
-           const SizedBox(width:8),
-           Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(12,5,5,5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Row(children:[
-            Expanded(child:Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: skin.accent, fontSize: 12))),
-            IconButton(constraints:const BoxConstraints.tightFor(width:30,height:30),padding:EdgeInsets.zero,onPressed: () => setState(() => replyTo = null), icon: const Icon(Icons.close, size: 16)),
-           ])))
-          ])),
          Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
