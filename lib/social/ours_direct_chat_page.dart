@@ -802,7 +802,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   File? localPreview;
   var optimisticAdded=false;
   try{
-   if(type=='image'){
+   if(type=='image'||type=='view_once'||type=='view_twice'){
     final root=await getApplicationSupportDirectory();
     final dir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
     await dir.create(recursive:true);
@@ -1559,31 +1559,51 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
           if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
-           ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
-            ?Container(
-             padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
-             decoration:BoxDecoration(
-              color:skin.accent.withValues(alpha:.10),
-              borderRadius:BorderRadius.circular(15),
-              border:Border.all(color:skin.accent.withValues(alpha:.34),width:1),
-             ),
-             child:Row(mainAxisSize:MainAxisSize.min,children:[
-              Icon(Icons.visibility_off_outlined,color:skin.accent,size:16),
-              const SizedBox(width:7),
-              Text(t('تمت المشاهدة','Viewed'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w800)),
-             ]),
-            )
-            :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
-             ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-              if(m['mime_type']?.toString().startsWith('video/')==true)
-               _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
-              else
-               ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
-              Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
-              Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),const SizedBox(height:8),Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)]))))
-             ]))))
-             :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
-          else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
+            ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
+             ?Container(
+              padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
+              decoration:BoxDecoration(color:skin.accent.withValues(alpha:.10),borderRadius:BorderRadius.circular(15),border:Border.all(color:skin.accent.withValues(alpha:.34),width:1)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.visibility_off_outlined,color:skin.accent,size:16),const SizedBox(width:7),Text(t('تمت المشاهدة','Viewed'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w800))]),
+             )
+             :localImagePath!=null&&File(localImagePath).existsSync()
+              ?InkWell(
+               onTap:m['local_pending']==true?null:()=>_consumeTemporaryMedia(m['id'].toString()),
+               borderRadius:BorderRadius.circular(16),
+               child:ConstrainedBox(
+                constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                child:ClipRRect(
+                 borderRadius:BorderRadius.circular(16),
+                 child:Stack(children:[
+                  if(m['mime_type']?.toString().startsWith('video/')==true)
+                   _TemporaryVideoAspectPreview(url:'',accent:skin.accent,file:File(localImagePath))
+                  else
+                   ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.file(File(localImagePath),fit:BoxFit.contain)),
+                  Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
+                  Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
+                   Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                   const SizedBox(height:8),
+                   Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                  ])))),
+                  if(m['local_pending']==true)PositionedDirectional(end:9,top:9,child:SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white))),
+                 ]),
+                ),
+               ),
+              )
+              :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
+               ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
+                if(m['mime_type']?.toString().startsWith('video/')==true)
+                 _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
+                else
+                 ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
+                Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
+                Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
+                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 const SizedBox(height:8),
+                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                ]))))
+               ]))))
+               :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
+           else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
           else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
             GestureDetector(
              onTap:()=>_openImageActions('',messageId:m['id'].toString(),localFile:File(localImagePath)),
@@ -2529,15 +2549,16 @@ class _PreviewStrokePainter extends CustomPainter{
 
 
 class _TemporaryVideoAspectPreview extends StatefulWidget {
- final String url;final Color accent;
- const _TemporaryVideoAspectPreview({required this.url,required this.accent});
+ final String url;final Color accent;final File? file;
+ const _TemporaryVideoAspectPreview({required this.url,required this.accent,this.file});
  @override State<_TemporaryVideoAspectPreview> createState()=>_TemporaryVideoAspectPreviewState();
 }
 class _TemporaryVideoAspectPreviewState extends State<_TemporaryVideoAspectPreview>{
  VideoPlayerController? controller;
  @override void initState(){super.initState();_initialize();}
+ @override void didUpdateWidget(covariant _TemporaryVideoAspectPreview oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.url!=widget.url||oldWidget.file?.path!=widget.file?.path){controller?.dispose();controller=null;_initialize();}}
  Future<void> _initialize()async{
-  final player=VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));
   controller=player;
   try{await player.initialize();await player.pause();if(mounted)setState((){});}
   catch(_){await player.dispose();if(identical(controller,player))controller=null;if(mounted)setState((){});}
