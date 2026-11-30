@@ -1935,6 +1935,7 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
   if(loading)return;
   setState(()=>loading=true);
   try{
+   if(!sourceReady)await _prepareSource();
    if(player.state==PlayerState.paused){
     await player.resume();
    }else{
