@@ -127,11 +127,6 @@ class OursAppSettings {
     fontFamily.value = 'Noto Sans Arabic';
   }
 
-  static const supportedFonts = <String>{
-    'Roboto',
-    'Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro',
-    'Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'
-  };
 
   static Future<void> setLanguage(String languageCode) async {
     final normalized = languageCode == 'en' ? 'en' : 'ar';
@@ -2295,9 +2290,6 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   String email = '';
   String? avatarUrl;
   String languageCode = 'ar';
-  String fontFamily = 'Noto Sans Arabic';
-  String fontCategory = 'all';
-  bool showAllFonts = false;
   bool uploadingAvatar = false;
   bool loading = true;
   bool saving = false;
@@ -2314,21 +2306,10 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   Future<void> loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final savedFont = prefs.getString('ours_font_family');
-    final migratedFont = savedFont == null || savedFont == 'Amiri'
-        ? 'Noto Sans Arabic'
-        : savedFont;
-    final normalizedFont = OursAppSettings.supportedFonts.contains(migratedFont)
-        ? migratedFont
-        : 'Noto Sans Arabic';
-    if (savedFont == null || savedFont == 'Amiri') {
-      await prefs.setString('ours_font_family', 'Noto Sans Arabic');
-    }
     setState(() {
       quietMode = prefs.getBool('ours_quiet_mode') ?? false;
       confirmBeforeDelete = prefs.getBool('ours_confirm_delete') ?? true;
       languageCode = prefs.getString('ours_language') ?? 'ar';
-      fontFamily = normalizedFont;
     });
   }
 
