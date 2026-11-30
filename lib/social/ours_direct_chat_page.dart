@@ -790,17 +790,50 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   return null;
  }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
-  if(bytes.isEmpty)return;if(bytes.length>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-  final mime=_mime(name);if(mime.isEmpty){_show(t('نوع الملف غير مدعوم','Unsupported file type'));return;}if(showUploading)setState(()=>uploading=true);
+  if(bytes.isEmpty)return;
+  if(bytes.length>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+  final mime=_mime(name);
+  if(mime.isEmpty){_show(t('نوع الملف غير مدعوم','Unsupported file type'));return;}
+  if(showUploading&&mounted)setState(()=>uploading=true);
   final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
-  final path=widget.conversationId+'/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
+  final id=_newLocalMessageId();
+  final createdAt=DateTime.now().toUtc().toIso8601String();
+  final remotePath='\${widget.conversationId}/\${uid}/\${id}_\${safe}';
+  File? localPreview;
+  var optimisticAdded=false;
   try{
-   await db.storage.from(_bucket).uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
-   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':path,'message_type':type,'max_views':maxViews??1,'file_name':name,'file_size':bytes.length,'mime_type':mime});}
-   catch(_){await db.storage.from(_bucket).remove([path]);rethrow;}
+   if(type=='image'){
+    final root=await getApplicationSupportDirectory();
+    final dir=Directory('\${root.path}/ours_media_cache/\${widget.conversationId}');
+    await dir.create(recursive:true);
+    localPreview=File('\${dir.path}/\${id}_\${safe}');
+    await localPreview.writeAsBytes(bytes,flush:true);
+    final optimistic=<String,dynamic>{
+     'id':id,'conversation_id':widget.conversationId,'sender_id':uid,
+     'body':remotePath,'message_type':type,'max_views':maxViews??1,
+     'file_name':name,'file_size':bytes.length,'mime_type':mime,
+     'created_at':createdAt,'local_file_path':localPreview.path,'local_pending':true,
+    };
+    if(mounted){setState(()=>messages.add(optimistic));messages.sort(_compareMessages);optimisticAdded=true;_bottom();}
+   }
+   await db.storage.from(_bucket).uploadBinary(remotePath,bytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
+   final payload=<String,dynamic>{
+    'id':id,'conversation_id':widget.conversationId,'sender_id':uid,
+    'body':remotePath,'message_type':type,'max_views':maxViews??1,
+    'file_name':name,'file_size':bytes.length,'mime_type':mime,'created_at':createdAt,
+   };
+   try{await db.from('duo_direct_messages').insert(payload);}
+   catch(_){await db.storage.from(_bucket).remove([remotePath]);rethrow;}
+   if(optimisticAdded&&mounted){
+    final index=messages.indexWhere((m)=>m['id'].toString()==id);
+    if(index>=0){final delivered=<String,dynamic>{...payload,'local_file_path':localPreview!.path};setState(()=>messages[index]=delivered);await _persistChatCache();}
+   }
   }catch(e){
+   if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
    try{await _queueMedia(bytes,name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
-  }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
+  }finally{
+   if(mounted&&showUploading)setState(()=>uploading=false);
+  }
  }
  Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
@@ -1467,7 +1500,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final isVisualMessage=type=='image'||type=='video'||type=='sticker'||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||type=='video'||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||type=='video'||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVisualMessage=type=='image'||type=='video'||type=='sticker'||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||type=='video'||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||type=='video'||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -1551,22 +1584,43 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              ]))))
              :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='video')InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill,color:skin.accent,size:36),const SizedBox(width:8),Text(t('مقطع فيديو · تشغيل','Video · Play'))]))
-          else if(type=='image')FutureBuilder<String>(future:_signed(path),builder:(c,s){
-           if(s.hasError)return Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر تحميل الصورة','Could not load image'),style:TextStyle(color:skin.accent)));
-           if(!s.hasData)return ClipRRect(borderRadius:BorderRadius.circular(18),child:Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:Icon(Icons.photo_outlined,color:skin.accent.withValues(alpha:.5),size:26))));
-           final url=s.data!;
-           return GestureDetector(
-            onTap:()=>_openImageActions(url,messageId:m['id'].toString()),
-            child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-             constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
-             child:Image.network(url,fit:BoxFit.contain,
-              frameBuilder:(context,child,frame,wasSynchronouslyLoaded)=>frame==null&&!wasSynchronouslyLoaded?Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:Icon(Icons.photo_outlined,color:skin.accent.withValues(alpha:.5),size:26))):AnimatedOpacity(opacity:frame==null?0:1,duration:const Duration(milliseconds:180),child:child),
-              errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Image unavailable'),style:TextStyle(color:skin.accent))),
+          else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
+            GestureDetector(
+             onTap:()=>_openImageActions('',messageId:m['id'].toString(),localFile:File(localImagePath)),
+             child:ClipRRect(
+              borderRadius:BorderRadius.circular(18),
+              child:ConstrainedBox(
+               constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+               child:Image.file(
+                File(localImagePath),fit:BoxFit.contain,
+                errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Could not load image'),style:TextStyle(color:skin.accent))),
+               ),
+              ),
              ),
-            )),
-           );
-          })
-          else if(type=='file')InkWell(onTap:()=>_downloadFile(path,name:m['file_name']?.toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[
+            )
+           else if(type=='image')FutureBuilder<String>(future:_signed(path),builder:(c,s){
+            if(s.hasError)return Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر تحميل الصورة','Could not load image'),style:TextStyle(color:skin.accent)));
+            if(!s.hasData)return ClipRRect(borderRadius:BorderRadius.circular(18),child:Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))));
+            final url=s.data!;
+            return GestureDetector(
+             onTap:()=>_openImageActions(url,messageId:m['id'].toString()),
+             child:ClipRRect(
+              borderRadius:BorderRadius.circular(18),
+              child:ConstrainedBox(
+               constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+               child:Image.network(
+                url,fit:BoxFit.contain,
+                loadingBuilder:(context,child,progress){
+                 if(progress==null)return child;
+                 return SizedBox(width:190,height:125,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
+                },
+                errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Image unavailable'),style:TextStyle(color:skin.accent))),
+               ),
+              ),
+             ),
+            )
+           })
+           else if(type=='file')InkWell(onTap:()=>_downloadFile(path,name:m['file_name']?.toString()),child:Row(mainAxisSize:MainAxisSize.min,children:[
            Icon(Icons.insert_drive_file_outlined,color:skin.accent,size:30),const SizedBox(width:8),
            Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text((m['file_name']??path.split('/').last.replaceFirst(RegExp(r'^\d+_'),'' )).toString(),maxLines:2,overflow:TextOverflow.ellipsis),
