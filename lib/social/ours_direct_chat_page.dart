@@ -283,11 +283,11 @@ BoxDecoration _oursGlassPanelDecoration(_ChatSkin skin,{double radius=25})=>BoxD
 );
 
 Widget _oursHeaderCircleButton({required IconData icon,required Color accent,required VoidCallback? onPressed,String? tooltip,double iconSize=19})=>Padding(
- padding:const EdgeInsets.symmetric(horizontal:3),
+ padding:const EdgeInsets.symmetric(horizontal:2),
  child:Container(
-  width:36,height:36,
+  width:34,height:34,
   decoration:BoxDecoration(color:accent.withValues(alpha:.12),shape:BoxShape.circle,border:Border.all(color:accent.withValues(alpha:.27),width:.85)),
-  child:IconButton(tooltip:tooltip,onPressed:onPressed,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(icon,color:accent,size:iconSize)),
+  child:IconButton(tooltip:tooltip,onPressed:onPressed,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:Icon(icon,color:accent,size:iconSize)),
  ),
 );
 
@@ -330,7 +330,7 @@ Future<Map<String,dynamic>?> _openOursWallpaperStudio({
    child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Center(child:Container(width:38,height:4,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.42),borderRadius:BorderRadius.circular(8)))),
     const SizedBox(height:18),
-    Row(children:[Container(width:44,height:44,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),borderRadius:BorderRadius.circular(15)),child:Icon(Icons.wallpaper_rounded,color:skin.accent,size:23)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[Container(width:44,height:44,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),borderRadius:BorderRadius.circular(15)),child:Icon(Icons.wallpaper_rounded,color:skin.accent,size:21)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Text(t('استوديو خلفية المحادثة','Chat wallpaper studio'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900)),
      Text(t('اصنع أجواء محادثتك الخاصة','Create your own conversation atmosphere'),style:TextStyle(color:Colors.white.withValues(alpha:.58),fontSize:11))
     ]))]),
@@ -1441,9 +1441,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    @override void dispose(){_outboxTimer?.cancel();typingTimer?.cancel();recordingTimer?.cancel();if(typingSent&&liveChannel!=null)unawaited(liveChannel!.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));if(liveChannel!=null){unawaited(liveChannel!.untrack().then<void>((_){}));db.removeChannel(liveChannel!);}input.dispose();scroll.dispose();recorder?.dispose();if(channel!=null)db.removeChannel(channel!);super.dispose();}
  @override Widget build(BuildContext context){
   final me=db.auth.currentUser!.id;
-  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,5,10,8),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))), elevation:0, scrolledUnderElevation:0, toolbarHeight:76, centerTitle:true, surfaceTintColor:Colors.transparent, 
-   leadingWidth:52,
-   leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),
+  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))), elevation:0, scrolledUnderElevation:0, toolbarHeight:70, centerTitle:true, surfaceTintColor:Colors.transparent, 
+   leadingWidth:48,
+   leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),
    titleSpacing:0,
    title:InkWell(
     borderRadius:BorderRadius.circular(16),
@@ -1456,7 +1456,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        final raw=(profile['avatar_url']??profile['photo_url']??profile['avatar']??profile['profile_image']??'').toString();
        return Stack(clipBehavior:Clip.none,children:[
         CircleAvatar(
-         radius:22,
+         radius:20,
          backgroundColor:skin.partner,
          backgroundImage:raw.startsWith('http')?NetworkImage(raw):null,
          child:raw.startsWith('http')?null:Icon(Icons.person_rounded,color:skin.accent,size:23),
