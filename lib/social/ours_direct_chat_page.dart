@@ -238,8 +238,8 @@ class _OursUnifiedMessageSurface extends StatelessWidget {
    stops:const [0,.48,1],
   );
   final content=Container(
-   constraints:BoxConstraints(minWidth:0,maxWidth:MediaQuery.of(context).size.width*.78),
-   padding:isVisual?EdgeInsets.zero:const EdgeInsets.fromLTRB(13,8,13,8),
+   constraints:BoxConstraints(minWidth:0,maxWidth:MediaQuery.of(context).size.width*.75),
+   padding:isVisual?EdgeInsets.zero:const EdgeInsets.fromLTRB(10,6,10,6),
    decoration:isVisual?BoxDecoration(
     borderRadius:BorderRadius.circular(16),
     border:Border.all(color:skin.accent.withValues(alpha:.30),width:.85),
