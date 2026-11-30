@@ -10,6 +10,7 @@ on:
       - feature/ours-preserve-latest-chat-polish-20261125
       - feature/stable-bubble-refinement-20261126
       - feature/unified-self-ai-chat-ui-20261127
+      - feature/compact-reply-preview-20261130
   pull_request:
     branches:
       - feature/full-ours-worlds
