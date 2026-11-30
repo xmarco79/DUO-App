@@ -2606,9 +2606,12 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
  @override Widget build(BuildContext context){
   final player=controller;
   if(player==null||!player.value.isInitialized)return Container(color:const Color(0xFF302A40),child:Center(child:Icon(Icons.movie_outlined,color:widget.accent,size:30)));
-  return AspectRatio(aspectRatio:player.value.aspectRatio>0?player.value.aspectRatio:16/9,child:Stack(fit:StackFit.expand,children:[
-   VideoPlayer(player),
-   Center(child:Container(width:36,height:36,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.48),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.7))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:25)))
-  ]));
+   final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
+   const width=280.0;
+   final height=(width/ratio).clamp(160.0,360.0);
+   return SizedBox(width:width,height:height,child:ClipRect(child:Stack(fit:StackFit.expand,children:[
+    FittedBox(fit:BoxFit.cover,child:SizedBox(width:width,height:width/ratio,child:VideoPlayer(player))),
+    Center(child:Container(width:36,height:36,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.48),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.7))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:25)))
+   ])));
  }
 }
