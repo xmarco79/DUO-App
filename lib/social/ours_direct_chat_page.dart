@@ -2141,6 +2141,26 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   final old=urls[path];if(old!=null)return old;
   final future=db.storage.from('ours-direct-media').createSignedUrl(path,900);urls[path]=future;return future;
  }
+ Future<File?> _cachedSelfMediaFile(String path)async{
+  if(path.isEmpty||path=='[viewed]')return null;
+  try{
+   final root=await getApplicationSupportDirectory();
+   final dir=Directory('${root.path}/ours_self_media_cache');
+   await dir.create(recursive:true);
+   final safe=path.split('/').last.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+   final file=File('${dir.path}/${safe}');
+   if(await file.exists()&&await file.length()>0)return file;
+   final url=await _signedSelf(path),client=HttpClient();
+   try{
+    final request=await client.getUrl(Uri.parse(url));
+    final response=await request.close();
+    if(response.statusCode<200||response.statusCode>=300)return null;
+    final sink=file.openWrite();await response.pipe(sink);await sink.flush();await sink.close();
+   }finally{client.close(force:true);}
+   if(await file.exists()&&await file.length()>0)return file;
+  }catch(_){}
+  return null;
+ }
  Future<void> _openSelfImage(String path)async{
   try{final url=await _signedSelf(path);if(!mounted)return;
    await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
@@ -2323,7 +2343,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    ]),
                   )
                  else if (type == 'audio')
-                  _DirectAudioBubble(path: body, skin: skin, signed: _signedSelf, ar: ar)
+                  _DirectAudioBubble(path: body, skin: skin, signed: _signedSelf, cache: _cachedSelfMediaFile, ar: ar)
                  else
                   Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.32)),
                  if (row['pinned'] == true)
