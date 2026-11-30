@@ -798,15 +798,15 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
   final id=_newLocalMessageId();
   final createdAt=DateTime.now().toUtc().toIso8601String();
-  final remotePath='\${widget.conversationId}/\${uid}/\${id}_\${safe}';
+  final remotePath='${widget.conversationId}/${uid}/${id}_${safe}';
   File? localPreview;
   var optimisticAdded=false;
   try{
    if(type=='image'){
     final root=await getApplicationSupportDirectory();
-    final dir=Directory('\${root.path}/ours_media_cache/\${widget.conversationId}');
+    final dir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
     await dir.create(recursive:true);
-    localPreview=File('\${dir.path}/\${id}_\${safe}');
+    localPreview=File('${dir.path}/${id}_${safe}');
     await localPreview.writeAsBytes(bytes,flush:true);
     final optimistic=<String,dynamic>{
      'id':id,'conversation_id':widget.conversationId,'sender_id':uid,
@@ -1088,7 +1088,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),child:Row(children:[
         IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white,size:25)),
         IconButton(tooltip:t('حفظ الفيديو','Save video'),onPressed:savingVideo?null:()=>_saveVideoLocally(path,onProgress:(value){if(mounted)refreshModal?.call((){saveProgress=value;savingVideo=value==null||value<1;});}).whenComplete(()=>refreshModal?.call((){savingVideo=false;saveProgress=null;})),icon:Icon(savingVideo?Icons.downloading_rounded:Icons.download_rounded,color:_gold,size:23)),
-        const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('مشاهدة الفيديو','Video playback'),style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16)),Text(t('مشغل OURS','OURS PLAYER'),style:TextStyle(color:_gold,fontWeight:FontWeight.w700,fontSize:10,letterSpacing:1.6)),if(savingVideo)Text(saveProgress==null?t('جارٍ الحفظ…','Saving…'):'\${(saveProgress!*100).round()}%',style:TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.w700))])),
+        const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('مشاهدة الفيديو','Video playback'),style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16)),Text(t('مشغل OURS','OURS PLAYER'),style:TextStyle(color:_gold,fontWeight:FontWeight.w700,fontSize:10,letterSpacing:1.6)),if(savingVideo)Text(saveProgress==null?t('جارٍ الحفظ…','Saving…'):'${(saveProgress!*100).round()}%',style:TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.w700))])),
         Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:_gold.withValues(alpha:.12),border:Border.all(color:_gold.withValues(alpha:.3)),borderRadius:BorderRadius.circular(20)),child:Text('VIDEO',style:TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1.2)))
        ])),
        Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:AspectRatio(aspectRatio:player.value.aspectRatio>0?player.value.aspectRatio:16/9,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(fit:StackFit.expand,children:[
