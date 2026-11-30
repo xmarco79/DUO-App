@@ -2607,11 +2607,13 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
   final player=controller;
   if(player==null||!player.value.isInitialized)return Container(color:const Color(0xFF302A40),child:Center(child:Icon(Icons.movie_outlined,color:widget.accent,size:30)));
    final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
-   const width=280.0;
-   final height=(width/ratio).clamp(160.0,360.0);
-   return SizedBox(width:width,height:height,child:ClipRect(child:Stack(fit:StackFit.expand,children:[
-    FittedBox(fit:BoxFit.cover,child:SizedBox(width:width,height:width/ratio,child:VideoPlayer(player))),
-    Center(child:Container(width:36,height:36,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.48),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.7))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:25)))
-   ])));
+   return LayoutBuilder(builder:(context,box){
+    final width=math.min(280.0,box.maxWidth.isFinite?box.maxWidth:280.0);
+    final height=(width/ratio).clamp(120.0,360.0);
+    return SizedBox(width:width,height:height,child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
+     Center(child:AspectRatio(aspectRatio:ratio,child:VideoPlayer(player))),
+     Center(child:Container(width:36,height:36,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.48),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.7))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:25)))
+    ])));
+   });
  }
 }
