@@ -2692,23 +2692,6 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final fontOptions = const <Map<String, String>>[
-      {'name':'Noto Sans Arabic','group':'arabic','sample':'أهلاً بك في عالمنا'},
-      {'name':'Cairo','group':'arabic','sample':'جمال الحروف العربية'},
-      {'name':'Tajawal','group':'arabic','sample':'لغة الضاد الجميلة'},
-      {'name':'Almarai','group':'arabic','sample':'قراءة مريحة وواضحة'},
-      {'name':'IBM Plex Sans Arabic','group':'arabic','sample':'حروف عربية متوازنة'},
-      {'name':'Alexandria','group':'arabic','sample':'تفاصيل أنيقة وواضحة'},
-      {'name':'Readex Pro','group':'arabic','sample':'تصميم حديث ومريح'},
-      {'name':'Roboto','group':'latin','sample':'OURS — YOUR WORLD'},
-      {'name':'Inter','group':'latin','sample':'Private Universe'},
-      {'name':'Nunito','group':'latin','sample':'Made for two'},
-      {'name':'Lato','group':'latin','sample':'A little closer'},
-      {'name':'Open Sans','group':'latin','sample':'Simple and readable'},
-      {'name':'Manrope','group':'latin','sample':'Designed with care'},
-      {'name':'DM Sans','group':'latin','sample':'Your private space'},
-    ];
-    final visibleFonts = fontOptions.where((font) => fontCategory == 'all' || font['group'] == fontCategory).toList();
     final displayName = displayNameController.text.trim();
     final accountTitle = displayName.isNotEmpty
         ? displayName
