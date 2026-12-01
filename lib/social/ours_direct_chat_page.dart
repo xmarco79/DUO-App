@@ -812,6 +812,29 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(_){}
   return null;
  }
+ Future<void> _uploadVideoFile(File source,String name,String type,{int? maxViews}) async{
+  if(!await source.exists()){_show(t('ملف الفيديو غير موجود','Video file is missing'));return;}
+  final size=await source.length(),mime=_mime(name);
+  if(size<=0||size>100*1024*1024){_show(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+  if(!mime.startsWith('video/')){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
+  if(mounted)setState(()=>uploading=true);
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_'),id=_newLocalMessageId(),createdAt=DateTime.now().toUtc().toIso8601String();
+  final remotePath='${widget.conversationId}/${uid}/${id}_${safe}';
+  File? localPreview;var optimisticAdded=false;
+  try{
+   final root=await getApplicationSupportDirectory(),dir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
+   await dir.create(recursive:true);localPreview=await source.copy('${dir.path}/${id}_${safe}');
+   final optimistic=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'body':remotePath,'message_type':type,'max_views':maxViews??1,'file_name':name,'file_size':size,'mime_type':mime,'created_at':createdAt,'local_file_path':localPreview.path,'local_pending':true};
+   if(mounted){setState(()=>messages.add(optimistic));messages.sort(_compareMessages);optimisticAdded=true;_bottom();}
+   await db.storage.from(_bucket).upload(remotePath,source,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
+   final payload=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'body':remotePath,'message_type':type,'max_views':maxViews??1,'file_name':name,'file_size':size,'mime_type':mime,'created_at':createdAt};
+   try{await db.from('duo_direct_messages').insert(payload);}catch(_){await db.storage.from(_bucket).remove([remotePath]);rethrow;}
+   if(optimisticAdded&&mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index>=0){setState(()=>messages[index]={...payload,'local_file_path':localPreview!.path});await _persistChatCache();}}
+  }catch(e){
+   if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
+   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}
+  }finally{if(mounted)setState(()=>uploading=false);}
+ }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
   if(bytes.isEmpty)return;
   if(bytes.length>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
