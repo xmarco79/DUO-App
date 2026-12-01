@@ -1471,9 +1471,10 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final origin=anchor.localToGlobal(Offset.zero),screen=MediaQuery.of(context).size;
   final messageId=message['id'].toString(),width=math.min(screen.width-16,278.0);
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
-  final left=placeRight?math.max(8.0,screen.width-width-8):8.0;
-  final reactionHeight=36.0;
-  final reactionTop=(origin.dy-reactionHeight+10).clamp(8.0,screen.height-reactionHeight-8).toDouble();
+  final bubbleLeft=origin.dx.clamp(0.0,screen.width).toDouble();
+  final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():bubbleLeft.clamp(8.0,screen.width-width-8).toDouble();
+  final reactionHeight=34.0;
+  final reactionTop=(origin.dy-20).clamp(8.0,screen.height-reactionHeight-8).toDouble();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
    {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
@@ -1483,9 +1484,10 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   final desiredMenuHeight=actionItems.length*37.0+8;
-  final availableBelow=(screen.height-origin.dy-anchor.size.height-8).clamp(0.0,screen.height);
-  final menuTop=origin.dy+anchor.size.height-10;
-  final menuMaxHeight=math.max(92.0,math.min(desiredMenuHeight,availableBelow));
+  final rawMenuTop=origin.dy+anchor.size.height-8;
+  final menuTop=rawMenuTop.clamp(8.0,screen.height-100.0).toDouble();
+  final availableMenu=math.max(92.0,screen.height-menuTop-8);
+  final menuMaxHeight=math.min(desiredMenuHeight,availableMenu);
   await showGeneralDialog<void>(
    context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.none,children:[
