@@ -1183,7 +1183,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:25));}
    else {
     // Confirm image is decodable before consuming its view.
-    final probe=Image.network(url);
     // Do not block opening on a full-resolution decode; the viewer streams the image immediately.
    }
    final path=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
