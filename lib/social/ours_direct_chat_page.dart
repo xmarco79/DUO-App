@@ -832,7 +832,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(optimisticAdded&&mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index>=0){setState(()=>messages[index]={...payload,'local_file_path':localPreview!.path});await _persistChatCache();}}
   }catch(e){
    if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
-   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}
+   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}finally{if(localPreview!=null&&await localPreview.exists())await localPreview.delete();}
   }finally{if(mounted)setState(()=>uploading=false);}
  }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
@@ -2753,7 +2753,7 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
   if(width>maxWidth){width=maxWidth;height=width/ratio;}
   return SizedBox(width:width,height:height,child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
    if(player!=null&&player.value.isInitialized)Center(child:AspectRatio(aspectRatio:ratio,child:VideoPlayer(player)))
-   else DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[widget.accent.withValues(alpha:.30),const Color(0xFF302A40),widget.accent.withValues(alpha:.18)])),child:Center(child:failed?Icon(Icons.movie_off_outlined,color:widget.accent,size:30):SizedBox(width:22,height:22,child:CircularProgressIndicator(color:widget.accent,strokeWidth:2)))),
+   else DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[widget.accent.withValues(alpha:.30),const Color(0xFF302A40),widget.accent.withValues(alpha:.18)])),child:Center(child:failed?Icon(Icons.movie_outlined,color:widget.accent,size:30):SizedBox(width:22,height:22,child:CircularProgressIndicator(color:widget.accent,strokeWidth:2)))),
    Center(child:Container(width:38,height:38,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.52),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.78))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:27)))
   ])));
  });
