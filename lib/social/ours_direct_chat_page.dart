@@ -1400,7 +1400,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 },
                 config: emoji.Config(
                   height: 280,
-                  bgColor: skin.partner,
                   emojiViewConfig: emoji.EmojiViewConfig(emojiSizeMax: 28, backgroundColor: skin.partner),
                   categoryViewConfig: emoji.CategoryViewConfig(
                     backgroundColor: skin.partner,
