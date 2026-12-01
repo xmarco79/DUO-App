@@ -16,6 +16,7 @@ on:
       - feature/message-fonts-in-chat-details-20261201
       - feature/fix-chat-video-rendering-20261201
       - feature/chat-polish-media-replies-20261201
+      - feature/wallpaper-preview-composer-match-20261201
   pull_request:
     branches:
       - feature/full-ours-worlds
