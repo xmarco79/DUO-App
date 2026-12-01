@@ -2118,6 +2118,23 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
+ Future<void> _uploadSelfFile(File file,String name,String type,{bool showUploading=true})async{
+  if(!await file.exists()){_notice(t('ملف الفيديو غير موجود','Video file is missing'));return;}
+  final size=await file.length(),mime=_selfMime(name);
+  if(size<=0||size>100*1024*1024){_notice(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+  if(!mime.startsWith('video/')){_notice(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
+  if(showUploading)setState(()=>uploading=true);
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_'),path='self/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
+  try{
+   await db.storage.from('ours-direct-media').upload(path,file,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
+   try{
+    final row=await db.from('ours_self_messages').insert({'user_id':uid,'body':path,'message_type':type,'file_name':name,'file_size':size,'mime_type':mime,'reply_to':replyTo?['id']}).select().single();
+    if(mounted&&!rows.any((r)=>r['id'].toString()==row['id'].toString()))setState(()=>rows.add(Map<String,dynamic>.from(row)));
+    if(mounted)setState(()=>replyTo=null);_bottom();
+   }catch(_){await db.storage.from('ours-direct-media').remove([path]);rethrow;}
+  }catch(e){_notice(t('تعذر رفع الفيديو: $e','Could not upload video: $e'));}
+  finally{if(mounted&&showUploading)setState(()=>uploading=false);}
+ }
  Future<void> _uploadSelf(Uint8List bytes,String name,String type,{bool showUploading=true})async{
   if(bytes.isEmpty)return;if(bytes.length>100*1024*1024){_notice(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
   final mime=_selfMime(name);if(mime.isEmpty){_notice(t('نوع الملف غير مدعوم','Unsupported file type'));return;}
