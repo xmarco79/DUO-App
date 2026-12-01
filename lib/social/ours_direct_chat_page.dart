@@ -470,6 +470,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  final db=Supabase.instance.client,input=TextEditingController(),scroll=ScrollController(),picker=ImagePicker();
  final Map<String,Future<String>> urls={};final List<Map<String,dynamic>> messages=[];
  final Set<String> hiddenIds={},pinnedMessageIds={};
+ final Map<String,List<Map<String,dynamic>>> messageReactions={};
  Uint8List? _editedPreviewBytes;
  Map<String,dynamic>? replyTo;
  RealtimeChannel? channel,liveChannel;AudioRecorder? recorder;String? recordingPath;
@@ -693,6 +694,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(!mounted)return;setState((){messages..clear()..addAll(merged.values);messages.sort(_compareMessages);loading=false;});
    await _persistChatCache();await _syncPendingText();await _syncPendingMedia();await _cacheRecentMedia();
    try{final pins=await db.from('ours_direct_message_pins').select('message_id').eq('user_id',uid).eq('conversation_id',widget.conversationId);if(mounted)setState(()=>pinnedMessageIds..clear()..addAll(pins.map((r)=>r['message_id'].toString())));}catch(_){}
+   await _loadReactions();
    await db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});
    _bottom();
   }catch(e){
@@ -719,7 +721,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    })
    .onPostgresChanges(event:PostgresChangeEvent.update,schema:'public',table:'duo_direct_messages',filter:filter,callback:(p){
     final row=Map<String,dynamic>.from(p.newRecord);if(!mounted)return;final index=messages.indexWhere((m)=>m['id'].toString()==row['id'].toString());if(index>=0)setState(()=>messages[index]=row);
-   }).subscribe();
+   })
+   .onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'ours_direct_message_reactions',filter:filter,callback:(p){unawaited(_loadReactions());})
+   .subscribe();
  }
  int _compareMessages(Map<String,dynamic> a,Map<String,dynamic> b){
   final at=DateTime.tryParse(a['created_at']?.toString()??'')??DateTime.fromMillisecondsSinceEpoch(0);
@@ -1292,6 +1296,106 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    content:Text(t('تشغيل المكالمات يحتاج ربط خدمة اتصال آمنة وإعداد مفاتيحها على الخادم. لن نعرض اتصالًا وهميًا.','Real calls require a secure calling provider and server-side credentials. We will not simulate a fake call.')),
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('حسنًا','OK')))]));
  }
+
+ Future<void> _loadReactions() async{
+  try{
+   final rows=await db.from('ours_direct_message_reactions').select('message_id,user_id,emoji').eq('conversation_id',widget.conversationId).timeout(const Duration(seconds:7));
+   final grouped=<String,List<Map<String,dynamic>>>{};
+   for(final row in rows){grouped.putIfAbsent(row['message_id'].toString(),()=>[]).add(Map<String,dynamic>.from(row));}
+   if(mounted)setState(()=>messageReactions..clear()..addAll(grouped));
+  }catch(_){}
+ }
+ Future<void> _toggleReaction(Map<String,dynamic> message,String emoji) async{
+  final id=message['id']?.toString()??'';
+  if(id.isEmpty||message['local_pending']==true)return;
+  final existing=(messageReactions[id]??[]).where((r)=>r['user_id'].toString()==uid).firstOrNull;
+  try{
+   if(existing!=null&&existing['emoji']==emoji){
+    await db.from('ours_direct_message_reactions').delete().eq('message_id',id).eq('user_id',uid);
+   }else{
+    await db.from('ours_direct_message_reactions').upsert({
+     'message_id':id,'conversation_id':widget.conversationId,'user_id':uid,'emoji':emoji,
+    },onConflict:'message_id,user_id');
+   }
+   await _loadReactions();
+   HapticFeedback.selectionClick();
+  }catch(_){
+   _show(t('تعذر حفظ التفاعل. حاول مرة أخرى.','Could not save reaction. Please try again.'));
+   await _loadReactions();
+  }
+ }
+ Widget _reactionBadges(String messageId){
+  final rows=messageReactions[messageId]??const <Map<String,dynamic>>[];
+  if(rows.isEmpty)return const SizedBox.shrink();
+  final grouped=<String,List<Map<String,dynamic>>>{};
+  for(final row in rows){grouped.putIfAbsent(row['emoji'].toString(),()=>[]).add(row);}
+  return Wrap(spacing:5,runSpacing:4,children:grouped.entries.map((entry){
+   final selected=entry.value.any((r)=>r['user_id'].toString()==uid);
+   return InkWell(
+    onTap:()=>_toggleReaction({'id':messageId},entry.key),
+    borderRadius:BorderRadius.circular(16),
+    child:Container(
+     padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+     decoration:BoxDecoration(
+      color:selected?skin.accent.withValues(alpha:.20):skin.partner.withValues(alpha:.92),
+      borderRadius:BorderRadius.circular(16),
+      border:Border.all(color:skin.accent.withValues(alpha:selected?.62:.22),width:selected?1.1:.7),
+      boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.12),blurRadius:7,offset:const Offset(0,2))],
+     ),
+     child:Row(mainAxisSize:MainAxisSize.min,children:[
+      Text(entry.key,style:const TextStyle(fontSize:13)),
+      if(entry.value.length>1) ...[const SizedBox(width:4),Text('${entry.value.length}',style:TextStyle(color:Colors.white.withValues(alpha:.88),fontSize:10,fontWeight:FontWeight.w800))],
+     ]),
+    ),
+   );
+  }).toList());
+ }
+ Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async{
+  if(message['local_pending']==true)return;
+  final anchor=anchorContext.findRenderObject() as RenderBox?;
+  if(anchor==null)return;
+  final origin=anchor.localToGlobal(Offset.zero);
+  final screen=MediaQuery.of(context).size;
+  final top=(origin.dy-66).clamp(10.0,screen.height-100).toDouble();
+  final width=math.min(screen.width-20,294.0);
+  await showGeneralDialog<void>(
+   context:context,
+   barrierDismissible:true,
+   barrierLabel:t('إغلاق التفاعلات','Close reactions'),
+   barrierColor:Colors.black.withValues(alpha:.16),
+   transitionDuration:const Duration(milliseconds:180),
+   pageBuilder:(dialogContext,animation,secondaryAnimation)=>SafeArea(child:Stack(children:[
+    Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
+    PositionedDirectional(start:mine?null:10,end:mine?10:null,top:top,width:width,child:Material(
+     color:Colors.transparent,
+     child:Container(
+      padding:const EdgeInsets.symmetric(horizontal:7,vertical:8),
+      decoration:BoxDecoration(
+       color:const Color(0xFF211B31),
+       borderRadius:BorderRadius.circular(24),
+       border:Border.all(color:skin.accent.withValues(alpha:.58),width:1),
+       boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.38),blurRadius:24,offset:const Offset(0,9))],
+      ),
+      child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+       for(final emoji in const ['❤️','😂','😮','😢','🔥','👍'])
+        InkWell(
+         onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,emoji));},
+         borderRadius:BorderRadius.circular(15),
+         child:Container(width:35,height:39,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.075),borderRadius:BorderRadius.circular(13)),child:Text(emoji,style:const TextStyle(fontSize:20))),
+        ),
+       InkWell(
+        onTap:(){Navigator.pop(dialogContext);_messageActions(context,message,mine,type,body);},
+        borderRadius:BorderRadius.circular(13),
+        child:Container(width:32,height:36,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.more_horiz_rounded,color:skin.accent,size:21)),
+       ),
+      ]),
+     ),
+    )),
+   ])),
+   transitionBuilder:(ctx,animation,secondary,child)=>FadeTransition(opacity:animation,child:ScaleTransition(scale:Tween<double>(begin:.92,end:1).animate(CurvedAnimation(parent:animation,curve:Curves.easeOutBack)),child:child)),
+  );
+ }
+
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async{
   final id=message['id'].toString();
   final anchor=anchorContext.findRenderObject() as RenderBox?;
@@ -1573,7 +1677,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
         ),
        if(m['edited_at']!=null||pinnedMessageIds.contains(m['id'].toString()))Padding(padding:const EdgeInsets.only(bottom:3),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Row(mainAxisSize:MainAxisSize.min,children:[if(pinnedMessageIds.contains(m['id'].toString()))Icon(Icons.push_pin_rounded,size:10,color:skin.accent),if(pinnedMessageIds.contains(m['id'].toString()))const SizedBox(width:3),if(pinnedMessageIds.contains(m['id'].toString()))Text(t('مثبّتة','Pinned'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),if(pinnedMessageIds.contains(m['id'].toString())&&m['edited_at']!=null)const SizedBox(width:5),if(m['edited_at']!=null)Text(t('تم التعديل','Edited'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:9,fontWeight:FontWeight.w600))]))),
        GestureDetector(
-        onLongPress:()=>_messageActions(context,m,mine,type,path),
+        onLongPress:()=>_showReactionPicker(context,m,mine,type,path),
+        onDoubleTap:()=>_toggleReaction(m,'❤️'),
         onHorizontalDragStart:isReplySwipeable?(_){setState((){_draggingReplyMessageId=m['id'].toString();_replyDragOffset=0;});}:null,
         onHorizontalDragUpdate:isReplySwipeable?(details){
          // Own messages: right in Arabic, left in English. Partner messages: the opposite.
