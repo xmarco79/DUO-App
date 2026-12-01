@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - feature/full-ours-worlds
+      - feature/fix-chat-video-rendering-20261201
   workflow_dispatch:
 
 jobs:
