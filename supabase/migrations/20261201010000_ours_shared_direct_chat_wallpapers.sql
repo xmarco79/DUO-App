@@ -51,3 +51,16 @@ create policy "shared wallpaper participants update" on storage.objects for upda
 using (bucket_id='ours-direct-media' and exists (
  select 1 from public.ours_direct_chat_wallpapers w where w.wallpaper_path=name and (auth.uid()=w.participant_a or auth.uid()=w.participant_b)
 )) with check (bucket_id='ours-direct-media');
+
+-- Keep the participant pair stable once a conversation wallpaper row is created.
+create or replace function public.ours_prevent_wallpaper_pair_change()
+returns trigger language plpgsql as $$
+begin
+ if new.conversation_id <> old.conversation_id or new.participant_a <> old.participant_a or new.participant_b <> old.participant_b then
+  raise exception 'Shared wallpaper participant pair cannot be changed';
+ end if;
+ return new;
+end; $$;
+drop trigger if exists ours_wallpaper_pair_immutable on public.ours_direct_chat_wallpapers;
+create trigger ours_wallpaper_pair_immutable before update on public.ours_direct_chat_wallpapers
+for each row execute function public.ours_prevent_wallpaper_pair_change();
