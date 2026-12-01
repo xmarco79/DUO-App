@@ -725,21 +725,34 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    }
   }
  }
+ Future<void> _refreshMessages() async{
+  try{
+   final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:10));
+   if(!mounted)return;
+   final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():Map<String,dynamic>.from(row)};
+   for(final raw in rows){final row=Map<String,dynamic>.from(raw),id=row['id'].toString();if(!hiddenIds.contains(id))merged[id]=row;}
+   final pending=await _readOutbox();
+   for(final row in pending){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
+   if(!mounted)return;
+   setState((){messages..clear()..addAll(merged.values)..sort(_compareMessages);});
+   await _persistChatCache();
+  }catch(_){/* Keep the last known conversation on transient network failures. */}
+ }
  void _listen(){
   final filter=PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'conversation_id',value:widget.conversationId);
   channel=db.channel('ours-direct-'+widget.conversationId)
    .onPostgresChanges(event:PostgresChangeEvent.insert,schema:'public',table:'duo_direct_messages',filter:filter,callback:(p){
-    final row=Map<String,dynamic>.from(p.newRecord);if(!mounted||hiddenIds.contains(row['id'].toString())||messages.any((m)=>m['id'].toString()==row['id'].toString()))return;setState((){messages.add(row);messages.sort(_compareMessages);});_persistChatCache();_bottom();
-    if(row['sender_id']?.toString()!=uid){db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});}
-   })
-   .onPostgresChanges(event:PostgresChangeEvent.delete,schema:'public',table:'duo_direct_messages',callback:(p){
+     final row=Map<String,dynamic>.from(p.newRecord);final id=row['id']?.toString();if(!mounted||id==null||hiddenIds.contains(id))return;final index=messages.indexWhere((m)=>m['id'].toString()==id);setState((){if(index>=0){messages[index]=row;}else{messages.add(row);}messages.sort(_compareMessages);});unawaited(_persistChatCache());_bottom();
+     if(row['sender_id']?.toString()!=uid){db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});}
+    })
+    .onPostgresChanges(event:PostgresChangeEvent.delete,schema:'public',table:'duo_direct_messages',callback:(p){
     final id=p.oldRecord['id']?.toString();if(!mounted||id==null)return;setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));_persistChatCache();
    })
    .onPostgresChanges(event:PostgresChangeEvent.update,schema:'public',table:'duo_direct_messages',filter:filter,callback:(p){
-    final row=Map<String,dynamic>.from(p.newRecord);if(!mounted)return;final index=messages.indexWhere((m)=>m['id'].toString()==row['id'].toString());if(index>=0)setState(()=>messages[index]=row);
-   })
-   .onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'ours_direct_message_reactions',filter:filter,callback:(p){unawaited(_loadReactions());})
-   .subscribe();
+     final row=Map<String,dynamic>.from(p.newRecord);if(!mounted)return;final index=messages.indexWhere((m)=>m['id'].toString()==row['id'].toString());if(index>=0)setState(()=>messages[index]=row);unawaited(_persistChatCache());
+    })
+    .onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'ours_direct_message_reactions',filter:filter,callback:(p){unawaited(_loadReactions());})
+   .subscribe((status,error){if(status==RealtimeSubscribeStatus.subscribed)unawaited(_refreshMessages());});
  }
  int _compareMessages(Map<String,dynamic> a,Map<String,dynamic> b){
   final at=DateTime.tryParse(a['created_at']?.toString()??'')??DateTime.fromMillisecondsSinceEpoch(0);
@@ -1908,7 +1921,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
             :replyType=='file'?(replyTo!['file_name']??t('ملف مرفق','Attachment')).toString()
             :replyBody;
            return Row(mainAxisSize:MainAxisSize.min,children:[
-            if(isReplyImage&&replyBody.isNotEmpty)FutureBuilder<String>(future:_signed(replyBody),builder:(ctx,s)=>Container(width:34,height:34,margin:const EdgeInsetsDirectional.only(end:8),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(7)),clipBehavior:Clip.antiAlias,child:s.hasData?Image.network(s.data!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:skin.accent,size:18)):Icon(Icons.image_outlined,color:skin.accent,size:18))),
+            if(isReplyImage&&replyBody.isNotEmpty)FutureBuilder<String>(future:_signed(replyBody),builder:(ctx,s)=>Container(width:42,height:42,margin:const EdgeInsetsDirectional.only(end:8),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(8)),clipBehavior:Clip.antiAlias,child:s.hasData?Image.network(s.data!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:skin.accent,size:18)):Icon(Icons.image_outlined,color:skin.accent,size:18))),
+             if((replyType=='video'||(replyType=='file'&&(replyTo!['mime_type']??'').toString().startsWith('video/')))&&replyBody.isNotEmpty)FutureBuilder<String>(future:_signed(replyBody),builder:(ctx,s)=>Container(width:54,height:42,margin:const EdgeInsetsDirectional.only(end:8),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(8)),child:s.hasData?_LibraryVideoPreview(url:s.data!,accent:skin.accent,maxWidth:54,maxHeight:42):Center(child:Icon(Icons.play_circle_outline_rounded,color:skin.accent,size:19)))),
             if(replyType=='audio')Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Icon(Icons.graphic_eq_rounded,color:skin.accent,size:20)),
             if(replyType=='video'||(replyType=='file'&&(replyTo!['mime_type']??'').toString().startsWith('video/')))Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Icon(Icons.play_circle_outline_rounded,color:skin.accent,size:20)),
             Expanded(child:Text(replyLabel,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)))
