@@ -1452,7 +1452,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        onTap:(){Navigator.pop(ctx);_openLibraryItem(m);},
        child:Stack(fit:StackFit.expand,children:[
         if(type=='image'&&!temporary&&path.isNotEmpty)FutureBuilder<String>(future:_signed(path),builder:(context,snapshot)=>snapshot.hasData?Image.network(snapshot.data!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:skin.partner,child:Icon(Icons.broken_image_outlined,color:skin.accent))):Container(color:skin.partner,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:1.8))))
-        else if(video&&!temporary&&path.isNotEmpty)FutureBuilder<String>(future:_signed(path),builder:(context,snapshot)=>snapshot.hasData?_LibraryVideoPreview(url:snapshot.data!,accent:skin.accent):Container(color:skin.partner,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:1.8))))
+        else if(video&&!temporary&&path.isNotEmpty)FutureBuilder<String>(future:_signed(path),builder:(context,snapshot)=>snapshot.hasData?_LibraryVideoPreview(url:snapshot.data!,accent:skin.accent,maxWidth:(MediaQuery.of(context).size.width-42)/3,maxHeight:105):Container(color:skin.partner,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:1.8))))
         else DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.22)])),child:Center(child:Icon(temporary?Icons.timer_outlined:(video?Icons.play_circle_fill_rounded:Icons.insert_drive_file_rounded),color:Colors.white.withValues(alpha:.9),size:35))),
         DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black.withValues(alpha:.68)]))),
         PositionedDirectional(start:7,end:7,bottom:7,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -2738,8 +2738,8 @@ class _OursVideoPlayerScreenState extends State<_OursVideoPlayerScreen>{
  }
 }
 class _LibraryVideoPreview extends StatefulWidget {
- final String url;final Color accent;final File? file;
- const _LibraryVideoPreview({required this.url,required this.accent,this.file});
+ final String url;final Color accent;final File? file;final double? maxWidth,maxHeight;
+ const _LibraryVideoPreview({required this.url,required this.accent,this.file,this.maxWidth,this.maxHeight});
  @override State<_LibraryVideoPreview> createState()=>_LibraryVideoPreviewState();
 }
 class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
@@ -2748,12 +2748,14 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
  @override void didUpdateWidget(covariant _LibraryVideoPreview oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.url!=widget.url||oldWidget.file?.path!=widget.file?.path){final old=controller;controller=null;failed=false;old?.dispose();_initialize();}}
  Future<void> _initialize()async{
   final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));controller=player;
-  try{await player.initialize();await player.setVolume(0);await player.seekTo(Duration.zero);await player.pause();if(mounted&&identical(controller,player))setState(()=>failed=false);}
+  try{await player.initialize().timeout(const Duration(seconds:30));await player.setVolume(0);await player.seekTo(Duration.zero);await player.pause();if(mounted&&identical(controller,player))setState(()=>failed=false);}
   catch(_){await player.dispose();if(identical(controller,player)){controller=null;if(mounted)setState(()=>failed=true);}}
  }
  @override void dispose(){final old=controller;controller=null;old?.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
-  final player=controller,maxWidth=math.min(280.0,box.maxWidth.isFinite?box.maxWidth:280.0),maxHeight=math.min(360.0,MediaQuery.of(context).size.height*.48);
+ @override Widget build(BuildContext context){
+  final player=controller;
+  final maxWidth=widget.maxWidth??math.min(280.0,MediaQuery.of(context).size.width*.78);
+  final maxHeight=widget.maxHeight??math.min(360.0,MediaQuery.of(context).size.height*.48);
   final ratio=player!=null&&player.value.isInitialized&&player.value.aspectRatio>0?player.value.aspectRatio:16/9;
   var width=maxWidth,height=width/ratio;
   if(height>maxHeight){height=maxHeight;width=height*ratio;}
@@ -2763,5 +2765,5 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
    else DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[widget.accent.withValues(alpha:.30),const Color(0xFF302A40),widget.accent.withValues(alpha:.18)])),child:Center(child:failed?Icon(Icons.movie_outlined,color:widget.accent,size:30):SizedBox(width:22,height:22,child:CircularProgressIndicator(color:widget.accent,strokeWidth:2)))),
    Center(child:Container(width:38,height:38,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.52),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.78))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:27)))
   ])));
- });
+ }
 }
