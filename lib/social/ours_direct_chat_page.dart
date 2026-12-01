@@ -1425,126 +1425,44 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   );
  }
  Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async {
-  if (message['local_pending'] == true) return;
-  final anchor = anchorContext.findRenderObject() as RenderBox?;
-  if (anchor == null) return;
-  final origin = anchor.localToGlobal(Offset.zero);
-  final screen = MediaQuery.of(context).size;
-  final top = (origin.dy - 62).clamp(10.0, screen.height - 300).toDouble();
-  final width = math.min(screen.width - 16, 330.0);
-  final messageId = message['id'].toString();
-  final pinned = pinnedMessageIds.contains(messageId);
-  final actionItems = <Map<String, dynamic>>[
-    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
-    {'id':'pin','label':pinned?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinned?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
-    {'id':'reply','label':t('رد','Reply'),'icon':Icons.reply_rounded,'color':skin.accent},
-    if (mine && type == 'text') {'id':'edit','label':t('تعديل','Edit'),'icon':Icons.edit_rounded,'color':skin.accent},
-    {'id':'local','label':t('حذف لديك','Delete for me'),'icon':Icons.delete_outline_rounded,'color':Colors.orangeAccent},
-    if (mine) {'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
+  if(message['local_pending']==true)return;
+  final anchor=anchorContext.findRenderObject() as RenderBox?;
+  if(anchor==null||!anchor.hasSize)return;
+  final origin=anchor.localToGlobal(Offset.zero),screen=MediaQuery.of(context).size;
+  final messageId=message['id'].toString(),width=math.min(screen.width-16,300.0),left=mine?math.max(8.0,screen.width-width-8):8.0;
+  final reactionTop=(origin.dy-48).clamp(8.0,screen.height-120).toDouble();
+  final actionItems=<Map<String,dynamic>>[
+   {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
+   {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
+   {'id':'reply','label':t('رد','Reply'),'icon':Icons.reply_rounded,'color':skin.accent},
+   if(mine&&type=='text'){'id':'edit','label':t('تعديل','Edit'),'icon':Icons.edit_rounded,'color':skin.accent},
+   {'id':'local','label':t('حذف لديك','Delete for me'),'icon':Icons.delete_outline_rounded,'color':Colors.orangeAccent},
+   if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
+  final menuHeight=actionItems.length*37.0+12;
+  final menuTop=(origin.dy+anchor.size.height+4).clamp(8.0,math.max(8.0,screen.height-menuHeight-8)).toDouble();
   await showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: t('إغلاق','Close'),
-    barrierColor: Colors.black.withValues(alpha: .20),
-    transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (dialogContext, animation, secondary) => SafeArea(
-      child: Stack(
-        children: [
-          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(dialogContext))),
-          PositionedDirectional(
-            start: mine ? null : 8,
-            end: mine ? 8 : null,
-            top: top,
-            width: width,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF211B31),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: skin.accent.withValues(alpha: .55)),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 20, offset: const Offset(0, 8))],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        for (final reactionEmoji in const ['❤️','😂','😮','😢','🔥','👍'])
-                          InkWell(
-                            onTap: () { Navigator.pop(dialogContext); unawaited(_toggleReaction(message, reactionEmoji)); },
-                            borderRadius: BorderRadius.circular(13),
-                            child: Container(
-                              width: 34,
-                              height: 38,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(color: skin.accent.withValues(alpha: .07), borderRadius: BorderRadius.circular(12)),
-                              child: Text(reactionEmoji, style: const TextStyle(fontSize: 19)),
-                            ),
-                          ),
-                        InkWell(
-                          onTap: () { Navigator.pop(dialogContext); unawaited(_showFullEmojiPicker(message)); },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: 34,
-                            height: 38,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: skin.accent.withValues(alpha: .16), borderRadius: BorderRadius.circular(12)),
-                            child: Icon(Icons.add_rounded, color: skin.accent, size: 22),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      alignment: WrapAlignment.center,
-                      children: actionItems.map((action) {
-                        final color = action['color'] as Color;
-                        return InkWell(
-                          onTap: () {
-                            Navigator.pop(dialogContext);
-                            unawaited(_messageActions(context, message, mine, type, body, presetChoice: action['id'] as String));
-                          },
-                          borderRadius: BorderRadius.circular(11),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: skin.bg.withValues(alpha: .55),
-                              borderRadius: BorderRadius.circular(11),
-                              border: Border.all(color: skin.accent.withValues(alpha: .12)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(action['icon'] as IconData, color: color, size: 14),
-                                const SizedBox(width: 4),
-                                Text(action['label'] as String, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-    transitionBuilder: (ctx, animation, secondary, child) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: Tween<double>(begin: .95, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack)),
-        child: child,
-      ),
-    ),
+   context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
+   pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.none,children:[
+    Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
+    Positioned(left:left,top:reactionTop,width:width,child:Material(color:Colors.transparent,child:Container(
+     padding:const EdgeInsets.symmetric(horizontal:7,vertical:5),
+     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(22),border:Border.all(color:skin.accent.withValues(alpha:.45)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.28),blurRadius:14,offset:const Offset(0,5))]),
+     child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+      for(final value in const ['❤️','😂','😮','😢','🔥','👍'])InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,value));},borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(4),child:Text(value,style:const TextStyle(fontSize:18)))),
+      InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(4),child:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:19))),
+     ]),
+    ))),
+    Positioned(left:left,top:menuTop,width:math.min(width,190.0),child:Material(color:Colors.transparent,child:Container(
+     padding:const EdgeInsets.symmetric(vertical:4),
+     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(15),border:Border.all(color:skin.accent.withValues(alpha:.42)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.30),blurRadius:16,offset:const Offset(0,6))]),
+     child:Column(mainAxisSize:MainAxisSize.min,children:actionItems.map((action){
+      final color=action['color'] as Color;
+      return InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_messageActions(context,message,mine,type,body,presetChoice:action['id'] as String));},child:SizedBox(height:37,child:Padding(padding:const EdgeInsets.symmetric(horizontal:11),child:Row(children:[Icon(action['icon'] as IconData,size:15,color:color),const SizedBox(width:9),Expanded(child:Text(action['label'] as String,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w700)))]))));
+     }).toList()),
+    ))),
+   ])),
+   transitionBuilder:(ctx,animation,secondary,child)=>FadeTransition(opacity:animation,child:ScaleTransition(scale:Tween<double>(begin:.97,end:1).animate(CurvedAnimation(parent:animation,curve:Curves.easeOut)),child:child)),
   );
  }
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
@@ -1967,7 +1885,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        ]),
       ),
       if((messageReactions[m['id'].toString()]??const <Map<String,dynamic>>[]).isNotEmpty)
-       Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:4),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:_reactionBadges(m['id'].toString())))),
+       Transform.translate(offset:const Offset(0,-9),child:Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:0),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:Transform.scale(scale:.90,alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:_reactionBadges(m['id'].toString())))))),
       ]);
      })),
      if(replyTo != null && !recording)
