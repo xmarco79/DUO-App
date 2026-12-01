@@ -1308,7 +1308,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  Future<void> _toggleReaction(Map<String,dynamic> message,String emoji) async{
   final id=message['id']?.toString()??'';
   if(id.isEmpty||message['local_pending']==true)return;
-  final existing=(messageReactions[id]??[]).where((r)=>r['user_id'].toString()==uid).firstOrNull;
+  final mineRows=(messageReactions[id]??[]).where((r)=>r['user_id'].toString()==uid).toList();
+  final existing=mineRows.isEmpty?null:mineRows.first;
   try{
    if(existing!=null&&existing['emoji']==emoji){
     await db.from('ours_direct_message_reactions').delete().eq('message_id',id).eq('user_id',uid);
@@ -1339,7 +1340,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      decoration:BoxDecoration(
       color:selected?skin.accent.withValues(alpha:.20):skin.partner.withValues(alpha:.92),
       borderRadius:BorderRadius.circular(16),
-      border:Border.all(color:skin.accent.withValues(alpha:selected?.62:.22),width:selected?1.1:.7),
+      border:Border.all(color:skin.accent.withValues(alpha:selected ? .62 : .22),width:selected?1.1:.7),
       boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.12),blurRadius:7,offset:const Offset(0,2))],
      ),
      child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -1811,6 +1812,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           PositionedDirectional(end:0,bottom:-15,child:Text(t('تمت المشاهدة','Seen'),style:TextStyle(color:skin.accent.withValues(alpha:.88),fontSize:9,fontWeight:FontWeight.w700))),
        ]),
       ),
+      if((messageReactions[m['id'].toString()]??const <Map<String,dynamic>>[]).isNotEmpty)
+       Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:4),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:_reactionBadges(m['id'].toString())))),
       ]);
      })),
      if(replyTo != null && !recording)
