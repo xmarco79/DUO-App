@@ -2167,25 +2167,17 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   }catch(_){_notice(t('تعذر اختيار الصورة','Could not select image'));}
  }
  Future<void> _pickFile()async{
-  try{final result=await FilePicker.platform.pickFiles(withData:true);if(result==null||result.files.isEmpty)return;
-   final f=result.files.single,bytes=f.bytes??(f.path==null?null:await File(f.path!).readAsBytes());
-   if(bytes==null)throw Exception('file');await _uploadSelf(bytes,f.name,'file');
+  try{
+   final result=await FilePicker.platform.pickFiles(withData:false);
+   if(result==null||result.files.isEmpty)return;
+   final f=result.files.single,mime=_selfMime(f.name);
+   if(mime.startsWith('video/')&&f.path!=null){await _uploadSelfFile(File(f.path!),f.name,'file');return;}
+   final bytes=f.bytes??(f.path==null?null:await File(f.path!).readAsBytes());
+   if(bytes==null)throw Exception('file');
+   await _uploadSelf(bytes,f.name,'file');
   }catch(_){_notice(t('تعذر اختيار الملف','Could not select file'));}
  }
- Future<void> _playSelfVideo(String url)async{if(!mounted||url.isEmpty)return;await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_OursVideoPlayerScreen(url:url,accent:skin.accent,ar:ar)));}
- Future<void> _pickVideo()async{
-  try{
-   final picked=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:2));
-   if(picked==null)return;
-   final file=File(picked.path),name=picked.name.isNotEmpty?picked.name:File(picked.path).uri.pathSegments.last;
-   final extension=name.split('.').last.toLowerCase();
-   if(!['mp4','mov','webm'].contains(extension)){_notice(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-   await _uploadSelfFile(file,name,'file');
-  }catch(e){_notice(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
- }
  
- Future<void> _showAttachments()async{final choice=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,22),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('إرسال الوسائط','Share media'),style:TextStyle(color:skin.accent,fontSize:18,fontWeight:FontWeight.w800)),const SizedBox(height:5),Text(t('اختر ما تريد مشاركته','Choose what you want to share'),style:TextStyle(color:skin.accent.withValues(alpha:.65),fontSize:12)),const SizedBox(height:16),Row(children:[Expanded(child:_selfAttachmentTile(ctx,'image',Icons.photo_rounded,t('صورة','Photo'),t('إرسال الصور','Send photos'),const Color(0xFF9C83F5))),const SizedBox(width:10),Expanded(child:_selfAttachmentTile(ctx,'video',Icons.play_circle_rounded,t('فيديو','Video'),t('إرسال المقاطع','Send videos'),const Color(0xFFDB9D58)))]),const SizedBox(height:10),Row(children:[Expanded(child:_selfAttachmentTile(ctx,'file',Icons.insert_drive_file_rounded,t('ملف','File'),t('مستندات وملفات','Documents'),const Color(0xFF67B9D4))),const SizedBox(width:10),Expanded(child:_selfAttachmentTile(ctx,'sticker',Icons.stars_rounded,t('ملصقات','Stickers'),t('ملصقات OURS','OURS stickers'),const Color(0xFFE58BB7)))])]))));if(choice==null)return;switch(choice){case 'image':await _pickImage();break;case 'video':await _pickVideo();break;case 'file':await _pickFile();break;case 'sticker':await _pickImage(sticker:true);break;}}
- Widget _selfAttachmentTile(BuildContext ctx,String value,IconData icon,String title,String subtitle,Color color)=>InkWell(onTap:()=>Navigator.pop(ctx,value),borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:color.withValues(alpha:.11),border:Border.all(color:color.withValues(alpha:.27)),borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:44,height:44,decoration:BoxDecoration(color:color.withValues(alpha:.2),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:color,size:24)),const SizedBox(height:11),Text(title,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(subtitle,style:TextStyle(color:skin.accent.withValues(alpha:.65),fontSize:11))])));
  Future<void> _startRecording()async{
   final r=recorder??=AudioRecorder();
   try{if(!await r.hasPermission()){_notice(t('اسمح باستخدام الميكروفون أولًا','Allow microphone access first'));return;}
