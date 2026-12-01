@@ -1494,7 +1494,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        final raw=(profile['avatar_url']??profile['photo_url']??profile['avatar']??profile['profile_image']??'').toString();
        return Stack(clipBehavior:Clip.none,children:[
         CircleAvatar(
-         radius:20,
+         radius:22,
          backgroundColor:skin.partner,
          backgroundImage:raw.startsWith('http')?NetworkImage(raw):null,
          child:raw.startsWith('http')?null:Icon(Icons.person_rounded,color:skin.accent,size:23),
