@@ -2376,7 +2376,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    future: _signedSelf(body),
                    builder: (c, s) => s.hasData
                     ? GestureDetector(
-                       onTap: () => launchUrl(Uri.parse(s.data!), mode: LaunchMode.externalApplication),
+                       onTap: () => _playSelfVideo(s.data!),
                        child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: ConstrainedBox(
@@ -2668,33 +2668,60 @@ class _TemporaryVideoAspectPreviewState extends State<_TemporaryVideoAspectPrevi
  }
 }
 
+class _OursVideoPlayerScreen extends StatefulWidget{
+ final String url;final File? file;final Color accent;final bool ar;
+ const _OursVideoPlayerScreen({required this.url,required this.accent,required this.ar,this.file});
+ @override State<_OursVideoPlayerScreen> createState()=>_OursVideoPlayerScreenState();
+}
+class _OursVideoPlayerScreenState extends State<_OursVideoPlayerScreen>{
+ VideoPlayerController? controller;String? error;
+ String _clock(Duration d)=>'${d.inMinutes.toString().padLeft(2,'0')}:${(d.inSeconds%60).toString().padLeft(2,'0')}';
+ @override void initState(){super.initState();_initialize();}
+ Future<void> _initialize()async{
+  final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));controller=player;
+  try{await player.initialize();await player.setLooping(false);if(!mounted)return;setState((){});await player.play();}
+  catch(e){await player.dispose();if(mounted)setState(()=>error=e.toString());}
+ }
+ @override void dispose(){final old=controller;controller=null;old?.dispose();super.dispose();}
+ @override Widget build(BuildContext context){
+  final t=(String ar,String en)=>widget.ar?ar:en;final player=controller;
+  return Scaffold(backgroundColor:const Color(0xFF08070D),appBar:AppBar(backgroundColor:const Color(0xFF08070D),foregroundColor:Colors.white,title:Text(t('مشاهدة الفيديو','Watch video'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800))),body:error!=null?Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.error_outline_rounded,color:widget.accent,size:42),const SizedBox(height:12),Text(t('تعذر تشغيل هذا الفيديو. تحقق من الاتصال أو صيغة الملف.','This video could not be played. Check the connection or file format.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),const SizedBox(height:10),TextButton(onPressed:()=>Navigator.pop(context),child:Text(t('إغلاق','Close'),style:TextStyle(color:widget.accent)))]))):player==null||!player.value.isInitialized?Center(child:CircularProgressIndicator(color:widget.accent)):ValueListenableBuilder<VideoPlayerValue>(valueListenable:player,builder:(context,value,_){
+   final duration=value.duration,current=value.position,max=duration.inMilliseconds>0?duration.inMilliseconds.toDouble():1.0,progress=current.inMilliseconds.toDouble().clamp(0.0,max),ratio=value.aspectRatio>0?value.aspectRatio:16/9;
+   return Column(children:[
+    Expanded(child:Center(child:Padding(padding:const EdgeInsets.all(8),child:AspectRatio(aspectRatio:ratio,child:VideoPlayer(player))))),
+    Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(14,12,14,20),decoration:BoxDecoration(color:const Color(0xFF171421),border:Border(top:BorderSide(color:widget.accent.withValues(alpha:.22)))),child:Column(children:[
+     Row(children:[Text(_clock(current),style:const TextStyle(color:Colors.white,fontSize:11)),Expanded(child:Slider(value:progress,min:0,max:max,activeColor:widget.accent,inactiveColor:Colors.white24,onChanged:(v)=>player.seekTo(Duration(milliseconds:v.round())))),Text(_clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:11))]),
+     Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt())),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:27)),const SizedBox(width:16),IconButton(onPressed:()=>value.isPlaying?player.pause():player.play(),icon:Icon(value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:widget.accent,size:48)),const SizedBox(width:16),IconButton(onPressed:()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt())),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:27))])
+    ]))
+   ]);
+  }));
+ }
+}
 class _LibraryVideoPreview extends StatefulWidget {
  final String url;final Color accent;final File? file;
  const _LibraryVideoPreview({required this.url,required this.accent,this.file});
  @override State<_LibraryVideoPreview> createState()=>_LibraryVideoPreviewState();
 }
 class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
- VideoPlayerController? controller;
+ VideoPlayerController? controller;bool failed=false;
  @override void initState(){super.initState();_initialize();}
- @override void didUpdateWidget(covariant _LibraryVideoPreview oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.url!=widget.url||oldWidget.file?.path!=widget.file?.path){final old=controller;controller=null;old?.dispose();_initialize();}}
+ @override void didUpdateWidget(covariant _LibraryVideoPreview oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.url!=widget.url||oldWidget.file?.path!=widget.file?.path){final old=controller;controller=null;failed=false;old?.dispose();_initialize();}}
  Future<void> _initialize()async{
-  final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));
-  controller=player;
-  try{await player.initialize();await player.setVolume(0);await player.pause();if(mounted)setState((){});}
-  catch(_){await player.dispose();if(identical(controller,player))controller=null;if(mounted)setState((){});}
+  final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));controller=player;
+  try{await player.initialize();await player.setVolume(0);await player.seekTo(Duration.zero);await player.pause();if(mounted&&identical(controller,player))setState(()=>failed=false);}
+  catch(_){await player.dispose();if(identical(controller,player)){controller=null;if(mounted)setState(()=>failed=true);}}
  }
- @override void dispose(){controller?.dispose();super.dispose();}
- @override Widget build(BuildContext context){
-  final player=controller;
-  if(player==null||!player.value.isInitialized)return Container(color:const Color(0xFF302A40),child:Center(child:Icon(Icons.movie_outlined,color:widget.accent,size:30)));
-   final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
-   return LayoutBuilder(builder:(context,box){
-    final width=math.min(280.0,box.maxWidth.isFinite?box.maxWidth:280.0);
-    final height=(width/ratio).clamp(120.0,360.0);
-    return SizedBox(width:width,height:height,child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
-     Center(child:AspectRatio(aspectRatio:ratio,child:VideoPlayer(player))),
-     Center(child:Container(width:36,height:36,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.48),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.7))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:25)))
-    ])));
-   });
- }
+ @override void dispose(){final old=controller;controller=null;old?.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+  final player=controller,maxWidth=math.min(280.0,box.maxWidth.isFinite?box.maxWidth:280.0),maxHeight=math.min(360.0,MediaQuery.of(context).size.height*.48);
+  final ratio=player!=null&&player.value.isInitialized&&player.value.aspectRatio>0?player.value.aspectRatio:16/9;
+  var width=maxWidth,height=width/ratio;
+  if(height>maxHeight){height=maxHeight;width=height*ratio;}
+  if(width>maxWidth){width=maxWidth;height=width/ratio;}
+  return SizedBox(width:width,height:height,child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
+   if(player!=null&&player.value.isInitialized)Center(child:AspectRatio(aspectRatio:ratio,child:VideoPlayer(player)))
+   else DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[widget.accent.withValues(alpha:.30),const Color(0xFF302A40),widget.accent.withValues(alpha:.18)])),child:Center(child:failed?Icon(Icons.movie_off_outlined,color:widget.accent,size:30):SizedBox(width:22,height:22,child:CircularProgressIndicator(color:widget.accent,strokeWidth:2)))),
+   Center(child:Container(width:38,height:38,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.52),shape:BoxShape.circle,border:Border.all(color:Colors.white.withValues(alpha:.78))),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:27)))
+  ])));
+ });
 }
