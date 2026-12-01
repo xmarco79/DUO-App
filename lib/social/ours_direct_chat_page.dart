@@ -287,9 +287,9 @@ BoxDecoration _oursGlassPanelDecoration(_ChatSkin skin,{double radius=25})=>BoxD
 Widget _oursHeaderCircleButton({required IconData icon,required Color accent,required VoidCallback? onPressed,String? tooltip,double iconSize=19})=>Padding(
  padding:const EdgeInsets.symmetric(horizontal:2),
  child:Container(
-  width:34,height:34,
+  width:36,height:36,
   decoration:BoxDecoration(color:accent.withValues(alpha:.12),shape:BoxShape.circle,border:Border.all(color:accent.withValues(alpha:.27),width:.85)),
-  child:IconButton(tooltip:tooltip,onPressed:onPressed,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:Icon(icon,color:accent,size:iconSize)),
+  child:IconButton(tooltip:tooltip,onPressed:onPressed,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(icon,color:accent,size:iconSize)),
  ),
 );
 
@@ -477,7 +477,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  double _replyDragOffset=0;
  bool loading=true,sending=false,recording=false,uploading=false,downloading=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
  Timer? _outboxTimer;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
- String _messageFontFamily='Noto Sans Arabic';
+ String _messageFontFamily='Roboto';
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';
  String t(String a,String e)=>ar?a:e;String get uid=>db.auth.currentUser!.id;
  
@@ -556,7 +556,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    unawaited(live.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));
   });
  }
- Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'Noto Sans Arabic';if(mounted)setState(()=>_messageFontFamily=value);}
+ Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'Roboto';if(mounted)setState(()=>_messageFontFamily=value);}
  Future<void> _setMessageFont(String value) async {if(!OursMessageFonts.names.contains(value))return;final prefs=await SharedPreferences.getInstance();await prefs.setString('ours_message_font_${widget.conversationId}',value);if(mounted)setState(()=>_messageFontFamily=value);}
  String _presenceLabel(){
   if(partnerTyping)return t('يكتب الآن…','Typing…');
@@ -1180,11 +1180,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final originalPath=(media['body']??'').toString();
    if(originalPath.isEmpty||originalPath=='[viewed]'){_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final url=await _signed(originalPath);
-   if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize();}
+   if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:25));}
    else {
     // Confirm image is decodable before consuming its view.
-    final probe=Image.network(url);
-    await precacheImage(probe.image,context);
+    // Do not block opening on a full-resolution decode; the viewer streams the image immediately.
    }
    final path=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
    if(path==null||path.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
@@ -1192,7 +1191,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(!mounted)return;
    await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
     Padding(padding:const EdgeInsets.all(12),child:Text(isVideo?t('فيديو مؤقت','Temporary video'):t('صورة مؤقتة','Temporary photo'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
-    Expanded(child:Center(child:isVideo && temporaryVideo != null?AspectRatio(aspectRatio:temporaryVideo.value.aspectRatio,child:VideoPlayer(temporaryVideo)):InteractiveViewer(minScale:.5,maxScale:4,child:Image.network(url,fit:BoxFit.contain)))),
+    Expanded(child:Center(child:isVideo && temporaryVideo != null?AspectRatio(aspectRatio:temporaryVideo.value.aspectRatio,child:VideoPlayer(temporaryVideo)):InteractiveViewer(minScale:.5,maxScale:4,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.medium)))),
     if(isVideo && temporaryVideo != null)Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>temporaryVideo.value.isPlaying?temporaryVideo.pause():temporaryVideo.play(),icon:Icon(temporaryVideo.value.isPlaying?Icons.pause:Icons.play_arrow,color:Colors.white)),IconButton(onPressed:()=>temporaryVideo.seekTo(Duration.zero),icon:const Icon(Icons.replay,color:Colors.white))]),
     Padding(padding:const EdgeInsets.all(14),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
    ])))));
@@ -1480,9 +1479,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    @override void dispose(){_outboxTimer?.cancel();typingTimer?.cancel();recordingTimer?.cancel();if(typingSent&&liveChannel!=null)unawaited(liveChannel!.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));if(liveChannel!=null){unawaited(liveChannel!.untrack().then<void>((_){}));db.removeChannel(liveChannel!);}input.dispose();scroll.dispose();recorder?.dispose();if(channel!=null)db.removeChannel(channel!);super.dispose();}
  @override Widget build(BuildContext context){
   final me=db.auth.currentUser!.id;
-  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))), elevation:0, scrolledUnderElevation:0, toolbarHeight:70, centerTitle:true, surfaceTintColor:Colors.transparent, 
+  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))), elevation:0, scrolledUnderElevation:0, toolbarHeight:66, centerTitle:true, surfaceTintColor:Colors.transparent, 
    leadingWidth:48,
-   leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),
+   leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),
    titleSpacing:0,
    title:InkWell(
     borderRadius:BorderRadius.circular(16),
@@ -1495,7 +1494,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        final raw=(profile['avatar_url']??profile['photo_url']??profile['avatar']??profile['profile_image']??'').toString();
        return Stack(clipBehavior:Clip.none,children:[
         CircleAvatar(
-         radius:20,
+         radius:22,
          backgroundColor:skin.partner,
          backgroundImage:raw.startsWith('http')?NetworkImage(raw):null,
          child:raw.startsWith('http')?null:Icon(Icons.person_rounded,color:skin.accent,size:23),
@@ -1718,7 +1717,23 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
          Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),
          const SizedBox(height:1),
-         Text((replyTo!['file_name'] ?? replyTo!['body'] ?? '').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)),
+         Builder(builder:(ctx){
+           final replyType=(replyTo!['message_type']??'text').toString();
+           final replyBody=(replyTo!['body']??'').toString();
+           final isReplyImage=replyType=='image'||replyType=='view_once'||replyType=='view_twice';
+           final replyLabel=replyType=='audio'?t('رسالة صوتية','Voice message')
+            :isReplyImage?t('صورة','Photo')
+            :(replyType=='video'||(replyType=='file'&&(replyTo!['mime_type']??'').toString().startsWith('video/')))?t('مقطع فيديو','Video')
+            :replyType=='sticker'?t('ملصق','Sticker')
+            :replyType=='file'?(replyTo!['file_name']??t('ملف مرفق','Attachment')).toString()
+            :replyBody;
+           return Row(mainAxisSize:MainAxisSize.min,children:[
+            if(isReplyImage&&replyBody.isNotEmpty)FutureBuilder<String>(future:_signed(replyBody),builder:(ctx,s)=>Container(width:34,height:34,margin:const EdgeInsetsDirectional.only(end:8),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(7)),clipBehavior:Clip.antiAlias,child:s.hasData?Image.network(s.data!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:skin.accent,size:18)):Icon(Icons.image_outlined,color:skin.accent,size:18))),
+            if(replyType=='audio')Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Icon(Icons.graphic_eq_rounded,color:skin.accent,size:20)),
+            if(replyType=='video'||(replyType=='file'&&(replyTo!['mime_type']??'').toString().startsWith('video/')))Padding(padding:const EdgeInsetsDirectional.only(end:8),child:Icon(Icons.play_circle_outline_rounded,color:skin.accent,size:20)),
+            Expanded(child:Text(replyLabel,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)))
+           ]);
+          }),
         ])),
         IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
        ]),
@@ -2628,6 +2643,7 @@ class _ChatDetailsPage extends StatefulWidget{
 }
 class _ChatDetailsPageState extends State<_ChatDetailsPage>{
  late String selectedFont;
+ bool showAllFonts=false;
  static const fonts=OursMessageFonts.names;
  @override void initState(){super.initState();selectedFont=widget.messageFontFamily;}
  @override void didUpdateWidget(covariant _ChatDetailsPage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.messageFontFamily!=widget.messageFontFamily)selectedFont=widget.messageFontFamily;}
@@ -2653,9 +2669,13 @@ class _ChatDetailsPageState extends State<_ChatDetailsPage>{
     Text(t('أجمل التفاصيل هي التي نتشاركها معًا','The little things are better when shared'),style:GoogleFonts.getFont(selectedFont,color:Colors.white,fontSize:16.5,height:1.35,fontWeight:FontWeight.w600)),
    ])),
    const SizedBox(height:13),
-   Wrap(spacing:7,runSpacing:7,children:fonts.map((name){final selected=selectedFont==name;return ChoiceChip(label:Text(name,style:TextStyle(color:selected?skin.bg:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),selected:selected,showCheckmark:false,selectedColor:skin.accent,backgroundColor:skin.bg.withValues(alpha:.75),side:BorderSide(color:selected?skin.accent:skin.accent.withValues(alpha:.18)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),onSelected:(_ )async{setState(()=>selectedFont=name);await widget.onMessageFontChanged(name);});}).toList()),
+   Row(children:[
+     Expanded(child:Text(t('الخط الحالي: ','Current font: ')+selectedFont,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))),
+     TextButton.icon(onPressed:()=>setState(()=>showAllFonts=!showAllFonts),icon:Icon(showAllFonts?Icons.expand_less_rounded:Icons.expand_more_rounded,size:17),label:Text(showAllFonts?t('إخفاء الخطوط','Hide fonts'):t('عرض جميع الخطوط','Show all fonts')),style:TextButton.styleFrom(foregroundColor:skin.accent))
+    ]),
+    if(showAllFonts)Wrap(spacing:7,runSpacing:7,children:fonts.map((name){final selected=selectedFont==name;return ChoiceChip(label:Text(name,style:TextStyle(color:selected?skin.bg:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),selected:selected,showCheckmark:false,selectedColor:skin.accent,backgroundColor:skin.bg.withValues(alpha:.75),side:BorderSide(color:selected?skin.accent:skin.accent.withValues(alpha:.18)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),onSelected:(_ )async{setState(()=>selectedFont=name);await widget.onMessageFontChanged(name);});}).toList()),
    const SizedBox(height:7),
-   Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:selectedFont=='Noto Sans Arabic'?null:()async{setState(()=>selectedFont='Noto Sans Arabic');await widget.onMessageFontChanged('Noto Sans Arabic');},icon:const Icon(Icons.restart_alt_rounded,size:16),label:Text(t('استعادة الخط الافتراضي','Restore default font')),style:TextButton.styleFrom(foregroundColor:skin.accent)))
+   Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:selectedFont=='Roboto'?null:()async{setState(()=>selectedFont='Roboto');await widget.onMessageFontChanged('Roboto');},icon:const Icon(Icons.restart_alt_rounded,size:16),label:Text(t('استعادة الخط العادي','Restore normal font')),style:TextButton.styleFrom(foregroundColor:skin.accent)))
   ])),
   section(t('إدارة المحادثة','Conversation')),
   tile(Icons.search_rounded,t('البحث في الرسائل','Search messages'),t('اعثر على رسالة بسرعة','Find a message quickly'),widget.search),
