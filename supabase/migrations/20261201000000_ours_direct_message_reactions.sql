@@ -9,6 +9,12 @@ create table if not exists public.ours_direct_message_reactions (
 );
 create index if not exists ours_direct_message_reactions_conversation_idx
   on public.ours_direct_message_reactions(conversation_id,message_id);
+alter table public.ours_direct_message_reactions replica identity full;
+do $ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='ours_direct_message_reactions') then
+    alter publication supabase_realtime add table public.ours_direct_message_reactions;
+  end if;
+end $;
 alter table public.ours_direct_message_reactions enable row level security;
 grant select,insert,update,delete on public.ours_direct_message_reactions to authenticated;
 
@@ -52,6 +58,11 @@ create policy "Users can change their own direct message reactions"
       select 1 from public.duo_conversation_members cm
       where cm.conversation_id=ours_direct_message_reactions.conversation_id
         and cm.user_id=(select auth.uid())
+    )
+    and exists (
+      select 1 from public.duo_direct_messages dm
+      where dm.id=ours_direct_message_reactions.message_id
+        and dm.conversation_id=ours_direct_message_reactions.conversation_id
     )
   );
 
