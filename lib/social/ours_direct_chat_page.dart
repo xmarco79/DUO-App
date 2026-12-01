@@ -1469,7 +1469,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final anchor=anchorContext.findRenderObject() as RenderBox?;
   if(anchor==null||!anchor.hasSize)return;
   final origin=anchor.localToGlobal(Offset.zero),screen=MediaQuery.of(context).size;
-  final messageId=message['id'].toString(),width=math.min(screen.width-16,278.0);
+  final messageId=message['id'].toString();
+  final width=math.min(screen.width-16,278.0).toDouble();
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
   final bubbleLeft=origin.dx.clamp(0.0,screen.width).toDouble();
   final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():bubbleLeft.clamp(8.0,screen.width-width-8).toDouble();
@@ -1486,8 +1487,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final desiredMenuHeight=actionItems.length*37.0+8;
   final rawMenuTop=origin.dy+anchor.size.height-8;
   final menuTop=rawMenuTop.clamp(8.0,screen.height-100.0).toDouble();
-  final availableMenu=math.max(92.0,screen.height-menuTop-8);
-  final menuMaxHeight=math.min(desiredMenuHeight,availableMenu);
+  final availableMenu=math.max(92.0,screen.height-menuTop-8).toDouble();
+  final menuMaxHeight=math.min(desiredMenuHeight,availableMenu).toDouble();
   await showGeneralDialog<void>(
    context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.none,children:[
@@ -1500,7 +1501,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(2),child:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:17))),
      ]),
     ))),
-    Positioned(left:left,top:menuTop,width:math.min(width,190.0),child:Material(color:Colors.transparent,child:Container(
+    Positioned(left:left,top:menuTop,width:math.min(width,190.0).toDouble(),child:Material(color:Colors.transparent,child:Container(
      constraints:BoxConstraints(maxHeight:menuMaxHeight),
      padding:const EdgeInsets.symmetric(vertical:3),
      decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(14),border:Border.all(color:skin.accent.withValues(alpha:.42)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.28),blurRadius:14,offset:const Offset(0,5))]),
