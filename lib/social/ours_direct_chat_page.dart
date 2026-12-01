@@ -961,7 +961,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<String?> _previewVideoFile(String path) async{
   final controller=VideoPlayerController.file(File(path));
-  try{await controller.initialize();await controller.setVolume(0);await controller.pause();}
+  try{await controller.initialize().timeout(const Duration(seconds:30));await controller.setVolume(0);await controller.pause();}
   catch(_){await controller.dispose();_show(t('تعذر قراءة الفيديو. جرّب مقطع MP4 أو WebM متوافقًا.','Could not read this video. Try a compatible MP4 or WebM clip.'));return null;}
   var mode='normal',hd=true;
   try{
@@ -2694,7 +2694,7 @@ class _TemporaryVideoAspectPreviewState extends State<_TemporaryVideoAspectPrevi
  Future<void> _initialize()async{
   final player=widget.file!=null?VideoPlayerController.file(widget.file!):VideoPlayerController.networkUrl(Uri.parse(widget.url));
   controller=player;
-  try{await player.initialize();await player.pause();if(mounted)setState((){});}
+  try{await player.initialize().timeout(const Duration(seconds:30));await player.pause();if(mounted)setState((){});}
   catch(_){await player.dispose();if(identical(controller,player))controller=null;if(mounted)setState((){});}
  }
  @override void dispose(){controller?.dispose();super.dispose();}
