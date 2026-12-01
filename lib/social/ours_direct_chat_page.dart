@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as emoji;
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui' show ImageFilter;
 import 'dart:ui' as ui;
@@ -1367,39 +1367,186 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    );
   }).toList());
  }
- Future<void> _showFullEmojiPicker(Map<String,dynamic> message) async{
-  await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(sheetContext)=>SafeArea(child:Container(height:MediaQuery.of(sheetContext).size.height*.62,margin:const EdgeInsets.fromLTRB(8,0,8,8),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(24),border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Column(children:[
-   Padding(padding:const EdgeInsets.fromLTRB(15,12,8,8),child:Row(children:[Expanded(child:Text(t('كل الإيموجيات','All emojis'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w900,fontSize:15))),IconButton(onPressed:()=>Navigator.pop(sheetContext),icon:Icon(Icons.close_rounded,color:skin.accent))])),
-   Expanded(child:EmojiPicker(onEmojiSelected:(category,emoji){Navigator.pop(sheetContext);unawaited(_toggleReaction(message,emoji.emoji));},config:Config(height:280,bgColor:skin.partner,emojiViewConfig:EmojiViewConfig(emojiSizeMax:28,backgroundColor:skin.partner),categoryViewConfig:CategoryViewConfig(backgroundColor:skin.partner,iconColor:skin.accent,iconColorSelected:skin.accent,indicatorColor:skin.accent),bottomActionBarConfig:BottomActionBarConfig(backgroundColor:skin.partner,buttonIconColor:skin.accent),searchViewConfig:SearchViewConfig(backgroundColor:skin.partner,buttonColor:skin.bg,buttonIconColor:skin.accent,hintText:t('بحث عن إيموجي','Search emoji'))))
-  ]))));
+ Future<void> _showFullEmojiPicker(Map<String,dynamic> message) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => SafeArea(
+      child: Container(
+        height: MediaQuery.of(sheetContext).size.height * .62,
+        margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        decoration: BoxDecoration(
+          color: skin.partner,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: skin.accent.withValues(alpha: .28)),
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 12, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(child: Text(t('كل الإيموجيات', 'All emojis'), style: TextStyle(color: skin.accent, fontWeight: FontWeight.w900, fontSize: 15))),
+                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: Icon(Icons.close_rounded, color: skin.accent)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: emoji.EmojiPicker(
+                onEmojiSelected: (category, selectedEmoji) {
+                  Navigator.pop(sheetContext);
+                  unawaited(_toggleReaction(message, selectedEmoji.emoji));
+                },
+                config: emoji.Config(
+                  height: 280,
+                  bgColor: skin.partner,
+                  emojiViewConfig: emoji.EmojiViewConfig(emojiSizeMax: 28, backgroundColor: skin.partner),
+                  categoryViewConfig: emoji.CategoryViewConfig(
+                    backgroundColor: skin.partner,
+                    iconColor: skin.accent,
+                    iconColorSelected: skin.accent,
+                    indicatorColor: skin.accent,
+                  ),
+                  bottomActionBarConfig: emoji.BottomActionBarConfig(
+                    backgroundColor: skin.partner,
+                    buttonIconColor: skin.accent,
+                  ),
+                  searchViewConfig: emoji.SearchViewConfig(
+                    backgroundColor: skin.partner,
+                    hintText: t('بحث عن إيموجي', 'Search emoji'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
  }
- Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async{
-  if(message['local_pending']==true)return;
-  final anchor=anchorContext.findRenderObject() as RenderBox?;
-  if(anchor==null)return;
-  final origin=anchor.localToGlobal(Offset.zero);
-  final screen=MediaQuery.of(context).size;
-  final top=(origin.dy-62).clamp(10.0,screen.height-300).toDouble();
-  final width=math.min(screen.width-16,330.0);
-  final pinned=pinnedMessageIds.contains(message['id'].toString());
-  final actions=<({String id,String label,IconData icon,Color? color})>[
-   (id:'copy',label:t('نسخ','Copy'),icon:Icons.copy_rounded,color:null),
-   (id:'pin',label:pinned?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),icon:pinned?Icons.push_pin_outlined:Icons.push_pin_rounded,color:null),
-   (id:'reply',label:t('رد','Reply'),icon:Icons.reply_rounded,color:null),
-   if(mine&&type=='text')(id:'edit',label:t('تعديل','Edit'),icon:Icons.edit_rounded,color:null),
-   (id:'local',label:t('حذف لديك','Delete for me'),icon:Icons.delete_outline_rounded,color:Colors.orangeAccent),
-   if(mine)(id:'everyone',label:t('حذف لدى الجميع','Delete for everyone'),icon:Icons.delete_forever_rounded,color:Colors.redAccent),
+ Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async {
+  if (message['local_pending'] == true) return;
+  final anchor = anchorContext.findRenderObject() as RenderBox?;
+  if (anchor == null) return;
+  final origin = anchor.localToGlobal(Offset.zero);
+  final screen = MediaQuery.of(context).size;
+  final top = (origin.dy - 62).clamp(10.0, screen.height - 300).toDouble();
+  final width = math.min(screen.width - 16, 330.0);
+  final messageId = message['id'].toString();
+  final pinned = pinnedMessageIds.contains(messageId);
+  final actionItems = <Map<String, dynamic>>[
+    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
+    {'id':'pin','label':pinned?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinned?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
+    {'id':'reply','label':t('رد','Reply'),'icon':Icons.reply_rounded,'color':skin.accent},
+    if (mine && type == 'text') {'id':'edit','label':t('تعديل','Edit'),'icon':Icons.edit_rounded,'color':skin.accent},
+    {'id':'local','label':t('حذف لديك','Delete for me'),'icon':Icons.delete_outline_rounded,'color':Colors.orangeAccent},
+    if (mine) {'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
-  await showGeneralDialog<void>(context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),barrierColor:Colors.black.withValues(alpha:.20),transitionDuration:const Duration(milliseconds:160),pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(children:[
-   Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
-   PositionedDirectional(start:mine?null:8,end:mine?8:null,top:top,width:width,child:Material(color:Colors.transparent,child:Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.55)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))]),child:Column(mainAxisSize:MainAxisSize.min,children:[
-    Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[for(final emoji in const ['❤️','😂','😮','😢','🔥','👍'])InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,emoji));},borderRadius:BorderRadius.circular(13),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.07),borderRadius:BorderRadius.circular(12)),child:Text(emoji,style:const TextStyle(fontSize:19))),),
-     InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(12),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.add_rounded,color:skin.accent,size:22)))
-    ]),
-    const SizedBox(height:7),
-    Wrap(spacing:5,runSpacing:5,alignment:WrapAlignment.center,children:actions.map((a)=>InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_messageActions(context,message,mine,type,body,presetChoice:a.id));},borderRadius:BorderRadius.circular(11),child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:7),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.55),borderRadius:BorderRadius.circular(11),border:Border.all(color:skin.accent.withValues(alpha:.12))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(a.icon,color:a.color??skin.accent,size:14),const SizedBox(width:4),Text(a.label,style:TextStyle(color:a.color??Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))).toList())
-   ])))),
-  ])),transitionBuilder:(ctx,animation,secondary,child)=>FadeTransition(opacity:animation,child:ScaleTransition(scale:Tween<double>(begin:.95,end:1).animate(CurvedAnimation(parent:animation,curve:Curves.easeOutBack)),child:child)));
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: t('إغلاق','Close'),
+    barrierColor: Colors.black.withValues(alpha: .20),
+    transitionDuration: const Duration(milliseconds: 160),
+    pageBuilder: (dialogContext, animation, secondary) => SafeArea(
+      child: Stack(
+        children: [
+          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(dialogContext))),
+          PositionedDirectional(
+            start: mine ? null : 8,
+            end: mine ? 8 : null,
+            top: top,
+            width: width,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF211B31),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: skin.accent.withValues(alpha: .55)),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 20, offset: const Offset(0, 8))],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        for (final reactionEmoji in const ['❤️','😂','😮','😢','🔥','👍'])
+                          InkWell(
+                            onTap: () { Navigator.pop(dialogContext); unawaited(_toggleReaction(message, reactionEmoji)); },
+                            borderRadius: BorderRadius.circular(13),
+                            child: Container(
+                              width: 34,
+                              height: 38,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: skin.accent.withValues(alpha: .07), borderRadius: BorderRadius.circular(12)),
+                              child: Text(reactionEmoji, style: const TextStyle(fontSize: 19)),
+                            ),
+                          ),
+                        InkWell(
+                          onTap: () { Navigator.pop(dialogContext); unawaited(_showFullEmojiPicker(message)); },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 34,
+                            height: 38,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: skin.accent.withValues(alpha: .16), borderRadius: BorderRadius.circular(12)),
+                            child: Icon(Icons.add_rounded, color: skin.accent, size: 22),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      alignment: WrapAlignment.center,
+                      children: actionItems.map((action) {
+                        final color = action['color'] as Color;
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pop(dialogContext);
+                            unawaited(_messageActions(context, message, mine, type, body, presetChoice: action['id'] as String));
+                          },
+                          borderRadius: BorderRadius.circular(11),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: skin.bg.withValues(alpha: .55),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: skin.accent.withValues(alpha: .12)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(action['icon'] as IconData, color: color, size: 14),
+                                const SizedBox(width: 4),
+                                Text(action['label'] as String, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    transitionBuilder: (ctx, animation, secondary, child) => FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: .95, end: 1).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack)),
+        child: child,
+      ),
+    ),
+  );
  }
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
   final id=message['id'].toString();
