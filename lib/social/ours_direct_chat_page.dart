@@ -2194,9 +2194,12 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   finally{if(path!=null){try{final file=File(path);if(await file.exists())await file.delete();}catch(_){}}
    if(mounted)setState((){recording=false;recordingPath=null;sending=false;});}
  }
- Future<void> _playSelfVideo(String url)async{
-  if(!mounted||url.isEmpty)return;
-  await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_OursVideoPlayerScreen(url:url,accent:skin.accent,ar:ar)));
+ Future<void> _playSelfVideo(String path)async{
+  if(!mounted||path.isEmpty)return;
+  try{
+   final url=await _signedSelf(path);if(!mounted)return;
+   await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_OursVideoPlayerScreen(url:url,accent:skin.accent,ar:ar)));
+  }catch(_){_notice(t('تعذر تشغيل الفيديو. تحقق من الاتصال.','Could not play video. Check your connection.'));}
  }
  Future<void> _pickVideo()async{
   try{
@@ -2229,7 +2232,9 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  Widget _selfAttachmentTile(BuildContext ctx,String value,IconData icon,String title,String subtitle,Color color)=>InkWell(onTap:()=>Navigator.pop(ctx,value),borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:color.withValues(alpha:.11),border:Border.all(color:color.withValues(alpha:.27)),borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:44,height:44,decoration:BoxDecoration(color:color.withValues(alpha:.2),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:color,size:24)),const SizedBox(height:11),Text(title,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(subtitle,style:TextStyle(color:skin.accent.withValues(alpha:.65),fontSize:11))])));
  Future<String> _signedSelf(String path){
   final old=urls[path];if(old!=null)return old;
-  final future=db.storage.from('ours-direct-media').createSignedUrl(path,900);urls[path]=future;return future;
+  final future=db.storage.from('ours-direct-media').createSignedUrl(path,900);urls[path]=future;
+  future.then((_){Future<void>.delayed(const Duration(minutes:10),(){if(identical(urls[path],future)){urls.remove(path);if(mounted)setState((){});}});},onError:(_){if(identical(urls[path],future))urls.remove(path);});
+  return future;
  }
  Future<File?> _cachedSelfMediaFile(String path)async{
   if(path.isEmpty||path=='[viewed]')return null;
@@ -2409,7 +2414,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    future: _signedSelf(body),
                    builder: (c, s) => s.hasData
                     ? GestureDetector(
-                       onTap: () => _playSelfVideo(s.data!),
+                       onTap: () => _playSelfVideo(body),
                        child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: ConstrainedBox(
