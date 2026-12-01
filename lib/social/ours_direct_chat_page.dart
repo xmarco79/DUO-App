@@ -988,13 +988,17 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<void> _pickVideo() async{
   try{
-   final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:2));if(f==null)return;
-   final ext=f.name.split('.').last.toLowerCase();if(!['mp4','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-   final mode=await _previewVideoFile(f.path);if(mode==null)return;
-   await _upload(await f.readAsBytes(),f.name,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   final picked=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:2));
+   if(picked==null)return;
+   final file=File(picked.path),name=picked.name.isNotEmpty?picked.name:File(picked.path).uri.pathSegments.last;
+   final ext=name.split('.').last.toLowerCase();
+   if(!['mp4','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
+   if(await file.length()>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+   final mode=await _previewVideoFile(file.path);if(mode==null)return;
+   await _uploadVideoFile(file,name,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
   }catch(e){_show(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
  }
-  Future<String> _signedSticker(String path){
+ Future<String> _signedStickerFuture<String> _signedSticker(String path){
    return urls.putIfAbsent('sticker:$path',(){
     if(widget.spaceId!=null&&path.startsWith('${widget.spaceId}/'))return db.storage.from('ours-stickers').createSignedUrl(path,900);
     return _signed(path);
@@ -1219,11 +1223,17 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   return InkWell(onTap:()=>Navigator.pop(ctx,value),borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:color.withValues(alpha:.11),border:Border.all(color:color.withValues(alpha:.27)),borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:44,height:44,decoration:BoxDecoration(color:color.withValues(alpha:.2),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:color,size:24)),const SizedBox(height:11),Text(title,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(subtitle,style:TextStyle(color:skin.accent.withValues(alpha:.65),fontSize:11))])));
  }
  Future<void> _pickFile() async{
-  try{final r=await FilePicker.platform.pickFiles(withData:true);if(r==null||r.files.isEmpty)return;final f=r.files.single;
-   final bytes=f.bytes??(f.path==null?null:await File(f.path!).readAsBytes());if(bytes==null)throw Exception('No file data');await _upload(bytes,f.name,'file');
+  try{
+   final result=await FilePicker.platform.pickFiles(withData:false);
+   if(result==null||result.files.isEmpty)return;
+   final file=result.files.single,mime=_mime(file.name);
+   if(mime.startsWith('video/')&&file.path!=null){await _uploadVideoFile(File(file.path!),file.name,'file');return;}
+   final bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
+   if(bytes==null)throw Exception('No file data');
+   await _upload(bytes,file.name,'file');
   }catch(e){_show(t('تعذر اختيار الملف: $e','Could not select file: $e'));}
  }
- Future<void> _startRecording() async{
+ Future<void> _startRecording() async{Future<void> _startRecording() async{
   final r=recorder??=AudioRecorder();
   try{if(!await r.hasPermission()){_show(t('اسمح باستخدام الميكروفون أولًا','Allow microphone access first'));return;}
    final d=await getTemporaryDirectory();final p=d.path+'/ours_'+DateTime.now().microsecondsSinceEpoch.toString()+'.m4a';
