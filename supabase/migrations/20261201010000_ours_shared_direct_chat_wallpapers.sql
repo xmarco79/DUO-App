@@ -33,3 +33,23 @@ do $$ begin
   alter publication supabase_realtime add table public.ours_direct_chat_wallpapers;
 exception when duplicate_object then null;
 end $$;
+
+-- Shared wallpaper media is stored in the existing direct-media bucket.
+insert into storage.buckets (id,name,public) values ('ours-direct-media','ours-direct-media',false)
+on conflict (id) do nothing;
+
+drop policy if exists "shared wallpaper participants read" on storage.objects;
+create policy "shared wallpaper participants read" on storage.objects for select to authenticated
+using (bucket_id='ours-direct-media' and exists (
+ select 1 from public.ours_direct_chat_wallpapers w where w.wallpaper_path=name and (auth.uid()=w.participant_a or auth.uid()=w.participant_b)
+));
+drop policy if exists "shared wallpaper participants upload" on storage.objects;
+create policy "shared wallpaper participants upload" on storage.objects for insert to authenticated
+with check (bucket_id='ours-direct-media' and (storage.foldername(name))[1] is not null and exists (
+ select 1 from public.ours_direct_chat_wallpapers w where w.conversation_id=(storage.foldername(name))[1] and (auth.uid()=w.participant_a or auth.uid()=w.participant_b)
+));
+drop policy if exists "shared wallpaper participants update" on storage.objects;
+create policy "shared wallpaper participants update" on storage.objects for update to authenticated
+using (bucket_id='ours-direct-media' and exists (
+ select 1 from public.ours_direct_chat_wallpapers w where w.wallpaper_path=name and (auth.uid()=w.participant_a or auth.uid()=w.participant_b)
+)) with check (bucket_id='ours-direct-media');
