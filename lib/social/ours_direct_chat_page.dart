@@ -477,7 +477,7 @@ class OursDirectChatPage extends StatefulWidget{
 class _OursDirectChatPageState extends State<OursDirectChatPage>{
  final db=Supabase.instance.client,input=TextEditingController(),scroll=ScrollController(),picker=ImagePicker();
  final Map<String,Future<String>> urls={};final List<Map<String,dynamic>> messages=[];
- final Set<String> hiddenIds={},pinnedMessageIds={};
+ final Set<String> hiddenIds={},pinnedMessageIds={},_reactionBusyIds={};
  final Map<String,List<Map<String,dynamic>>> messageReactions={};
  Uint8List? _editedPreviewBytes;
  Map<String,dynamic>? replyTo;
@@ -1336,22 +1336,23 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  }
  Future<void> _toggleReaction(Map<String,dynamic> message,String emoji) async{
   final id=message['id']?.toString()??'';
-  if(id.isEmpty||message['local_pending']==true)return;
+  if(id.isEmpty||message['local_pending']==true||_reactionBusyIds.contains(id))return;
+  _reactionBusyIds.add(id);
   final mineRows=(messageReactions[id]??[]).where((r)=>r['user_id'].toString()==uid).toList();
   final existing=mineRows.isEmpty?null:mineRows.first;
   try{
    if(existing!=null&&existing['emoji']==emoji){
     await db.from('ours_direct_message_reactions').delete().eq('message_id',id).eq('user_id',uid);
    }else{
-    await db.from('ours_direct_message_reactions').upsert({
-     'message_id':id,'conversation_id':widget.conversationId,'user_id':uid,'emoji':emoji,
-    },onConflict:'message_id,user_id');
+    await db.from('ours_direct_message_reactions').upsert({'message_id':id,'conversation_id':widget.conversationId,'user_id':uid,'emoji':emoji},onConflict:'message_id,user_id');
    }
    await _loadReactions();
    HapticFeedback.selectionClick();
   }catch(_){
-   _show(t('تعذر حفظ التفاعل. حاول مرة أخرى.','Could not save reaction. Please try again.'));
+   _show(t('تعذر حفظ التفاعل. تحقق من الاتصال وحاول مجددًا.','Could not save reaction. Check your connection and try again.'));
    await _loadReactions();
+  }finally{
+   _reactionBusyIds.remove(id);
   }
  }
  Widget _reactionBadges(String messageId){
