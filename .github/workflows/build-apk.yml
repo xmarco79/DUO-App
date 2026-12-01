@@ -240,6 +240,9 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet Pillow
 
+      - name: Generate OURS launcher artwork
+        run: python3 tool/generate_ours_icon.py
+
       - name: Install approved OURS launcher artwork
         shell: bash
         run: |
