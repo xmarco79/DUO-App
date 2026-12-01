@@ -1421,12 +1421,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    catch(_){_show(t('تعذر فتح الصورة. تحقق من الاتصال.','Could not open image. Check your connection.'));}
    return;
   }
-  if(type=='video'){await _playVideo(path,messageId:message['id'].toString());return;}
+  if(type=='video'||message['mime_type']?.toString().startsWith('video/')==true){final local=message['local_file_path']?.toString();if(local!=null&&await File(local).exists()){await _playVideo(path,messageId:message['id'].toString(),localFile:File(local));}else{await _playVideo(path,messageId:message['id'].toString());}return;}
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final types=kind=='media'?['image','view_once','view_twice','video']:['file','audio'];
-  final found=messages.where((m)=>types.contains(m['message_type'])).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
