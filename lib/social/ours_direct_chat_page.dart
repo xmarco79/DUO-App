@@ -2644,6 +2644,7 @@ class _ChatDetailsPage extends StatefulWidget{
 }
 class _ChatDetailsPageState extends State<_ChatDetailsPage>{
  late String selectedFont;
+ bool showAllFonts=false;
  static const fonts=OursMessageFonts.names;
  @override void initState(){super.initState();selectedFont=widget.messageFontFamily;}
  @override void didUpdateWidget(covariant _ChatDetailsPage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.messageFontFamily!=widget.messageFontFamily)selectedFont=widget.messageFontFamily;}
