@@ -2412,18 +2412,20 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                  else if (type == 'file' && (row['mime_type'] ?? '').toString().startsWith('video/'))
                   FutureBuilder<String>(
                    future: _signedSelf(body),
-                   builder: (c, s) => s.hasData
-                    ? GestureDetector(
-                       onTap: () => _playSelfVideo(body),
-                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: ConstrainedBox(
-                         constraints: const BoxConstraints(maxWidth: 280, maxHeight: 360),
-                         child: _LibraryVideoPreview(url: s.data!, accent: skin.accent),
+                   builder: (c, s) => s.hasError
+                    ? InkWell(onTap: () => _playSelfVideo(body), child: Container(width: 210, height: 118, decoration: BoxDecoration(color: skin.partner, borderRadius: BorderRadius.circular(16)), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill_rounded, color: skin.accent, size: 38), const SizedBox(height: 5), Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'), textAlign: TextAlign.center, style: TextStyle(color: skin.accent, fontSize: 10, fontWeight: FontWeight.w700))]))))
+                    : s.hasData
+                     ? GestureDetector(
+                        onTap: () => _playSelfVideo(body),
+                        child: ClipRRect(
+                         borderRadius: BorderRadius.circular(18),
+                         child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280, maxHeight: 360),
+                          child: _LibraryVideoPreview(url: s.data!, accent: skin.accent),
+                         ),
                         ),
-                       ),
-                      )
-                    : SizedBox(width: 190, height: 112, child: Center(child: CircularProgressIndicator(color: skin.accent))),
+                       )
+                     : SizedBox(width: 190, height: 112, child: Center(child: CircularProgressIndicator(color: skin.accent))),
                   )
                  else if (type == 'file')
                   InkWell(
