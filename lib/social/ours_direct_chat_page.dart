@@ -404,9 +404,16 @@ Future<Map<String,dynamic>?> _openOursWallpaperStudio({
         child:Text(label,maxLines:4,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:13,height:1.4))
        ));
       })),
-     Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.94),borderRadius:BorderRadius.circular(24),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Row(children:[
-      Icon(Icons.add_circle_outline,color:skin.accent),const SizedBox(width:10),Expanded(child:Text(t('اكتب رسالة…','Write a message…'),style:TextStyle(color:Colors.white.withValues(alpha:.6),fontSize:12))),Icon(Icons.mic_none_rounded,color:skin.accent),const SizedBox(width:10),Icon(Icons.send_rounded,color:skin.accent)
-     ]))
+     Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+      IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:null,tooltip:t('إرفاق صورة أو ملف أو ملصق','Attach photo, file or sticker'),icon:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:22)),
+      Expanded(child:Container(
+       padding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+       decoration:BoxDecoration(color:skin.partner.withValues(alpha:.94),borderRadius:BorderRadius.circular(21),border:Border.all(color:skin.accent.withValues(alpha:.10),width:.7)),
+       child:Text(t('اكتب رسالة…','Write a message…'),style:TextStyle(color:Colors.white.withValues(alpha:.6),fontSize:13,height:1.25)),
+      )),
+      IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:null,tooltip:t('تسجيل صوتي','Record audio'),icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:22)),
+      IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:null,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20)),
+     ])
     ]))),
     Container(
      constraints:BoxConstraints(maxHeight:MediaQuery.of(ctx).size.height*.48),
