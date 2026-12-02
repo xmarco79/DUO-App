@@ -598,7 +598,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    unawaited(live.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));
   });
  }
- Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'System';if(mounted)setState(()=>_messageFontFamily=value);}
+ Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final saved=prefs.getString('ours_message_font_${widget.conversationId}');final value=saved==null||saved=='Roboto'?'System':saved;if(value=='System'&&saved=='Roboto')await prefs.setString('ours_message_font_${widget.conversationId}','System');if(mounted)setState(()=>_messageFontFamily=value);}
  Future<void> _setMessageFont(String value) async {if(value!='System'&&!OursMessageFonts.names.contains(value))return;final prefs=await SharedPreferences.getInstance();await prefs.setString('ours_message_font_${widget.conversationId}',value);if(mounted)setState(()=>_messageFontFamily=value);}
  String _presenceLabel(){
   if(partnerTyping)return t('يكتب الآن…','Typing…');
@@ -1468,18 +1468,13 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     ),
   );
  }
- Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async {
+ Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async{
   if(message['local_pending']==true)return;
   final anchor=anchorContext.findRenderObject() as RenderBox?;
   if(anchor==null||!anchor.hasSize)return;
   final origin=anchor.localToGlobal(Offset.zero),screen=MediaQuery.of(context).size;
+  final width=math.min(screen.width-16,330.0).toDouble();
   final messageId=message['id'].toString();
-  final width=math.min(screen.width-16,278.0).toDouble();
-  final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
-  final bubbleLeft=origin.dx.clamp(0.0,screen.width).toDouble();
-  final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():bubbleLeft.clamp(8.0,screen.width-width-8).toDouble();
-  const reactionHeight=34.0;
-  final reactionTop=(origin.dy-reactionHeight-6).clamp(8.0,screen.height-reactionHeight-8).toDouble();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
    {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
@@ -1488,35 +1483,40 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    {'id':'local','label':t('حذف لديك','Delete for me'),'icon':Icons.delete_outline_rounded,'color':Colors.orangeAccent},
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
-  final desiredMenuHeight=actionItems.length*37.0+8;
-  final rawMenuTop=origin.dy+anchor.size.height+4;
-  final menuTop=rawMenuTop.clamp(8.0,screen.height-100.0).toDouble();
-  final availableMenu=math.max(92.0,screen.height-menuTop-8).toDouble();
-  final menuMaxHeight=math.min(desiredMenuHeight,availableMenu).toDouble();
+  const reactionHeight=54.0;
+  final reactionTop=(origin.dy-reactionHeight-6).clamp(8.0,screen.height-reactionHeight-8).toDouble();
+  final menuTop=(origin.dy+anchor.size.height+5).clamp(8.0,screen.height-70.0).toDouble();
+  final menuHeight=math.max(58.0,screen.height-menuTop-8).toDouble();
+  final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
+  final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():origin.dx.clamp(8.0,screen.width-width-8).toDouble();
   await showGeneralDialog<void>(
-   context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
+   context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),
+   barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.none,children:[
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
+    // Original reaction strip styling and icon, positioned directly above the selected message.
     Positioned(left:left,top:reactionTop,width:width,child:Material(color:Colors.transparent,child:Container(
-     padding:const EdgeInsets.symmetric(horizontal:5,vertical:3),
-     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.45)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.25),blurRadius:12,offset:const Offset(0,4))]),
+     padding:const EdgeInsets.all(8),
+     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.55)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))]),
      child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-      for(final value in const ['❤️','😂','😮','😢','🔥','👍'])InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,value));},borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(2),child:Text(value,style:const TextStyle(fontSize:16)))),
-      InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(2),child:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:17))),
+      for(final value in const ['❤️','😂','😮','😢','🔥','👍'])
+       InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,value));},borderRadius:BorderRadius.circular(13),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.07),borderRadius:BorderRadius.circular(12)),child:Text(value,style:const TextStyle(fontSize:19)))),
+      InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(12),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.add_rounded,color:skin.accent,size:22))),
      ]),
     ))),
-    Positioned(left:left,top:menuTop,width:math.min(width,190.0).toDouble(),child:Material(color:Colors.transparent,child:Container(
-     constraints:BoxConstraints(maxHeight:menuMaxHeight),
-     padding:const EdgeInsets.symmetric(vertical:3),
-     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(14),border:Border.all(color:skin.accent.withValues(alpha:.42)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.28),blurRadius:14,offset:const Offset(0,5))]),
-     child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:actionItems.map((action)=>InkWell(
-      onTap:(){Navigator.pop(dialogContext);unawaited(_messageActions(context,message,mine,type,body,presetChoice:action['id'] as String));},
-      child:SizedBox(height:37,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[
-       Icon(action['icon'] as IconData,size:14,color:action['color'] as Color),
-       const SizedBox(width:8),
-       Expanded(child:Text(action['label'] as String,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:action['color'] as Color,fontSize:10.5,fontWeight:FontWeight.w700))),
-      ]))),
-     )).toList())),
+    // Original action chips remain in their own panel directly below the selected message.
+    Positioned(left:left,top:menuTop,width:width,child:Material(color:Colors.transparent,child:Container(
+     constraints:BoxConstraints(maxHeight:menuHeight),
+     padding:const EdgeInsets.all(8),
+     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.55)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))]),
+     child:SingleChildScrollView(child:Wrap(spacing:5,runSpacing:5,alignment:WrapAlignment.center,children:actionItems.map((action){
+      final color=action['color'] as Color;
+      return InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_messageActions(context,message,mine,type,body,presetChoice:action['id'] as String));},borderRadius:BorderRadius.circular(11),child:Container(
+       padding:const EdgeInsets.symmetric(horizontal:8,vertical:7),
+       decoration:BoxDecoration(color:skin.bg.withValues(alpha:.55),borderRadius:BorderRadius.circular(11),border:Border.all(color:skin.accent.withValues(alpha:.12))),
+       child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(action['icon'] as IconData,color:color,size:14),const SizedBox(width:4),Text(action['label'] as String,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w700))]),
+      ));
+     }).toList())),
     ))),
    ])),
   );
