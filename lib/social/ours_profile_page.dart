@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -56,7 +57,8 @@ class _OursProfilePageState extends State<OursProfilePage> {
   Future<void> _queueProfilePatch(Map<String,dynamic> patch)async{
     final current=_db.auth.currentUser?.id;
     if(current==null||current!=widget.userId)return;
-    final queued=await _readProfileOutbox()..addAll(patch);
+    final queued=await _readProfileOutbox();
+    queued.addAll(patch);
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString(_outboxKey,jsonEncode(queued));
     if(mounted)setState(()=>_profile?..addAll(patch));
