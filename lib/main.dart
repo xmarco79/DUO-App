@@ -1567,29 +1567,28 @@ class _ChatPageState extends State<ChatPage> {
       final storagePath =
           '${widget.spaceId}/$currentUserId/'
           '${DateTime.now().microsecondsSinceEpoch}.m4a';
-      await db.storage.from('duo-private').uploadBinary(
-        storagePath,
-        bytes,
-        fileOptions: const FileOptions(
-          contentType: 'audio/mp4',
-          cacheControl: '3600',
-          upsert: false,
-        ),
-      );
       try {
-        await db.from('duo_messages').insert({
-          'space_id': widget.spaceId,
-          'sender_id': currentUserId,
-          'body': storagePath,
-          'message_type': 'audio',
-          if (replyingTo != null) 'reply_to': replyingTo!['id'],
-        });
-        if (mounted) setState(() => replyingTo = null);
+        final replyId=replyingTo?['id']?.toString();
+        final id=_newGroupMessageId();
+        final created=DateTime.now().toUtc().toIso8601String();
+        final safe='voice_${id}.m4a';
+        final remotePath='${widget.spaceId}/${currentUserId}/${safe}';
+        await db.storage.from('duo-private').uploadBinary(
+          remotePath,bytes,
+          fileOptions:const FileOptions(contentType:'audio/mp4',cacheControl:'3600',upsert:true),
+        );
+        final payload=<String,dynamic>{
+          'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,
+          'body':remotePath,'message_type':'audio','reply_to':replyId,
+          'file_name':safe,'file_size':bytes.length,'mime_type':'audio/mp4','created_at':created,
+        };
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        if(mounted)setState(()=>replyingTo=null);
+        if(mounted)showMessage('تم إرسال الرسالة الصوتية');
       } catch (_) {
-        await db.storage.from('duo-private').remove([storagePath]);
-        rethrow;
+        await _queueGroupMedia(bytes,'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio','audio/mp4',replyId:replyingTo?['id']?.toString());
+        if(mounted)setState(()=>replyingTo=null);
       }
-      if (mounted) showMessage('تم إرسال الرسالة الصوتية');
     } catch (e) {
       if (mounted) showMessage('تعذر إرسال التسجيل: $e');
     } finally {
@@ -2035,6 +2034,7 @@ class _ChatPageState extends State<ChatPage> {
                                   else if (item['message_type'] == 'audio')
                                     AudioMessageBubble(
                                       audioPath: item['body']?.toString() ?? '',
+                                      localFilePath: item['local_file_path']?.toString(),
                                       isMine: isMe,
                                     )
                                   else if (item['message_type'] == 'image')
@@ -3103,11 +3103,13 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
 
 class AudioMessageBubble extends StatefulWidget {
   final String audioPath;
+  final String? localFilePath;
   final bool isMine;
 
   const AudioMessageBubble({
     super.key,
     required this.audioPath,
+    this.localFilePath,
     required this.isMine,
   });
 
@@ -3129,10 +3131,15 @@ class _AudioMessageBubbleState extends State<AudioMessageBubble> {
     try {
       // Generate a fresh signed URL each time so long-open chats do not
       // attempt playback with an expired 15-minute URL.
-      final url = await Supabase.instance.client.storage
-          .from('duo-private')
-          .createSignedUrl(widget.audioPath, 900);
-      await player.play(UrlSource(url));
+      final localPath=widget.localFilePath??widget.audioPath;
+      if(localPath.isNotEmpty&&await File(localPath).exists()){
+        await player.play(DeviceFileSource(localPath));
+      }else{
+        final url = await Supabase.instance.client.storage
+            .from('duo-private')
+            .createSignedUrl(widget.audioPath, 900);
+        await player.play(UrlSource(url));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
