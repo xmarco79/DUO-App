@@ -2519,6 +2519,31 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   if(index<0)setState(()=>rows.add(row));else setState(()=>rows[index]=row);
   await _persistSelfCache();_bottom();
  }
+ Future<void> _queueSelfMedia(Uint8List bytes,String name,String type,String mime,{String? replyId,String? messageId,String? createdAt})async{
+  if(bytes.isEmpty)throw Exception('Empty attachment');
+  final root=await getApplicationSupportDirectory();
+  final dir=Directory('${root.path}/ours_self_outbox/${uid}');
+  await dir.create(recursive:true);
+  final id=messageId??_newSelfMessageId();
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+  final local=File('${dir.path}/${id}_${safe}');
+  await local.writeAsBytes(bytes,flush:true);
+  final row=<String,dynamic>{
+   'id':id,'user_id':uid,'body':local.path,'message_type':type,
+   'file_name':name,'file_size':bytes.length,'mime_type':mime,'reply_to':replyId,
+   'created_at':createdAt??DateTime.now().toUtc().toIso8601String(),
+   'local_file_path':local.path,'storage_path':'self/${uid}/${id}_${safe}',
+   'outbox_kind':'media','local_pending':true,
+  };
+  final queue=await _readSelfOutbox();
+  queue.removeWhere((item)=>item['id'].toString()==id);
+  queue.add(row);await _writeSelfOutbox(queue);
+  if(!mounted)return;
+  final index=rows.indexWhere((item)=>item['id'].toString()==id);
+  if(index<0)setState(()=>rows.add(row));else setState(()=>rows[index]=row);
+  await _persistSelfCache();_bottom();
+  _notice(t('حُفظ المرفق على الجهاز وسيُرسل تلقائيًا عند عودة الاتصال','Attachment saved on this device and will send automatically when connection returns'));
+ }
  Future<void> _syncSelfOutbox()async{
   if(_syncingSelfOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
   _syncingSelfOutbox=true;
@@ -2528,8 +2553,29 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    for(var i=0;i<queue.length;i++){
     final item=queue[i];
     try{
-     final payload=Map<String,dynamic>.from(item)..remove('local_pending');
-     await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+     Map<String,dynamic> payload;
+     if(item['outbox_kind']=='media'){
+      final local=File(item['local_file_path'].toString());
+      if(!await local.exists())throw Exception('Queued attachment missing');
+      final remotePath=item['storage_path'].toString();
+      await db.storage.from('ours-direct-media').upload(remotePath,local,fileOptions:FileOptions(
+       contentType:(item['mime_type']??'application/octet-stream').toString(),upsert:true,cacheControl:'3600',
+      ));
+      payload=<String,dynamic>{
+       'id':item['id'],'user_id':uid,'body':remotePath,'message_type':item['message_type'],
+       'file_name':item['file_name'],'file_size':item['file_size'],'mime_type':item['mime_type'],
+       'reply_to':item['reply_to'],'created_at':item['created_at'],
+      };
+      await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+      final root=await getApplicationSupportDirectory();
+      final cacheDir=Directory('${root.path}/ours_self_media_cache');await cacheDir.create(recursive:true);
+      final cached=await local.copy('${cacheDir.path}/${item['id']}_${item['file_name'].toString().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}');
+      if(await local.exists())await local.delete();
+      payload['local_file_path']=cached.path;
+     }else{
+      payload=Map<String,dynamic>.from(item)..remove('local_pending');
+      await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+     }
      final index=rows.indexWhere((r)=>r['id'].toString()==item['id'].toString());
      if(mounted&&index>=0)setState(()=>rows[index]=payload);
     }catch(_){remaining.addAll(queue.skip(i));break;}
