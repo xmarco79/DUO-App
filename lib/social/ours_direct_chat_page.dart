@@ -2600,7 +2600,17 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
     return;
    }
    final data=await db.from('ours_self_messages').select().order('created_at',ascending:true).timeout(const Duration(seconds:8));
-   final merged=<String,Map<String,dynamic>>{for(final r in data)r['id'].toString():Map<String,dynamic>.from(r),for(final r in queued)r['id'].toString():r};
+   final merged=<String,Map<String,dynamic>>{};
+   for(final raw in data){
+    final row=Map<String,dynamic>.from(raw);
+    final cachedRow=cached.where((item)=>item['id'].toString()==row['id'].toString());
+    if(cachedRow.isNotEmpty){
+     final local=cachedRow.first['local_file_path']?.toString()??'';
+     if(local.isNotEmpty&&await File(local).exists())row['local_file_path']=local;
+    }
+    merged[row['id'].toString()]=row;
+   }
+   for(final item in queued){merged[item['id'].toString()]=item;}
    if(mounted)setState(()=>rows..clear()..addAll(merged.values)..sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())));
    await _persistSelfCache();await _syncSelfOutbox();
   }catch(_){
