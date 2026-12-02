@@ -712,7 +712,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   messages.sort(_compareMessages);await _persistChatCache();_bottom();
  }
  Future<void> _syncPendingText() async{
-  if(_syncingOutbox||!mounted||!OursOfflineService.hasNetworkInterface)return;
+  if(_syncingOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
   _syncingOutbox=true;
   try{
    final queue=await _readOutbox();if(queue.isEmpty)return;
@@ -755,7 +755,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    queuedMedia=await _readMediaOutbox();
    // With no network interface, render the last complete local snapshot and
    // pending work immediately. Never wait for a database timeout.
-   if(!OursOfflineService.hasNetworkInterface){
+   if(!OursOfflineService.hasNetworkInterface.value){
     final fallback=<String,Map<String,dynamic>>{};
     for(final row in cachedRows){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
     for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
@@ -901,7 +901,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   _show(t('حُفظ المرفق وسيُرسل تلقائيًا عند عودة الاتصال','Attachment saved and will send automatically when connection returns'));
  }
  Future<void> _syncPendingMedia() async{
-  if(!mounted||!OursOfflineService.hasNetworkInterface)return;final queue=await _readMediaOutbox();if(queue.isEmpty)return;
+  if(!mounted||!OursOfflineService.hasNetworkInterface.value)return;final queue=await _readMediaOutbox();if(queue.isEmpty)return;
   final remaining=<Map<String,dynamic>>[];
   for(var i=0;i<queue.length;i++){
    final item=queue[i];final localPath=item['local_file_path']?.toString()??'';
@@ -2520,7 +2520,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   await _persistSelfCache();_bottom();
  }
  Future<void> _syncSelfOutbox()async{
-  if(_syncingSelfOutbox||!mounted||!OursOfflineService.hasNetworkInterface)return;
+  if(_syncingSelfOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
   _syncingSelfOutbox=true;
   try{
    final queue=await _readSelfOutbox();if(queue.isEmpty)return;
@@ -2544,7 +2544,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    final p=await SharedPreferences.getInstance(),raw=p.getString(_selfCacheKey);
    if(raw!=null){try{cached=(jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}catch(_){}}
    queued=await _readSelfOutbox();
-   if(!OursOfflineService.hasNetworkInterface){
+   if(!OursOfflineService.hasNetworkInterface.value){
     final merged=<String,Map<String,dynamic>>{for(final r in cached)r['id'].toString():r,for(final r in queued)r['id'].toString():r};
     if(mounted)setState(()=>rows..clear()..addAll(merged.values)..sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())));
     return;
