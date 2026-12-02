@@ -2643,37 +2643,71 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   return types[name.split('.').last.toLowerCase()]??'';
  }
  Future<void> _uploadSelfFile(File file,String name,String type,{bool showUploading=true})async{
-  if(!await file.exists()){_notice(t('ملف الفيديو غير موجود','Video file is missing'));return;}
+  if(!await file.exists()){_notice(t('الملف غير موجود','File is missing'));return;}
   final size=await file.length(),mime=_selfMime(name);
-  if(size<=0||size>100*1024*1024){_notice(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-  if(!mime.startsWith('video/')){_notice(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-  if(showUploading)setState(()=>uploading=true);
-  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_'),path='self/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
+  if(size<=0||size>100*1024*1024){_notice(size<=0?t('الملف فارغ','File is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+  if(mime.isEmpty){_notice(t('صيغة الملف غير مدعومة','Unsupported file format'));return;}
+  if(showUploading&&mounted)setState(()=>uploading=true);
+  final bytes=await file.readAsBytes();
+  final id=_newSelfMessageId(),created=DateTime.now().toUtc().toIso8601String();
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+  final remotePath='self/${uid}/${id}_${safe}';
   try{
-   await db.storage.from('ours-direct-media').upload(path,file,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
-   try{
-    final row=await db.from('ours_self_messages').insert({'user_id':uid,'body':path,'message_type':type,'file_name':name,'file_size':size,'mime_type':mime,'reply_to':replyTo?['id']}).select().single();
-    if(mounted&&!rows.any((r)=>r['id'].toString()==row['id'].toString()))setState(()=>rows.add(Map<String,dynamic>.from(row)));
-    if(mounted)setState(()=>replyTo=null);_bottom();
-   }catch(_){await db.storage.from('ours-direct-media').remove([path]);rethrow;}
-  }catch(e){_notice(t('تعذر رفع الفيديو: $e','Could not upload video: $e'));}
-  finally{if(mounted&&showUploading)setState(()=>uploading=false);}
+   final root=await getApplicationSupportDirectory();
+   final cacheDir=Directory('${root.path}/ours_self_media_cache');await cacheDir.create(recursive:true);
+   final cached=await file.copy('${cacheDir.path}/${id}_${safe}');
+   await db.storage.from('ours-direct-media').upload(remotePath,file,fileOptions:FileOptions(contentType:mime,upsert:true,cacheControl:'3600'));
+   final payload=<String,dynamic>{
+    'id':id,'user_id':uid,'body':remotePath,'message_type':type,
+    'file_name':name,'file_size':size,'mime_type':mime,'reply_to':replyTo?['id'],
+    'created_at':created,
+   };
+   await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+   final localRow=<String,dynamic>{...payload,'local_file_path':cached.path};
+   if(mounted){
+    final index=rows.indexWhere((r)=>r['id'].toString()==id);
+    if(index<0)setState(()=>rows.add(localRow));else setState(()=>rows[index]=localRow);
+    setState(()=>replyTo=null);
+   }
+   await _persistSelfCache();_bottom();
+  }catch(_){
+   try{await _queueSelfMedia(bytes,name,type,mime,replyId:replyTo?['id']?.toString(),messageId:id,createdAt:created);if(mounted)setState(()=>replyTo=null);}
+   catch(queueError){_notice(t('تعذر رفع الملف أو حفظه محليًا: $queueError','Could not upload or save the file locally: $queueError'));}
+  }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
+
  Future<void> _uploadSelf(Uint8List bytes,String name,String type,{bool showUploading=true})async{
-  if(bytes.isEmpty)return;if(bytes.length>100*1024*1024){_notice(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-  final mime=_selfMime(name);if(mime.isEmpty){_notice(t('نوع الملف غير مدعوم','Unsupported file type'));return;}
-  if(showUploading)setState(()=>uploading=true);
-  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
-  final path='self/'+uid+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
+  if(bytes.isEmpty)return;
+  if(bytes.length>100*1024*1024){_notice(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+  final mime=_selfMime(name);
+  if(mime.isEmpty){_notice(t('نوع الملف غير مدعوم','Unsupported file type'));return;}
+  if(showUploading&&mounted)setState(()=>uploading=true);
+  final id=_newSelfMessageId(),created=DateTime.now().toUtc().toIso8601String();
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+  final remotePath='self/${uid}/${id}_${safe}';
   try{
-   await db.storage.from('ours-direct-media').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
-   try{
-    final row=await db.from('ours_self_messages').insert({'user_id':uid,'body':path,'message_type':type,'file_name':name,'file_size':bytes.length,'mime_type':mime,'reply_to':replyTo?['id']}).select().single();
-    if(mounted&&!rows.any((r)=>r['id'].toString()==row['id'].toString()))setState(()=>rows.add(Map<String,dynamic>.from(row)));
-    if(mounted)setState(()=>replyTo=null);_bottom();
-   }catch(_){await db.storage.from('ours-direct-media').remove([path]);rethrow;}
-  }catch(_){_notice(t('تعذر رفع المرفق. حاول مجددًا.','Could not upload attachment. Try again.'));}
-  finally{if(mounted&&showUploading)setState(()=>uploading=false);}
+   final root=await getApplicationSupportDirectory();
+   final cacheDir=Directory('${root.path}/ours_self_media_cache');await cacheDir.create(recursive:true);
+   final cached=File('${cacheDir.path}/${id}_${safe}');
+   await cached.writeAsBytes(bytes,flush:true);
+   await db.storage.from('ours-direct-media').uploadBinary(remotePath,bytes,fileOptions:FileOptions(contentType:mime,upsert:true,cacheControl:'3600'));
+   final payload=<String,dynamic>{
+    'id':id,'user_id':uid,'body':remotePath,'message_type':type,
+    'file_name':name,'file_size':bytes.length,'mime_type':mime,'reply_to':replyTo?['id'],
+    'created_at':created,
+   };
+   await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+   final localRow=<String,dynamic>{...payload,'local_file_path':cached.path};
+   if(mounted){
+    final index=rows.indexWhere((r)=>r['id'].toString()==id);
+    if(index<0)setState(()=>rows.add(localRow));else setState(()=>rows[index]=localRow);
+    setState(()=>replyTo=null);
+   }
+   await _persistSelfCache();_bottom();
+  }catch(_){
+   try{await _queueSelfMedia(bytes,name,type,mime,replyId:replyTo?['id']?.toString(),messageId:id,createdAt:created);if(mounted)setState(()=>replyTo=null);}
+   catch(queueError){_notice(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
+  }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
  Future<void> _pickImage({bool sticker=false})async{
   try{
