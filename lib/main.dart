@@ -336,13 +336,14 @@ class OursEntryGate extends StatefulWidget {
   State<OursEntryGate> createState() => _OursEntryGateState();
 }
 
-class _OursEntryGateState extends State<OursEntryGate> {
+class _OursEntryGateState extends State<OursEntryGate> with WidgetsBindingObserver {
   bool showLogin = false;
   StreamSubscription<AuthState>? authSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut && mounted) {
         setState(() {
@@ -353,7 +354,15 @@ class _OursEntryGateState extends State<OursEntryGate> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(OursOfflineService.refresh());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     authSubscription?.cancel();
     super.dispose();
   }
@@ -966,7 +975,7 @@ class _ChatPageState extends State<ChatPage> {
         final queued=await _readGroupOutbox();
         final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():row};
         for(final row in queued){merged[row['id'].toString()]=row;}
-        if(mounted)setState(()=>{messages=merged.values.toList(),loading=false});
+        if(mounted)setState(() { messages=merged.values.toList(); loading=false; });
         scrollToBottom();
         return;
       }
