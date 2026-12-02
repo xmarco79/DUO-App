@@ -245,15 +245,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image, ImageFile
+          from PIL import Image
           import re
 
-          # The committed PNG has a truncated image-data stream; recover its readable pixels.
-          ImageFile.LOAD_TRUNCATED_IMAGES = True
-
-          source = Path("assets/ours_icon.png")
+          # Use the intact original master artwork; ours_icon.png is a truncated legacy copy.
+          source = Path("assets/ours_launcher_master.webp")
           if not source.is_file():
-              raise SystemExit(f"Missing original OURS icon: {source}")
+              raise SystemExit(f"Missing original OURS launcher artwork: {source}")
           artwork = Image.open(source).convert("RGBA")
           width, height = artwork.size
           side = min(width, height)
