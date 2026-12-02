@@ -240,106 +240,71 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet Pillow
 
-      - name: Generate OURS launcher artwork
-        run: python3 tool/generate_ours_icon.py
-
-      - name: Install approved OURS launcher artwork
+      - name: Install original OURS launcher artwork
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image, ImageFilter, ImageChops
+          from PIL import Image
           import re
 
-          src = Path("assets/ours_launcher_master.webp")
-          if not src.is_file():
-              raise SystemExit(f"Missing approved artwork: {src}")
-          raw = Image.open(src).convert("RGB")
-          w, h = raw.size
-          side = min(w, h)
-          raw = raw.crop(((w-side)//2, (h-side)//2, (w-side)//2+side, (h-side)//2+side))
-          artwork = raw.resize((1024, 1024), Image.Resampling.LANCZOS)
-          root = Path("android/app/src/main/res")
-          dark = (8, 7, 14, 255)
-          # Reframe legacy icon: smaller emblem, breathing room, and restrained glow.
-          base = Image.new("RGBA", (1024, 1024), dark)
-          emblem = artwork.resize((700, 700), Image.Resampling.LANCZOS)
-          glow_mask = Image.new("L", emblem.size, 0)
-          glow_mask.paste(110, (0,0,*emblem.size))
-          glow = Image.new("RGBA", emblem.size, (125, 70, 165, 0))
-          glow.putalpha(glow_mask.filter(ImageFilter.GaussianBlur(75)))
-          pos = ((1024-700)//2, (1024-700)//2)
-          base.alpha_composite(glow, pos)
-          base.alpha_composite(emblem.convert("RGBA"), pos)
-          base.save("assets/ours_launcher_master.png", optimize=True)
+          source = Path("assets/ours_icon.png")
+          if not source.is_file():
+              raise SystemExit(f"Missing original OURS icon: {source}")
+          artwork = Image.open(source).convert("RGBA")
+          width, height = artwork.size
+          side = min(width, height)
+          artwork = artwork.crop(((width-side)//2, (height-side)//2, (width-side)//2+side, (height-side)//2+side))
+          artwork = artwork.resize((1024, 1024), Image.Resampling.LANCZOS)
 
-          # Adaptive foreground artwork: transparent dark backdrop and emblem reduced
-          # to Android's safe zone to prevent circle/squircle masking from zooming it.
-          fg = artwork.convert("RGBA")
-          pixels = fg.load()
-          for y in range(fg.height):
-              for x in range(fg.width):
-                  r,g,b,a = pixels[x,y]
-                  lum = (r*299 + g*587 + b*114)//1000
-                  alpha = max(0, min(255, int((lum-14)*3.2)))
-                  pixels[x,y] = (r,g,b,alpha)
-          fg = fg.resize((620,620), Image.Resampling.LANCZOS)
-          safe = Image.new("RGBA", (1024,1024), (0,0,0,0))
-          safe.alpha_composite(fg, ((1024-620)//2,(1024-620)//2))
+          root = Path("android/app/src/main/res")
           sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
           for density, px in sizes.items():
               folder = root / f"mipmap-{density}"
               folder.mkdir(parents=True, exist_ok=True)
-              legacy = base.resize((px,px), Image.Resampling.LANCZOS)
-              legacy.save(folder/"ic_launcher.png", optimize=True)
-              legacy.save(folder/"ic_launcher_round.png", optimize=True)
-              safe.resize((px*4,px*4), Image.Resampling.LANCZOS).save(folder/"ic_launcher_foreground.png", optimize=True)
-          # Android adaptive foreground needs a consistent 432x432 asset.
-          ad_dir = root/"mipmap-xxxhdpi"
-          safe.resize((768,768), Image.Resampling.LANCZOS).save(ad_dir/"ic_launcher_foreground.png", optimize=True)
+              icon = artwork.resize((px, px), Image.Resampling.LANCZOS)
+              icon.save(folder / "ic_launcher.png", optimize=True)
+              icon.save(folder / "ic_launcher_round.png", optimize=True)
+
+          # Keep the original artwork intact; do not redraw, shrink, or add a new glow.
+          foreground = artwork.resize((768, 768), Image.Resampling.LANCZOS)
+          foreground.save(root / "mipmap-xxxhdpi" / "ic_launcher_foreground.png", optimize=True)
           adaptive = '''<?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@color/ours_icon_background" />
               <foreground android:drawable="@mipmap/ic_launcher_foreground" />
           </adaptive-icon>'''
-          ad = root/"mipmap-anydpi-v26"
-          ad.mkdir(parents=True, exist_ok=True)
-          (ad/"ic_launcher.xml").write_text(adaptive)
-          (ad/"ic_launcher_round.xml").write_text(adaptive)
+          adaptive_dir = root / "mipmap-anydpi-v26"
+          adaptive_dir.mkdir(parents=True, exist_ok=True)
+          (adaptive_dir / "ic_launcher.xml").write_text(adaptive, encoding="utf-8")
+          (adaptive_dir / "ic_launcher_round.xml").write_text(adaptive, encoding="utf-8")
 
-          colors = root/"values/colors.xml"
-          colors.parent.mkdir(parents=True, exist_ok=True)
-          content = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+          values = root / "values"
+          values.mkdir(parents=True, exist_ok=True)
+          colors = values / "colors.xml"
+          color_xml = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           color = '<color name="ours_icon_background">#08070E</color>'
-          if re.search(r'<color name="ours_icon_background">.*?</color>', content):
-              content = re.sub(r'<color name="ours_icon_background">.*?</color>', color, content)
+          if re.search(r'<color name="ours_icon_background">.*?</color>', color_xml):
+              color_xml = re.sub(r'<color name="ours_icon_background">.*?</color>', color, color_xml)
           else:
-              content = content.replace('</resources>', f'    {color}\n</resources>')
-          colors.write_text(content, encoding="utf-8")
+              color_xml = color_xml.replace("</resources>", f"    {color}\n</resources>")
+          colors.write_text(color_xml, encoding="utf-8")
 
-          # Splash art is deliberately inset: Android 12 masks the launch icon.
-          splash = Image.new("RGBA", (1024,1024), dark)
-          logo = artwork.resize((510,510), Image.Resampling.LANCZOS).convert("RGBA")
-          halo = Image.new("RGBA", (510,510), (112,63,158,0))
-          halo.putalpha(Image.new("L",(510,510),65).filter(ImageFilter.GaussianBlur(65)))
-          center = (257,257)
-          splash.alpha_composite(halo, center)
-          splash.alpha_composite(logo, center)
-          splash_dir = root/"drawable-nodpi"
+          splash_dir = root / "drawable-nodpi"
           splash_dir.mkdir(parents=True, exist_ok=True)
-          splash.convert("RGB").save(splash_dir/"ours_splash.png", optimize=True)
+          artwork.save(splash_dir / "ours_splash.png", optimize=True)
           launch = '''<?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
               <item android:drawable="@color/ours_icon_background" />
               <item><bitmap android:gravity="center" android:src="@drawable/ours_splash" /></item>
           </layer-list>'''
-          for name in ("drawable/launch_background.xml","drawable-v21/launch_background.xml"):
-              p = root/name
-              p.parent.mkdir(parents=True, exist_ok=True)
-              p.write_text(launch, encoding="utf-8")
-          v31 = root/"values-v31"
+          for name in ("drawable/launch_background.xml", "drawable-v21/launch_background.xml"):
+              path = root / name
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(launch, encoding="utf-8")
+          v31 = root / "values-v31"
           v31.mkdir(parents=True, exist_ok=True)
-          (v31/"styles.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          (v31 / "styles.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
           <resources>
             <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
               <item name="android:windowSplashScreenBackground">#08070E</item>
@@ -348,13 +313,13 @@ jobs:
               <item name="android:windowBackground">@android:color/black</item>
             </style>
           </resources>''', encoding="utf-8")
-          manifest = root.parent/"AndroidManifest.xml"
+          manifest = root.parent / "AndroidManifest.xml"
           if manifest.exists():
-              m = manifest.read_text(encoding="utf-8")
-              m = re.sub(r'android:label="[^"]*"', 'android:label="OURS"', m, count=1)
-              m = re.sub(r'android:icon="[^"]*"', 'android:icon="@mipmap/ic_launcher"', m, count=1)
-              manifest.write_text(m, encoding="utf-8")
-          print("Reframed OURS launcher and splash assets with safe margins and transparent adaptive foreground.")
+              text = manifest.read_text(encoding="utf-8")
+              text = re.sub(r'android:label="[^"]*"', 'android:label="OURS"', text, count=1)
+              text = re.sub(r'android:icon="[^"]*"', 'android:icon="@mipmap/ic_launcher"', text, count=1)
+              manifest.write_text(text, encoding="utf-8")
+          print("Restored the committed original OURS icon for launcher and splash without redrawing it.")
           PY
           rm -f android/app/src/main/res/drawable/ours_icon.xml
 
