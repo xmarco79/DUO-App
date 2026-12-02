@@ -1476,7 +1476,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final safeBottom=media.padding.bottom;
   final availableHeight=screen.height-safeTop-safeBottom;
   final width=math.min(screen.width-16,330.0).toDouble();
-  final menuWidth=math.min(screen.width-16,244.0).toDouble();
+  final menuWidth=math.min(screen.width-16,218.0).toDouble();
   final messageId=message['id'].toString();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
@@ -1487,7 +1487,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   const reactionHeight=54.0;
-  final menuHeight=actionItems.length*43.0+12.0;
+  final menuHeight=36.0+actionItems.length*43.0+12.0;
   RenderBox? anchor=anchorContext.findRenderObject() as RenderBox?;
   if(anchor==null||!anchor.hasSize)return;
   Offset origin=anchor.localToGlobal(Offset.zero);
@@ -1557,7 +1557,21 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       child:Column(
        mainAxisSize:MainAxisSize.min,
        crossAxisAlignment:CrossAxisAlignment.stretch,
-       children:actionItems.map((action){
+       children:[
+        SizedBox(height:36,child:Padding(
+         padding:const EdgeInsets.symmetric(horizontal:8),
+         child:Row(children:[
+          Icon(Icons.schedule_rounded,color:skin.accent.withValues(alpha:.9),size:15),
+          const SizedBox(width:7),
+          Expanded(child:Text(
+           _oursMessageTimestamp(DateTime.tryParse(message['created_at']?.toString()??'')?.toLocal()??DateTime.now(),Directionality.of(context)==ui.TextDirection.rtl),
+           maxLines:1,overflow:TextOverflow.ellipsis,
+           style:TextStyle(color:skin.accent,fontSize:10.5,fontWeight:FontWeight.w700),
+          )),
+         ]),
+        )),
+        Divider(height:1,color:skin.accent.withValues(alpha:.16)),
+        ...actionItems.map((action){
         final color=action['color'] as Color;
         return InkWell(
          onTap:(){
@@ -1576,7 +1590,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           ]),
          ),
         );
-       }).toList(),
+       }),
+       ],
       ),
      ),
     )),
