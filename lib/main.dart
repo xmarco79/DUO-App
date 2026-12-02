@@ -800,7 +800,6 @@ class _ChatPageState extends State<ChatPage> {
             payload=<String,dynamic>{
               'id':item['id'],'space_id':widget.spaceId,'sender_id':currentUserId,
               'body':remotePath,'message_type':item['message_type'],'reply_to':item['reply_to'],
-              'file_name':item['file_name'],'file_size':item['file_size'],'mime_type':item['mime_type'],
               'created_at':item['created_at'],
             };
             await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
@@ -810,6 +809,7 @@ class _ChatPageState extends State<ChatPage> {
             final cached=await local.copy('${cacheDir.path}/${item['id']}_${item['file_name'].toString().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}');
             if(await local.exists())await local.delete();
             payload['local_file_path']=cached.path;
+            payload['file_name']=item['file_name'];payload['file_size']=item['file_size'];payload['mime_type']=item['mime_type'];
           }else{
             payload=Map<String,dynamic>.from(item)..remove('local_pending');
             await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
@@ -1086,7 +1086,9 @@ class _ChatPageState extends State<ChatPage> {
       final queued=await _readGroupOutbox(); final merged=<String,Map<String,dynamic>>{};
       for(final raw in List<Map<String,dynamic>>.from(result)){
         final row=Map<String,dynamic>.from(raw),cachedRow=cachedRows[row['id'].toString()];
-        if(cachedRow?['local_file_path']!=null&&await File(cachedRow!['local_file_path'].toString()).exists())row['local_file_path']=cachedRow['local_file_path'];
+        if(cachedRow?['local_file_path']!=null&&await File(cachedRow!['local_file_path'].toString()).exists()){
+          for(final key in ['local_file_path','file_name','file_size','mime_type']){if(cachedRow[key]!=null)row[key]=cachedRow[key];}
+        }
         merged[row['id'].toString()]=row;
       }
       for(final row in queued){merged[row['id'].toString()]=row;}
@@ -1267,8 +1269,10 @@ class _ChatPageState extends State<ChatPage> {
         final local=File('${cacheDir.path}/${safe}');
         await local.writeAsBytes(bytes,flush:true);
         await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
-        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'image','reply_to':replyId,'file_name':picked.name,'file_size':bytes.length,'mime_type':mime,'created_at':created};
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'image','reply_to':replyId,'created_at':created};
         await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        final localRow=<String,dynamic>{...payload,'local_file_path':local.path,'file_name':picked.name,'file_size':bytes.length,'mime_type':mime};
+        if(mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);await _persistGroupMessages();}
         if(mounted)setState(()=>replyingTo=null);
         if(mounted)showMessage('تم إرسال الصورة');
       }catch(_){
@@ -1306,8 +1310,10 @@ class _ChatPageState extends State<ChatPage> {
         final local=File('${cacheDir.path}/${id}_${safe}');
         await local.writeAsBytes(bytes,flush:true);
         await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
-        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'file','reply_to':replyId,'file_name':file.name,'file_size':bytes.length,'mime_type':mime,'created_at':created};
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'file','reply_to':replyId,'created_at':created};
         await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        final localRow=<String,dynamic>{...payload,'local_file_path':local.path,'file_name':file.name,'file_size':bytes.length,'mime_type':mime};
+        if(mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);await _persistGroupMessages();}
         if(mounted)setState(()=>replyingTo=null);
         if(mounted)showMessage('تم إرسال الملف');
       }catch(_){
@@ -1579,8 +1585,7 @@ class _ChatPageState extends State<ChatPage> {
         );
         final payload=<String,dynamic>{
           'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,
-          'body':remotePath,'message_type':'audio','reply_to':replyId,
-          'file_name':safe,'file_size':bytes.length,'mime_type':'audio/mp4','created_at':created,
+          'body':remotePath,'message_type':'audio','reply_to':replyId,'created_at':created,
         };
         await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
         if(mounted)setState(()=>replyingTo=null);
