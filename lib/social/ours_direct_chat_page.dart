@@ -512,7 +512,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  double _replyDragOffset=0;
  bool loading=true,sending=false,recording=false,uploading=false,downloading=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
  Timer? _outboxTimer;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
- String _messageFontFamily='Roboto';
+ String _messageFontFamily='System';
  RealtimeChannel? wallpaperChannel;
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';
  String t(String a,String e)=>ar?a:e;String get uid=>db.auth.currentUser!.id;
@@ -598,8 +598,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    unawaited(live.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));
   });
  }
- Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'Roboto';if(mounted)setState(()=>_messageFontFamily=value);}
- Future<void> _setMessageFont(String value) async {if(!OursMessageFonts.names.contains(value))return;final prefs=await SharedPreferences.getInstance();await prefs.setString('ours_message_font_${widget.conversationId}',value);if(mounted)setState(()=>_messageFontFamily=value);}
+ Future<void> _loadMessageFont() async {final prefs=await SharedPreferences.getInstance();final value=prefs.getString('ours_message_font_${widget.conversationId}')??'System';if(mounted)setState(()=>_messageFontFamily=value);}
+ Future<void> _setMessageFont(String value) async {if(value!='System'&&!OursMessageFonts.names.contains(value))return;final prefs=await SharedPreferences.getInstance();await prefs.setString('ours_message_font_${widget.conversationId}',value);if(mounted)setState(()=>_messageFontFamily=value);}
  String _presenceLabel(){
   if(partnerTyping)return t('يكتب الآن…','Typing…');
   if(partnerOnline)return t('متصل الآن','Online now');
@@ -1364,19 +1364,23 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final id=message['id']?.toString()??'';
   if(id.isEmpty||message['local_pending']==true||_reactionBusyIds.contains(id))return;
   _reactionBusyIds.add(id);
-  final mineRows=(messageReactions[id]??[]).where((r)=>r['user_id'].toString()==uid).toList();
-  final existing=mineRows.isEmpty?null:mineRows.first;
+  final previous=List<Map<String,dynamic>>.from(messageReactions[id]??const []);
+  final mine=previous.where((r)=>r['user_id'].toString()==uid).toList();
+  final existing=mine.isEmpty?null:mine.first;
+  final remove=existing!=null&&existing['emoji']==emoji;
+  final optimistic=previous.where((r)=>r['user_id'].toString()!=uid).toList();
+  if(!remove)optimistic.add({'message_id':id,'conversation_id':widget.conversationId,'user_id':uid,'emoji':emoji});
+  if(mounted)setState(()=>messageReactions[id]=optimistic);
+  HapticFeedback.selectionClick();
   try{
-   if(existing!=null&&existing['emoji']==emoji){
+   if(remove){
     await db.from('ours_direct_message_reactions').delete().eq('message_id',id).eq('user_id',uid);
    }else{
     await db.from('ours_direct_message_reactions').upsert({'message_id':id,'conversation_id':widget.conversationId,'user_id':uid,'emoji':emoji},onConflict:'message_id,user_id');
    }
-   await _loadReactions();
-   HapticFeedback.selectionClick();
   }catch(_){
+   if(mounted)setState(()=>messageReactions[id]=previous);
    _show(t('تعذر حفظ التفاعل. تحقق من الاتصال وحاول مجددًا.','Could not save reaction. Check your connection and try again.'));
-   await _loadReactions();
   }finally{
    _reactionBusyIds.remove(id);
   }
@@ -1474,8 +1478,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
   final bubbleLeft=origin.dx.clamp(0.0,screen.width).toDouble();
   final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():bubbleLeft.clamp(8.0,screen.width-width-8).toDouble();
-  final reactionHeight=34.0;
-  final reactionTop=(origin.dy-20).clamp(8.0,screen.height-reactionHeight-8).toDouble();
+  const reactionHeight=34.0;
+  final reactionTop=(origin.dy-reactionHeight-6).clamp(8.0,screen.height-reactionHeight-8).toDouble();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
    {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
@@ -1485,7 +1489,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   final desiredMenuHeight=actionItems.length*37.0+8;
-  final rawMenuTop=origin.dy+anchor.size.height-8;
+  final rawMenuTop=origin.dy+anchor.size.height+4;
   final menuTop=rawMenuTop.clamp(8.0,screen.height-100.0).toDouble();
   final availableMenu=math.max(92.0,screen.height-menuTop-8).toDouble();
   final menuMaxHeight=math.min(desiredMenuHeight,availableMenu).toDouble();
@@ -1515,7 +1519,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      )).toList())),
     ))),
    ])),
-   transitionBuilder:(ctx,animation,secondary,child)=>FadeTransition(opacity:animation,child:ScaleTransition(scale:Tween<double>(begin:.97,end:1).animate(CurvedAnimation(parent:animation,curve:Curves.easeOut)),child:child)),
   );
  }
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
@@ -1933,7 +1936,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           ]))
           else if(type=='audio'&&m['local_pending']==true)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:skin.accent,size:26),const SizedBox(width:9),Text(t('جارٍ إرسال التسجيل','Sending voice message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))])
           else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,cache:_cachedMediaFile,ar:ar)
-          else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:GoogleFonts.getFont(_messageFontFamily,color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
+          else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:TextStyle(fontFamily:_messageFontFamily=='System'?null:_messageFontFamily,color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
          ]))
         ))])])))),
@@ -1942,7 +1945,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        ]),
       ),
       if((messageReactions[m['id'].toString()]??const <Map<String,dynamic>>[]).isNotEmpty)
-       Transform.translate(offset:const Offset(0,-9),child:Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:0),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:Transform.scale(scale:.90,alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:_reactionBadges(m['id'].toString())))))),
+       Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:4),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:_reactionBadges(m['id'].toString())))),
       ]);
      })),
      if(replyTo != null && !recording)
@@ -2882,7 +2885,7 @@ class _ChatDetailsPage extends StatefulWidget{
 class _ChatDetailsPageState extends State<_ChatDetailsPage>{
  late String selectedFont;
  bool showAllFonts=false;
- static const fonts=OursMessageFonts.names;
+ static const fonts=['System',...OursMessageFonts.names];
  @override void initState(){super.initState();selectedFont=widget.messageFontFamily;}
  @override void didUpdateWidget(covariant _ChatDetailsPage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.messageFontFamily!=widget.messageFontFamily)selectedFont=widget.messageFontFamily;}
  @override Widget build(BuildContext context){final ar=Localizations.localeOf(context).languageCode=='ar';String t(String a,String e)=>ar?a:e;
@@ -2900,9 +2903,9 @@ class _ChatDetailsPageState extends State<_ChatDetailsPage>{
   section(t('مظهر الرسائل','Message appearance')),
   Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(16),border:Border.all(color:skin.accent.withValues(alpha:.18))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(children:[Icon(Icons.text_fields_rounded,color:skin.accent,size:19),const SizedBox(width:8),Expanded(child:Text(t('الخط الحالي: ','Current font: ')+selectedFont,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:()=>setState(()=>showAllFonts=!showAllFonts),icon:Icon(showAllFonts?Icons.expand_less_rounded:Icons.expand_more_rounded,size:16),label:Text(showAllFonts?t('إخفاء','Hide'):t('الخطوط','Fonts')),style:TextButton.styleFrom(foregroundColor:skin.accent,padding:const EdgeInsets.symmetric(horizontal:7),minimumSize:Size.zero))]),
-   Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:skin.mine.withValues(alpha:.25),borderRadius:BorderRadius.circular(11)),child:Text(t('أجمل التفاصيل هي التي نتشاركها معًا','The little things are better when shared'),maxLines:1,overflow:TextOverflow.ellipsis,style:GoogleFonts.getFont(selectedFont,color:Colors.white,fontSize:13.5,fontWeight:FontWeight.w600))),
+   Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:skin.mine.withValues(alpha:.25),borderRadius:BorderRadius.circular(11)),child:Text(t('أجمل التفاصيل هي التي نتشاركها معًا','The little things are better when shared'),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontFamily:selectedFont=='System'?null:selectedFont,color:Colors.white,fontSize:13.5,fontWeight:FontWeight.w600))),
    if(showAllFonts)Padding(padding:const EdgeInsets.only(top:9),child:Wrap(spacing:6,runSpacing:6,children:fonts.map((name){final selected=selectedFont==name;return ChoiceChip(label:Text(name,style:TextStyle(color:selected?skin.bg:Colors.white,fontSize:9.5,fontWeight:FontWeight.w700)),selected:selected,showCheckmark:false,selectedColor:skin.accent,backgroundColor:skin.bg.withValues(alpha:.75),side:BorderSide(color:selected?skin.accent:skin.accent.withValues(alpha:.18)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),visualDensity:VisualDensity.compact,onSelected:(_ )async{setState(()=>selectedFont=name);await widget.onMessageFontChanged(name);});}).toList())),
-   if(showAllFonts)Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:selectedFont=='Roboto'?null:()async{setState(()=>selectedFont='Roboto');await widget.onMessageFontChanged('Roboto');},icon:const Icon(Icons.restart_alt_rounded,size:15),label:Text(t('استعادة الافتراضي','Restore default')),style:TextButton.styleFrom(foregroundColor:skin.accent,padding:const EdgeInsets.symmetric(horizontal:6),minimumSize:Size.zero)))
+   if(showAllFonts)Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:selectedFont=='System'?null:()async{setState(()=>selectedFont='System');await widget.onMessageFontChanged('System');},icon:const Icon(Icons.restart_alt_rounded,size:15),label:Text(t('استعادة الافتراضي','Restore default')),style:TextButton.styleFrom(foregroundColor:skin.accent,padding:const EdgeInsets.symmetric(horizontal:6),minimumSize:Size.zero)))
   ])),
   section(t('إدارة المحادثة','Conversation')),
   tile(Icons.search_rounded,t('البحث في الرسائل','Search messages'),t('اعثر على رسالة بسرعة','Find a message quickly'),widget.search),
