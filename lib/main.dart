@@ -744,17 +744,76 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _writeGroupOutbox(List<Map<String,dynamic>> items) async {
     final prefs = await SharedPreferences.getInstance(); if (items.isEmpty) { await prefs.remove(_groupOutboxKey); return; } await prefs.setString(_groupOutboxKey,jsonEncode(items));
   }
-  Future<void> _queueGroupText(String body,String? replyId) async {
-    final bytes=List<int>.generate(16,(_) => math.Random.secure().nextInt(256)); bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
-    final hex=bytes.map((v)=>v.toRadixString(16).padLeft(2,'0')).join(); final id='${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}';
-    final row=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':body,'message_type':'text','reply_to':replyId,'created_at':DateTime.now().toUtc().toIso8601String(),'local_pending':true};
-    final queue=await _readGroupOutbox(); queue.add(row); await _writeGroupOutbox(queue); if(!mounted)return; setState(()=>messages.add(row)); messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())); await _persistGroupMessages(); scrollToBottom();
+  String _newGroupMessageId() {
+    final bytes=List<int>.generate(16,(_) => math.Random.secure().nextInt(256));
+    bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+    final hex=bytes.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();
+    return '${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}';
   }
+
+  Future<void> _queueGroupText(String body,String? replyId) async {
+    final row=<String,dynamic>{'id':_newGroupMessageId(),'space_id':widget.spaceId,'sender_id':currentUserId,'body':body,'message_type':'text','reply_to':replyId,'created_at':DateTime.now().toUtc().toIso8601String(),'local_pending':true};
+    final queue=await _readGroupOutbox(); queue.add(row); await _writeGroupOutbox(queue);
+    if(!mounted)return; setState(()=>messages.add(row)); messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())); await _persistGroupMessages(); scrollToBottom();
+  }
+
+  Future<void> _queueGroupMedia(Uint8List bytes,String name,String type,String mime,{String? replyId}) async {
+    if(bytes.isEmpty)throw Exception('Empty attachment');
+    final root=await getApplicationSupportDirectory();
+    final dir=Directory('${root.path}/ours_group_outbox/${widget.spaceId}');
+    await dir.create(recursive:true);
+    final id=_newGroupMessageId();
+    final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+    final local=File('${dir.path}/${id}_${safe}');
+    await local.writeAsBytes(bytes,flush:true);
+    final storagePath='${widget.spaceId}/${currentUserId}/${id}_${safe}';
+    final row=<String,dynamic>{
+      'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,
+      'body':local.path,'message_type':type,'file_name':name,'file_size':bytes.length,
+      'mime_type':mime,'reply_to':replyId,'created_at':DateTime.now().toUtc().toIso8601String(),
+      'local_file_path':local.path,'storage_path':storagePath,'outbox_kind':'media','local_pending':true,
+    };
+    final queue=await _readGroupOutbox();queue.add(row);await _writeGroupOutbox(queue);
+    if(!mounted)return;
+    setState(()=>messages.add(row));messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString()));
+    await _persistGroupMessages();scrollToBottom();
+    showMessage('تم حفظ المرفق على الجهاز وسيُرسل عند عودة الاتصال');
+  }
+
   Future<void> _syncGroupOutbox() async {
-    if(_syncingGroupOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return; _syncingGroupOutbox=true;
-    try { final queue=await _readGroupOutbox(); if(queue.isEmpty)return; final remaining=<Map<String,dynamic>>[];
-      for(var i=0;i<queue.length;i++){final item=queue[i];try{final payload=Map<String,dynamic>.from(item)..remove('local_pending'); await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true); final index=messages.indexWhere((m)=>m['id'].toString()==item['id'].toString()); if(mounted&&index>=0){final saved=Map<String,dynamic>.from(item)..remove('local_pending');setState(()=>messages[index]=saved);}}catch(_){remaining.addAll(queue.skip(i));break;}}
-      await _writeGroupOutbox(remaining); await _persistGroupMessages();
+    if(_syncingGroupOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
+    _syncingGroupOutbox=true;
+    try {
+      final queue=await _readGroupOutbox();if(queue.isEmpty)return;
+      final remaining=<Map<String,dynamic>>[];
+      for(var i=0;i<queue.length;i++){
+        final item=queue[i];
+        try{
+          Map<String,dynamic> payload;
+          if(item['outbox_kind']=='media'){
+            final local=File(item['local_file_path'].toString());
+            if(!await local.exists())throw Exception('Queued attachment missing');
+            final remotePath=item['storage_path'].toString();
+            await db.storage.from('duo-private').upload(remotePath,local,fileOptions:FileOptions(
+              contentType:(item['mime_type']??'application/octet-stream').toString(),cacheControl:'3600',upsert:true,
+            ));
+            payload=<String,dynamic>{
+              'id':item['id'],'space_id':widget.spaceId,'sender_id':currentUserId,
+              'body':remotePath,'message_type':item['message_type'],'reply_to':item['reply_to'],
+              'file_name':item['file_name'],'file_size':item['file_size'],'mime_type':item['mime_type'],
+              'created_at':item['created_at'],
+            };
+            await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+            if(await local.exists())await local.delete();
+          }else{
+            payload=Map<String,dynamic>.from(item)..remove('local_pending');
+            await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+          }
+          final index=messages.indexWhere((m)=>m['id'].toString()==item['id'].toString());
+          if(mounted&&index>=0)setState(()=>messages[index]=payload);
+        }catch(_){remaining.addAll(queue.skip(i));break;}
+      }
+      await _writeGroupOutbox(remaining);await _persistGroupMessages();
     } finally {_syncingGroupOutbox=false;}
   }
 
