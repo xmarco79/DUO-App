@@ -44,7 +44,7 @@ class _OursProfilePageState extends State<OursProfilePage> {
       }
     } catch (_) {}
 
-    if (!OursOfflineService.hasNetworkInterface) {
+    if (!OursOfflineService.hasNetworkInterface.value) {
       if (mounted) setState(() {
         _error = restored ? null : 'offline-cache-missing';
         _loading = false;
