@@ -1265,17 +1265,40 @@ class _ReportView extends StatefulWidget{const _ReportView();@override State<_Re
 class _ReportState extends State<_ReportView>{
  final db=Supabase.instance.client;Map<String,dynamic>? data;bool loading=true;String? error;String firstName='naif',secondName='zoi';
  @override void initState(){super.initState();_load();}
+ String get _reportCacheKey=>'ours_weekly_report_cache_${db.auth.currentUser?.id??'local'}';
  Future<void> _load()async{
+  var restored=false;
   try{
-   final report=await db.rpc('generate_ours_weekly_report');
-   final profiles=await db.from('duo_profiles').select('user_id,display_name,username');
-   final rows=List<Map<String,dynamic>>.from(profiles);
+   final prefs=await SharedPreferences.getInstance();
+   final raw=prefs.getString(_reportCacheKey);
+   if(raw!=null){
+    final cached=Map<String,dynamic>.from(jsonDecode(raw) as Map);
+    if(mounted)setState((){
+     data=cached['data']==null?null:Map<String,dynamic>.from(cached['data'] as Map);
+     firstName=(cached['first_name']??'naif').toString();
+     secondName=(cached['second_name']??'zoi').toString();
+     loading=false;
+    });
+    restored=data!=null;
+   }
+  }catch(_){}
+  if(!OursOfflineService.hasNetworkInterface){
+   if(mounted)setState(()=>error=restored?null:'report-load');
+   return;
+  }
+  try{
+   final report=await db.rpc('generate_ours_weekly_report').timeout(const Duration(seconds:8));
+   final profiles=await db.from('duo_profiles').select('user_id,display_name,username').timeout(const Duration(seconds:8));
+   final profileRows=List<Map<String,dynamic>>.from(profiles);
    final idA='b771a6d1-3180-4f50-b81c-66924665151a',idB='01d9c50a-98fe-4998-ae79-c48fd5ac3fd3';
-   String label(String id,String fallback){final row=rows.where((r)=>r['user_id'].toString()==id);if(row.isEmpty)return fallback;final x=row.first;final display=(x['display_name']??'').toString().trim();final username=(x['username']??'').toString().trim();return display.isNotEmpty?display:username.isNotEmpty?'@$username':fallback;}
-   if(mounted)setState(()=>data=Map<String,dynamic>.from(report as Map));
-   if(mounted)setState(()=>firstName=label(idA,'naif'));
-   if(mounted)setState(()=>secondName=label(idB,'zoi'));
-  }catch(_){if(mounted)setState(()=>error='report-load');}
+   String label(String id,String fallback){final row=profileRows.where((r)=>r['user_id'].toString()==id);if(row.isEmpty)return fallback;final x=row.first;final display=(x['display_name']??'').toString().trim();final username=(x['username']??'').toString().trim();return display.isNotEmpty?display:username.isNotEmpty?'@$username':fallback;}
+   final nextData=Map<String,dynamic>.from(report as Map),nextFirst=label(idA,'naif'),nextSecond=label(idB,'zoi');
+   if(mounted)setState(()=>data=nextData);
+   if(mounted)setState(()=>firstName=nextFirst);
+   if(mounted)setState(()=>secondName=nextSecond);
+   await prefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_name':nextFirst,'second_name':nextSecond}));
+   if(mounted)setState(()=>error=null);
+  }catch(_){if(mounted)setState(()=>error=restored?null:'report-load');}
   finally{if(mounted)setState(()=>loading=false);}
  }
  Future<void> _refresh()async{if(!mounted)return;setState(()=>loading=true);error=null;await _load();}
