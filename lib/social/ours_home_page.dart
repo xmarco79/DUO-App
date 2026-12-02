@@ -1283,7 +1283,7 @@ class _ReportState extends State<_ReportView>{
    }
   }catch(_){}
   if(!OursOfflineService.hasNetworkInterface){
-   if(mounted)setState(()=>error=restored?null:'report-load');
+   if(mounted)setState(()=>{error=restored?null:'report-load';loading=false;});
    return;
   }
   try{
@@ -1296,7 +1296,8 @@ class _ReportState extends State<_ReportView>{
    if(mounted)setState(()=>data=nextData);
    if(mounted)setState(()=>firstName=nextFirst);
    if(mounted)setState(()=>secondName=nextSecond);
-   await prefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_name':nextFirst,'second_name':nextSecond}));
+   final cachePrefs=await SharedPreferences.getInstance();
+   await cachePrefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_name':nextFirst,'second_name':nextSecond}));
    if(mounted)setState(()=>error=null);
   }catch(_){if(mounted)setState(()=>error=restored?null:'report-load');}
   finally{if(mounted)setState(()=>loading=false);}
