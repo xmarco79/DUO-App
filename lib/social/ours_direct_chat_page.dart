@@ -1646,9 +1646,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    try{
     if(isPinned){await db.from('ours_direct_message_pins').delete().eq('message_id',id).eq('user_id',uid);if(mounted)setState(()=>pinnedMessageIds.remove(id));_show(t('تم إلغاء تثبيت الرسالة','Message unpinned'));}
     else{
-     // A conversation can have only one pinned message per user.
+     // Replace the current pin for this user in this conversation before adding the new one.
      await db.from('ours_direct_message_pins').delete().eq('conversation_id',widget.conversationId).eq('user_id',uid);
-     await db.from('ours_direct_message_pins').upsert({'message_id':id,'conversation_id':widget.conversationId,'user_id':uid});
+     await db.from('ours_direct_message_pins').insert({'message_id':id,'conversation_id':widget.conversationId,'user_id':uid});
      if(mounted)setState(()=>pinnedMessageIds..clear()..add(id));
      _show(t('تم تثبيت الرسالة','Message pinned'));
     }
