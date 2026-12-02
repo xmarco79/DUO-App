@@ -912,9 +912,13 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     await db.storage.from(_bucket).upload(remotePath,file,fileOptions:FileOptions(contentType:(item['mime_type']??_mime(name)).toString(),upsert:true,cacheControl:'3600'));
     final payload=<String,dynamic>{'id':item['id'],'conversation_id':widget.conversationId,'sender_id':uid,'body':remotePath,'message_type':item['message_type'],'file_name':name,'file_size':item['file_size'],'mime_type':item['mime_type'],'max_views':item['max_views'],'created_at':item['created_at']};
     await db.from('duo_direct_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+    final root=await getApplicationSupportDirectory();
+    final cacheDir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
+    await cacheDir.create(recursive:true);
+    final cached=await file.copy('${cacheDir.path}/${item['id']}_${safe}');
     if(await file.exists())await file.delete();
     final index=messages.indexWhere((m)=>m['id'].toString()==item['id'].toString());
-    if(index>=0){final row=Map<String,dynamic>.from(payload);if(mounted)setState(()=>messages[index]=row);}
+    if(index>=0){final row=<String,dynamic>{...payload,'local_file_path':cached.path};if(mounted)setState(()=>messages[index]=row);}
    }catch(_){remaining.addAll(queue.skip(i));break;}
   }
   await _writeMediaOutbox(remaining);await _persistChatCache();
