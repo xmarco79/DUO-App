@@ -2462,6 +2462,7 @@ class OursSelfChatPage extends StatefulWidget{
  @override State<OursSelfChatPage> createState()=>_OursSelfChatPageState();
 }
 class _OursSelfChatPageState extends State<OursSelfChatPage>{
+ Timer? _selfOutboxTimer;bool _syncingSelfOutbox=false;
  final db=Supabase.instance.client,input=TextEditingController(),scroll=ScrollController(),picker=ImagePicker();
  final Map<String,Future<String>> urls={};final List<Map<String,dynamic>> rows=[];
  RealtimeChannel? channel;AudioRecorder? recorder;Timer? recordingTimer;DateTime? recordingStartedAt;Duration recordingElapsed=Duration.zero;String? recordingPath,wallpaperPath;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;
@@ -2470,7 +2471,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';
  String t(String a,String e)=>ar?a:e;
  String get uid=>db.auth.currentUser!.id;
- @override void initState(){super.initState();_loadSelfSkin();_load();_listen();}
+ @override void initState(){super.initState();_loadSelfSkin();_load();_listen();_selfOutboxTimer=Timer.periodic(const Duration(seconds:15),(_)=>_syncSelfOutbox());}
  Future<void> _loadSelfSkin()async{
   final p=await SharedPreferences.getInstance();
   final id=_normalizeOursSkinId(p.getString('ours_self_skin')??'ours');
@@ -2494,12 +2495,68 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    wallpaperOpacity=(result['opacity'] as num).toDouble();wallpaperZoom=(result['zoom'] as num).toDouble();wallpaperRotation=(result['rotation'] as num).toDouble();wallpaperDim=(result['dim'] as num).toDouble();wallpaperOffsetX=(result['offset_x'] as num).toDouble();wallpaperOffsetY=(result['offset_y'] as num).toDouble();
   });
  }
- Future<void> _load()async{
+ String get _selfCacheKey=>'ours_self_cache_$uid';
+ String get _selfOutboxKey=>'ours_self_outbox_$uid';
+ String _newSelfMessageId(){
+  final random=math.Random.secure(),bytes=List<int>.generate(16,(_)=>random.nextInt(256));
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  final h=bytes.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();
+  return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
+ }
+ Future<void> _persistSelfCache()async{
+  try{final p=await SharedPreferences.getInstance();final safe=rows.where((r)=>!['view_once','view_twice'].contains(r['message_type'])).toList();await p.setString(_selfCacheKey,jsonEncode(safe));}catch(_){}
+ }
+ Future<List<Map<String,dynamic>>> _readSelfOutbox()async{
+  try{final p=await SharedPreferences.getInstance(),raw=p.getString(_selfOutboxKey);if(raw==null)return [];return (jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}catch(_){return [];}
+ }
+ Future<void> _writeSelfOutbox(List<Map<String,dynamic>> items)async{
+  final p=await SharedPreferences.getInstance();if(items.isEmpty){await p.remove(_selfOutboxKey);return;}await p.setString(_selfOutboxKey,jsonEncode(items));
+ }
+ Future<void> _queueSelfText(String body,String? replyId,{String? id,String? createdAt})async{
+  final row=<String,dynamic>{'id':id??_newSelfMessageId(),'user_id':uid,'body':body,'message_type':'text','reply_to':replyId,'created_at':createdAt??DateTime.now().toUtc().toIso8601String(),'local_pending':true};
+  final queue=await _readSelfOutbox();if(!queue.any((e)=>e['id'].toString()==row['id'].toString()))queue.add(row);await _writeSelfOutbox(queue);
+  if(!mounted)return;final index=rows.indexWhere((e)=>e['id'].toString()==row['id'].toString());
+  if(index<0)setState(()=>rows.add(row));else setState(()=>rows[index]=row);
+  await _persistSelfCache();_bottom();
+ }
+ Future<void> _syncSelfOutbox()async{
+  if(_syncingSelfOutbox||!mounted||!OursOfflineService.hasNetworkInterface)return;
+  _syncingSelfOutbox=true;
   try{
-   final data=await db.from('ours_self_messages').select().order('created_at',ascending:true);
-   if(mounted)setState(()=>rows..clear()..addAll(List<Map<String,dynamic>>.from(data)));
-  }catch(_){_notice(t('تعذر تحميل الرسائل المحفوظة. تحقق من الاتصال.','Could not load saved messages. Check your connection.'));}
-  finally{if(mounted)setState(()=>loading=false);}
+   final queue=await _readSelfOutbox();if(queue.isEmpty)return;
+   final remaining=<Map<String,dynamic>>[];
+   for(var i=0;i<queue.length;i++){
+    final item=queue[i];
+    try{
+     final payload=Map<String,dynamic>.from(item)..remove('local_pending');
+     await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+     final index=rows.indexWhere((r)=>r['id'].toString()==item['id'].toString());
+     if(mounted&&index>=0)setState(()=>rows[index]=payload);
+    }catch(_){remaining.addAll(queue.skip(i));break;}
+   }
+   await _writeSelfOutbox(remaining);await _persistSelfCache();
+  }finally{_syncingSelfOutbox=false;}
+ }
+ Future<void> _load()async{
+  List<Map<String,dynamic>> cached=[];
+  List<Map<String,dynamic>> queued=[];
+  try{
+   final p=await SharedPreferences.getInstance(),raw=p.getString(_selfCacheKey);
+   if(raw!=null){try{cached=(jsonDecode(raw) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}catch(_){}}
+   queued=await _readSelfOutbox();
+   if(!OursOfflineService.hasNetworkInterface){
+    final merged=<String,Map<String,dynamic>>{for(final r in cached)r['id'].toString():r,for(final r in queued)r['id'].toString():r};
+    if(mounted)setState(()=>rows..clear()..addAll(merged.values)..sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())));
+    return;
+   }
+   final data=await db.from('ours_self_messages').select().order('created_at',ascending:true).timeout(const Duration(seconds:8));
+   final merged=<String,Map<String,dynamic>>{for(final r in data)r['id'].toString():Map<String,dynamic>.from(r),for(final r in queued)r['id'].toString():r};
+   if(mounted)setState(()=>rows..clear()..addAll(merged.values)..sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())));
+   await _persistSelfCache();await _syncSelfOutbox();
+  }catch(_){
+   final merged=<String,Map<String,dynamic>>{for(final r in cached)r['id'].toString():r,for(final r in queued)r['id'].toString():r};
+   if(mounted)setState(()=>rows..clear()..addAll(merged.values)..sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())));
+  }finally{if(mounted)setState(()=>loading=false);}
   _bottom();
  }
  void _listen(){
@@ -2508,29 +2565,32 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    .onPostgresChanges(event:PostgresChangeEvent.insert,schema:'public',table:'ours_self_messages',filter:filter,callback:(p){
     final row=Map<String,dynamic>.from(p.newRecord);
     if(!mounted||rows.any((r)=>r['id'].toString()==row['id'].toString()))return;
-    setState(()=>rows.add(row));
+    setState(()=>rows.add(row));unawaited(_persistSelfCache());
    })
    .onPostgresChanges(event:PostgresChangeEvent.update,schema:'public',table:'ours_self_messages',filter:filter,callback:(p){
     final row=Map<String,dynamic>.from(p.newRecord),index=rows.indexWhere((r)=>r['id'].toString()==row['id'].toString());
-    if(mounted&&index>=0)setState(()=>rows[index]=row);
+    if(mounted&&index>=0){setState(()=>rows[index]=row);unawaited(_persistSelfCache());}
    })
    .onPostgresChanges(event:PostgresChangeEvent.delete,schema:'public',table:'ours_self_messages',callback:(p){
     final id=p.oldRecord['id']?.toString();if(!mounted||id==null)return;
-    setState(()=>rows.removeWhere((r)=>r['id'].toString()==id));
+    setState(()=>rows.removeWhere((r)=>r['id'].toString()==id));unawaited(_persistSelfCache());
    }).subscribe();
  }
  void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
  Future<void> _send()async{
   final text=input.text.trim();if(text.isEmpty||sending)return;
-  final pendingId='local_${DateTime.now().microsecondsSinceEpoch}';
-  final pendingRow=<String,dynamic>{'id':pendingId,'user_id':uid,'body':text,'message_type':'text','reply_to':replyTo?['id'],'created_at':DateTime.now().toUtc().toIso8601String(),'local_pending':true};
-  setState((){sending=true;rows.add(pendingRow);});_bottom();
+  final id=_newSelfMessageId(),created=DateTime.now().toUtc().toIso8601String(),replyId=replyTo?['id']?.toString();
+  final row=<String,dynamic>{'id':id,'user_id':uid,'body':text,'message_type':'text','reply_to':replyId,'created_at':created,'local_pending':true};
+  setState((){sending=true;rows.add(row);});_bottom();
   try{
-   final row=await db.from('ours_self_messages').insert({'user_id':uid,'body':text,'message_type':'text','reply_to':replyTo?['id']}).select().single();
-   if(mounted)setState((){rows.removeWhere((r)=>r['id'].toString()==pendingId);if(!rows.any((r)=>r['id'].toString()==row['id'].toString()))rows.add(Map<String,dynamic>.from(row));});
-   input.clear();if(mounted)setState(()=>replyTo=null);_bottom();
-  }catch(_){if(mounted)setState(()=>rows.removeWhere((r)=>r['id'].toString()==pendingId));_notice(t('تعذر حفظ الرسالة. حاول مجددًا.','Could not save message. Try again.'));}
-  finally{if(mounted)setState(()=>sending=false);}
+   await db.from('ours_self_messages').upsert({...row}..remove('local_pending'),onConflict:'id',ignoreDuplicates:true).timeout(const Duration(seconds:8));
+   if(mounted)setState(()=>rows[rows.indexWhere((r)=>r['id'].toString()==id)]={...row}..remove('local_pending'));
+   input.clear();if(mounted)setState(()=>replyTo=null);await _persistSelfCache();_bottom();
+  }catch(_){
+   await _queueSelfText(text,replyId,id:id,createdAt:created);
+   input.clear();if(mounted)setState(()=>replyTo=null);
+   _notice(t('حُفظت الرسالة على هذا الجهاز وستُرسل عند عودة الاتصال','Message saved on this device and will send when connection returns'));
+  }finally{if(mounted)setState(()=>sending=false);}
  }
  String _selfMime(String name){
   const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
