@@ -350,59 +350,63 @@ class _OursEntryGateState extends State<OursEntryGate> {
 class WelcomePage extends StatelessWidget {
   final VoidCallback onLogin;
   const WelcomePage({super.key, required this.onLogin});
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF08070E),
-      body: Stack(children: [
-        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(
-          center: Alignment(-.72,-.78), radius: 1.25,
-          colors: [Color(0xFF241735), Color(0xFF100D1B), Color(0xFF08070E)], stops: [0,.42,1])))),
-        Positioned(top:-110,right:-80,child:Container(width:320,height:320,decoration:BoxDecoration(shape:BoxShape.circle,
-          gradient:RadialGradient(colors:[Color(0xFF5D397B).withValues(alpha:.18),Colors.transparent])))),
-        SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(28,26,28,24),
-          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            SizedBox(height:260,width:300,child:CustomPaint(painter:const OursSignaturePainter())),
-            const SizedBox(height:8),
-            const Text('OURS',style:TextStyle(color:gold,fontSize:40,fontWeight:FontWeight.w300,letterSpacing:10)),
-            const SizedBox(height:10),
-            const Text('YOUR PRIVATE UNIVERSE',style:TextStyle(color:lavender,letterSpacing:3.1,fontSize:10.5)),
-            const SizedBox(height:32),
-            Text(oursText(context,'عالمك الخاص، بطريقتكما','A private universe for two'),textAlign:TextAlign.center,
-              style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w500)),
-            const SizedBox(height:12),
-            Text(oursText(context,'مساحة رقمية خاصة تجمع naif و zoi للمحادثات والإبداع والموسيقى.','A private space for naif and zoi to chat, create, and enjoy music together.'),
-              textAlign:TextAlign.center,style:const TextStyle(color:lavender,height:1.8,fontSize:14)),
-            const SizedBox(height:34),
-            SizedBox(width:double.infinity,height:54,child:FilledButton(onPressed:onLogin,
-              style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:navy,elevation:0,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
-              child:Text(oursText(context,'دخول إلى عالمنا','Enter OURS'),style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)))),
-            const SizedBox(height:18),
-            Text(oursText(context,'الحسابان المعتمدان: naif و zoi فقط','The only accounts: naif and zoi'),
-              textAlign:TextAlign.center,style:const TextStyle(color:gold,fontSize:11)),
-            const SizedBox(height:8),
-            Text(oursText(context,'عالم خاص لشخصين فقط','A private world for two only'),style:const TextStyle(color:lavender,fontSize:10,letterSpacing:1.1)),
-          ]))))]),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 184,
+                  height: 184,
+                  decoration: BoxDecoration(
+                    color: purple.withValues(alpha: .55),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: lavender.withValues(alpha: .25)),
+                  ),
+                  child: const Icon(Icons.all_inclusive_rounded, color: gold, size: 112),
+                ),
+                const SizedBox(height: 30),
+                const Text('OURS', style: TextStyle(color: gold, fontSize: 44, letterSpacing: 12, fontWeight: FontWeight.w300)),
+                const SizedBox(height: 8),
+                const Text('YOUR PRIVATE UNIVERSE', style: TextStyle(color: lavender, letterSpacing: 3, fontSize: 11)),
+                const SizedBox(height: 30),
+                Text(oursText(context, 'عالمك الخاص، بطريقتكما', 'A private universe for two'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                Text(oursText(context,
+                  'تواصل مع الشخص المهم لك، وشارك لحظاتك ومحادثاتك في تجربة خاصة تجمعكما.',
+                  'Chat and share moments in a private space made for the two of you.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: lavender, height: 1.8, fontSize: 15)),
+                const SizedBox(height: 38),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: onLogin,
+                    child: Text(oursText(context, 'تسجيل الدخول', 'Log in')),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Text(oursText(context, 'خصوصيتكما أولويتنا', 'Your privacy comes first'),
+                  style: const TextStyle(color: gold, fontSize: 12, letterSpacing: 1.2)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
-class OursSignaturePainter extends CustomPainter {
- const OursSignaturePainter();
- @override
- void paint(Canvas canvas,Size size) {
-  final shader=const LinearGradient(colors:[Color(0xFF8A5725),Color(0xFFFFE5B0),Color(0xFFD7A75F),Color(0xFFFFE9BC)]).createShader(Offset.zero&size);
-  final shadow=Paint()..style=PaintingStyle.stroke..strokeWidth=2..color=const Color(0xFF76558E).withValues(alpha:.28);
-  final p=Path()..moveTo(8,140)..cubicTo(18,64,100,20,184,40)..cubicTo(230,52,252,82,208,112)..cubicTo(160,144,78,156,28,184)..cubicTo(0,201,20,244,92,254)..cubicTo(154,266,204,224,286,66);
-  canvas.drawPath(p,shadow);
-  final ribbon=Path()..moveTo(18,140)..cubicTo(34,92,96,70,152,86)..cubicTo(188,98,202,112,226,100)..cubicTo(190,130,156,160,112,180)..cubicTo(62,202,26,180,18,140)..cubicTo(44,162,84,156,118,138)..cubicTo(148,122,180,108,204,102);
-  final ribbon2=Path()..moveTo(82,214)..cubicTo(122,198,164,160,174,120)..cubicTo(184,74,222,64,276,28)..cubicTo(250,94,222,144,194,190)..cubicTo(164,232,122,250,82,214)..cubicTo(128,220,170,184,206,132)..cubicTo(230,96,252,56,266,36);
-  canvas.drawPath(ribbon,Paint()..shader=shader); canvas.drawPath(ribbon2,Paint()..shader=shader);
-  final trailing=Path()..moveTo(46,220)..cubicTo(74,242,120,242,150,218)..cubicTo(174,192,198,166,218,148)..cubicTo(180,212,148,250,100,258)..cubicTo(62,260,34,242,46,220);
-  canvas.drawPath(trailing,Paint()..style=PaintingStyle.stroke..strokeWidth=3..shader=shader);
- }
- @override bool shouldRepaint(covariant OursSignaturePainter oldDelegate)=>false;
-}
+
 // Keep the root page synchronized with Supabase's persisted session.
 // This avoids relying on one-time startup checks or manual navigation after auth.
 class OursAuthGate extends StatelessWidget {
