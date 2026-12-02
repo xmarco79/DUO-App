@@ -142,10 +142,11 @@ class _OursProfilePageState extends State<OursProfilePage> {
           .eq('user_id', widget.userId)
           .maybeSingle()
           .timeout(const Duration(seconds: 8));
+      final queuedPatch=await _readProfileOutbox();
       if (!mounted) return;
       setState(() {
         _profile = row == null ? null : Map<String, dynamic>.from(row);
-        _profile?.addAll(await _readProfileOutbox());
+        _profile?.addAll(queuedPatch);
         _error = null;
         _loading = false;
       });
