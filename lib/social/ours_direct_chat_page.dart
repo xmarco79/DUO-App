@@ -487,7 +487,7 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
  @override void dispose(){_video?.dispose();super.dispose();}
  @override Widget build(BuildContext context){
   final type=widget.mediaType,accent=widget.accent;
-  if(type=='audio')return Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:accent,size:16),const SizedBox(width:5),SizedBox(height:20,width:58,child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,crossAxisAlignment:CrossAxisAlignment.center,children:[for(final h in const [5,9,13,7,16,10,6,14,8,12,5,10])Container(width:2.2,height:h.toDouble(),decoration:BoxDecoration(color:accent.withValues(alpha:.75),borderRadius:BorderRadius.circular(2)))])),const SizedBox(width:5),Text(widget.label,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:10),maxLines:1,overflow:TextOverflow.ellipsis)]);
+  if(type=='audio')return Row(mainAxisSize:MainAxisSize.min,children:[SizedBox(height:20,width:58,child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,crossAxisAlignment:CrossAxisAlignment.center,children:[for(final h in const [5,9,13,7,16,10,6,14,8,12,5,10])Container(width:2.2,height:h.toDouble(),decoration:BoxDecoration(color:accent.withValues(alpha:.75),borderRadius:BorderRadius.circular(2)))])),const SizedBox(width:5),Text(widget.label,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:10),maxLines:1,overflow:TextOverflow.ellipsis)]);
   if(type=='text')return ConstrainedBox(constraints:const BoxConstraints(maxWidth:170),child:Text(widget.label,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:11)));
   if(type=='image'||type=='sticker'){final local=(widget.message['local_file_path']??widget.message['local_path']??'').toString();Widget image=local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));return ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:46,height:42,child:image));}
   if(type=='video')return ClipRRect(borderRadius:BorderRadius.circular(6),child:Container(width:54,height:42,color:Colors.black.withValues(alpha:.35),child:Stack(alignment:Alignment.center,children:[if(_videoReady&&_video!=null)Positioned.fill(child:VideoPlayer(_video!)),Icon(Icons.play_circle_fill_rounded,color:accent,size:22),if(!_videoReady)Icon(Icons.videocam_outlined,color:accent.withValues(alpha:.35),size:19)])));
@@ -1470,15 +1470,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  }
  Future<void> _showReactionPicker(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body) async{
   if(message['local_pending']==true)return;
-  final anchor=anchorContext.findRenderObject() as RenderBox?;
-  if(anchor==null||!anchor.hasSize)return;
-  final origin=anchor.localToGlobal(Offset.zero);
-  final screen=MediaQuery.of(context).size;
   final media=MediaQuery.of(context);
+  final screen=media.size;
   final safeTop=media.padding.top;
   final safeBottom=media.padding.bottom;
   final availableHeight=screen.height-safeTop-safeBottom;
-  final anchorTop=(origin.dy-safeTop).clamp(0.0,availableHeight).toDouble();
   final width=math.min(screen.width-16,330.0).toDouble();
   final menuWidth=math.min(screen.width-16,244.0).toDouble();
   final messageId=message['id'].toString();
@@ -1491,10 +1487,22 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   const reactionHeight=54.0;
-  final reactionTop=(anchorTop-reactionHeight-6).clamp(8.0,math.max(8.0,availableHeight-reactionHeight-8)).toDouble();
-  final rawMenuTop=anchorTop+anchor.size.height+6;
-  final menuTop=rawMenuTop.clamp(8.0,math.max(8.0,availableHeight-64)).toDouble();
-  final menuMaxHeight=math.max(60.0,availableHeight-menuTop-8).toDouble();
+  final menuHeight=actionItems.length*43.0+12.0;
+  RenderBox? anchor=anchorContext.findRenderObject() as RenderBox?;
+  if(anchor==null||!anchor.hasSize)return;
+  Offset origin=anchor.localToGlobal(Offset.zero);
+  double anchorTop=(origin.dy-safeTop).toDouble();
+  // Only scroll when the anchored controls would otherwise be clipped.
+  if(anchorTop<reactionHeight+8||anchorTop+anchor.size.height+6+menuHeight>availableHeight-8){
+   await Scrollable.ensureVisible(anchorContext,alignment:.10,duration:const Duration(milliseconds:120),curve:Curves.easeOut);
+   if(!mounted)return;
+   anchor=anchorContext.findRenderObject() as RenderBox?;
+   if(anchor==null||!anchor.hasSize)return;
+   origin=anchor.localToGlobal(Offset.zero);
+   anchorTop=(origin.dy-safeTop).toDouble();
+  }
+  final reactionTop=anchorTop-reactionHeight-6;
+  final menuTop=anchorTop+anchor.size.height+6;
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl;
   final placeRight=mine==isRtl;
   final reactionLeft=placeRight
@@ -1511,7 +1519,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
-    // Reaction strip: anchored immediately above the selected message.
     Positioned(left:reactionLeft,top:reactionTop,width:width,child:Material(
      color:Colors.transparent,
      child:Container(
@@ -1537,11 +1544,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       ]),
      ),
     )),
-    // Actions: a compact vertical menu directly below the selected message.
     Positioned(left:menuLeft,top:menuTop,width:menuWidth,child:Material(
      color:Colors.transparent,
      child:Container(
-      constraints:BoxConstraints(maxHeight:menuMaxHeight),
       padding:const EdgeInsets.symmetric(vertical:5,horizontal:6),
       decoration:BoxDecoration(
        color:const Color(0xFF211B31),
@@ -1549,7 +1554,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
        border:Border.all(color:skin.accent.withValues(alpha:.55)),
        boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))],
       ),
-      child:SingleChildScrollView(child:Column(
+      child:Column(
        mainAxisSize:MainAxisSize.min,
        crossAxisAlignment:CrossAxisAlignment.stretch,
        children:actionItems.map((action){
@@ -1572,7 +1577,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          ),
         );
        }).toList(),
-      )),
+      ),
      ),
     )),
    ])),
@@ -1863,8 +1868,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          ),
         ),
        if(m['edited_at']!=null||pinnedMessageIds.contains(m['id'].toString()))Padding(padding:const EdgeInsets.only(bottom:3),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Row(mainAxisSize:MainAxisSize.min,children:[if(pinnedMessageIds.contains(m['id'].toString()))Icon(Icons.push_pin_rounded,size:10,color:skin.accent),if(pinnedMessageIds.contains(m['id'].toString()))const SizedBox(width:3),if(pinnedMessageIds.contains(m['id'].toString()))Text(t('مثبّتة','Pinned'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),if(pinnedMessageIds.contains(m['id'].toString())&&m['edited_at']!=null)const SizedBox(width:5),if(m['edited_at']!=null)Text(t('تم التعديل','Edited'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:9,fontWeight:FontWeight.w600))]))),
-       GestureDetector(
-        onLongPress:()=>_showReactionPicker(context,m,mine,type,path),
+       Builder(builder:(messageContext)=>GestureDetector(
+        onLongPress:()=>_showReactionPicker(messageContext,m,mine,type,path),
         onDoubleTap:()=>_toggleReaction(m,'❤️'),
         onHorizontalDragStart:isReplySwipeable?(_){setState((){_draggingReplyMessageId=m['id'].toString();_replyDragOffset=0;});}:null,
         onHorizontalDragUpdate:isReplySwipeable?(details){
@@ -2001,7 +2006,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          if(mine && m['read_at']!=null)
           PositionedDirectional(end:0,bottom:-15,child:Text(t('تمت المشاهدة','Seen'),style:TextStyle(color:skin.accent.withValues(alpha:.88),fontSize:9,fontWeight:FontWeight.w700))),
        ]),
-      ),
+      )),
       if((messageReactions[m['id'].toString()]??const <Map<String,dynamic>>[]).isNotEmpty)
        Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:4),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:_reactionBadges(m['id'].toString())))),
       ]);
