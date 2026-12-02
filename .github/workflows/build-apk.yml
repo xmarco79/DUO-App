@@ -245,8 +245,11 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image
+          from PIL import Image, ImageFile
           import re
+
+          # The committed PNG has a truncated image-data stream; recover its readable pixels.
+          ImageFile.LOAD_TRUNCATED_IMAGES = True
 
           source = Path("assets/ours_icon.png")
           if not source.is_file():
