@@ -252,13 +252,19 @@ jobs:
           source = Path("assets/ours_launcher_master.webp")
           if not source.is_file():
               raise SystemExit(f"Missing original OURS launcher artwork: {source}")
-          artwork = Image.open(source).convert("RGBA")
-          width, height = artwork.size
-          side = min(width, height)
-          artwork = artwork.crop(((width-side)//2, (height-side)//2, (width-side)//2+side, (height-side)//2+side))
-          artwork = artwork.resize((1024, 1024), Image.Resampling.LANCZOS)
+          original = Image.open(source).convert("RGBA")
 
           root = Path("android/app/src/main/res")
+          canvas_size = 1024
+          bg = (8, 7, 14, 255)
+
+          # Keep the complete artwork visible; never center-crop the original logo.
+          launcher_canvas = Image.new("RGBA", (canvas_size, canvas_size), bg)
+          launcher_logo = original.copy()
+          launcher_logo.thumbnail((760, 760), Image.Resampling.LANCZOS)
+          launcher_canvas.alpha_composite(launcher_logo, ((canvas_size-launcher_logo.width)//2, (canvas_size-launcher_logo.height)//2))
+          artwork = launcher_canvas
+
           sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
           for density, px in sizes.items():
               folder = root / f"mipmap-{density}"
@@ -267,8 +273,11 @@ jobs:
               icon.save(folder / "ic_launcher.png", optimize=True)
               icon.save(folder / "ic_launcher_round.png", optimize=True)
 
-          # Keep the original artwork intact; do not redraw, shrink, or add a new glow.
-          foreground = artwork.resize((768, 768), Image.Resampling.LANCZOS)
+          # Adaptive icons are masked by Android: retain generous safe-zone padding.
+          foreground = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
+          adaptive_logo = original.copy()
+          adaptive_logo.thumbnail((650, 650), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(adaptive_logo, ((canvas_size-adaptive_logo.width)//2, (canvas_size-adaptive_logo.height)//2))
           foreground.save(root / "mipmap-xxxhdpi" / "ic_launcher_foreground.png", optimize=True)
           adaptive = '''<?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -293,7 +302,12 @@ jobs:
 
           splash_dir = root / "drawable-nodpi"
           splash_dir.mkdir(parents=True, exist_ok=True)
-          artwork.save(splash_dir / "ours_splash.png", optimize=True)
+          # Premium splash lockup: original artwork fully visible, scaled down on a clean navy field.
+          splash = Image.new("RGBA", (canvas_size, canvas_size), bg)
+          splash_logo = original.copy()
+          splash_logo.thumbnail((700, 700), Image.Resampling.LANCZOS)
+          splash.alpha_composite(splash_logo, ((canvas_size-splash_logo.width)//2, (canvas_size-splash_logo.height)//2))
+          splash.save(splash_dir / "ours_splash.png", optimize=True)
           launch = '''<?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
               <item android:drawable="@color/ours_icon_background" />
