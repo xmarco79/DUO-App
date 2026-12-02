@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/ours_offline_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -675,11 +676,13 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  ]);
  String get _chatCacheKey=>'ours_chat_cache_${uid}_${widget.conversationId}';
  String get _outboxKey=>'ours_chat_outbox_${uid}_${widget.conversationId}';
+ String get _hiddenCacheKey=>'${_chatCacheKey}_hidden_ids';
  Future<void> _persistChatCache() async{
   try{
    final prefs=await SharedPreferences.getInstance();
    final safe=messages.where((m)=>!['view_once','view_twice'].contains(m['message_type'])).map((m)=>Map<String,dynamic>.from(m)).toList();
    await prefs.setString(_chatCacheKey,jsonEncode(safe));
+   await prefs.setString(_hiddenCacheKey,jsonEncode(hiddenIds.toList()));
   }catch(_){}
  }
  Future<List<Map<String,dynamic>>> _readOutbox() async{
@@ -709,7 +712,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   messages.sort(_compareMessages);await _persistChatCache();_bottom();
  }
  Future<void> _syncPendingText() async{
-  if(_syncingOutbox||!mounted)return;
+  if(_syncingOutbox||!mounted||!OursOfflineService.hasNetworkInterface)return;
   _syncingOutbox=true;
   try{
    final queue=await _readOutbox();if(queue.isEmpty)return;
@@ -734,45 +737,73 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<void> _load() async{
   List<Map<String,dynamic>> cachedRows=<Map<String,dynamic>>[];
+  List<Map<String,dynamic>> queued=<Map<String,dynamic>>[];
+  List<Map<String,dynamic>> queuedMedia=<Map<String,dynamic>>[];
   try{
    final prefs=await SharedPreferences.getInstance();
-   // Resolve server-side hide records before any cached content can be displayed.
-   final hidden=await db.from('ours_direct_message_hides').select('message_id').eq('user_id',uid).timeout(const Duration(seconds:6));
-   hiddenIds..clear()..addAll(hidden.map((r)=>r['message_id'].toString()));
    final cached=prefs.getString(_chatCacheKey);
    if(cached!=null){
-    try{
-     cachedRows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
-    }catch(_){cachedRows=<Map<String,dynamic>>[];}
+    try{cachedRows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}
+    catch(_){cachedRows=<Map<String,dynamic>>[];}
    }
-   // Do not render the cache before the authoritative server query completes:
-   // otherwise a message deleted while this chat was closed briefly reappears.
-   final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:8));
-   final ordered=List<Map<String,dynamic>>.from(rows).where((m)=>!hiddenIds.contains(m['id'].toString())).toList()..sort(_compareMessages);
-   final queued=await _readOutbox();final merged=<String,Map<String,dynamic>>{};
-   for(final row in ordered){merged[row['id'].toString()]=row;}
-   for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
-   // Restore queued media before the first frame so pending attachments survive chat restarts.
-   final queuedMedia=await _readMediaOutbox();
-   for(final item in queuedMedia){
-    final id=item['id'].toString();
-    if(hiddenIds.contains(id))continue;
-    final localPath=item['local_file_path']?.toString()??'';
-    if(localPath.isEmpty||!await File(localPath).exists())continue;
-    merged[id]={...item,'body':localPath,'local_pending':true,'local_pending_media':true};
+   final hiddenCached=prefs.getString(_hiddenCacheKey);
+   if(hiddenCached!=null){
+    try{hiddenIds..clear()..addAll((jsonDecode(hiddenCached) as List).map((e)=>e.toString()));}
+    catch(_){hiddenIds.clear();}
    }
-   if(!mounted)return;setState((){messages..clear()..addAll(merged.values);messages.sort(_compareMessages);loading=false;});
-   await _persistChatCache();await _syncPendingText();await _syncPendingMedia();await _cacheRecentMedia();
-   try{final pins=await db.from('ours_direct_message_pins').select('message_id').eq('user_id',uid).eq('conversation_id',widget.conversationId);if(mounted)setState(()=>pinnedMessageIds..clear()..addAll(pins.map((r)=>r['message_id'].toString())));}catch(_){}
-   await _loadReactions();
-   await db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});
-   _bottom();
-  }catch(e){
-   final queued=await _readOutbox();
-   if(mounted){
+   queued=await _readOutbox();
+   queuedMedia=await _readMediaOutbox();
+   // With no network interface, render the last complete local snapshot and
+   // pending work immediately. Never wait for a database timeout.
+   if(!OursOfflineService.hasNetworkInterface){
     final fallback=<String,Map<String,dynamic>>{};
     for(final row in cachedRows){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
     for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
+    for(final item in queuedMedia){
+     final id=item['id'].toString(),localPath=item['local_file_path']?.toString()??'';
+     if(hiddenIds.contains(id)||localPath.isEmpty||!await File(localPath).exists())continue;
+     fallback[id]={...item,'body':localPath,'local_pending':true,'local_pending_media':true};
+    }
+    if(mounted)setState((){messages..clear()..addAll(fallback.values);messages.sort(_compareMessages);loading=false;});
+    _bottom();
+    return;
+   }
+
+   // Resolve server-side hides before showing a cached row. This prevents a
+   // deleted-for-me message from briefly flashing back into the conversation.
+   final hidden=await db.from('ours_direct_message_hides').select('message_id').eq('user_id',uid).timeout(const Duration(seconds:6));
+   hiddenIds..clear()..addAll(hidden.map((r)=>r['message_id'].toString()));
+   await prefs.setString(_hiddenCacheKey,jsonEncode(hiddenIds.toList()));
+   final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:8));
+   final ordered=List<Map<String,dynamic>>.from(rows).where((m)=>!hiddenIds.contains(m['id'].toString())).toList()..sort(_compareMessages);
+   final merged=<String,Map<String,dynamic>>{};
+   for(final row in ordered){merged[row['id'].toString()]=row;}
+   for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
+   for(final item in queuedMedia){
+    final id=item['id'].toString(),localPath=item['local_file_path']?.toString()??'';
+    if(hiddenIds.contains(id)||localPath.isEmpty||!await File(localPath).exists())continue;
+    merged[id]={...item,'body':localPath,'local_pending':true,'local_pending_media':true};
+   }
+   if(!mounted)return;
+   setState((){messages..clear()..addAll(merged.values);messages.sort(_compareMessages);loading=false;});
+   await _persistChatCache();
+   await _syncPendingText();
+   await _syncPendingMedia();
+   await _cacheRecentMedia();
+   try{final pins=await db.from('ours_direct_message_pins').select('message_id').eq('user_id',uid).eq('conversation_id',widget.conversationId);if(mounted)setState(()=>pinnedMessageIds..clear()..addAll(pins.map((r)=>r['message_id'].toString())));}catch(_){}
+   await _loadReactions();
+   try{await db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});}catch(_){}
+   _bottom();
+  }catch(_){
+   final fallback=<String,Map<String,dynamic>>{};
+   for(final row in cachedRows){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
+   for(final row in queued){if(!hiddenIds.contains(row['id'].toString()))fallback[row['id'].toString()]=row;}
+   for(final item in queuedMedia){
+    final id=item['id'].toString(),localPath=item['local_file_path']?.toString()??'';
+    if(hiddenIds.contains(id)||localPath.isEmpty||!await File(localPath).exists())continue;
+    fallback[id]={...item,'body':localPath,'local_pending':true,'local_pending_media':true};
+   }
+   if(mounted){
     setState((){messages..clear()..addAll(fallback.values);messages.sort(_compareMessages);loading=false;});
     _bottom();
     if(messages.isEmpty)_show(t('لا توجد رسائل محفوظة على هذا الجهاز بعد.','No messages have been saved on this device yet.'));
@@ -870,7 +901,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   _show(t('حُفظ المرفق وسيُرسل تلقائيًا عند عودة الاتصال','Attachment saved and will send automatically when connection returns'));
  }
  Future<void> _syncPendingMedia() async{
-  if(!mounted)return;final queue=await _readMediaOutbox();if(queue.isEmpty)return;
+  if(!mounted||!OursOfflineService.hasNetworkInterface)return;final queue=await _readMediaOutbox();if(queue.isEmpty)return;
   final remaining=<Map<String,dynamic>>[];
   for(var i=0;i<queue.length;i++){
    final item=queue[i];final localPath=item['local_file_path']?.toString()??'';
