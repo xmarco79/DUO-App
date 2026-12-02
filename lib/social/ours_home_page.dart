@@ -261,7 +261,7 @@ class _StudioState extends State<_StudioView> {
   }
 
   Future<void> _syncStudioOutbox() async {
-    if (_syncingStudioOutbox || !mounted || !OursOfflineService.hasNetworkInterface) return;
+    if (_syncingStudioOutbox || !mounted || !OursOfflineService.hasNetworkInterface.value) return;
     _syncingStudioOutbox = true;
     try {
       final queue = await _readStudioOutbox();
@@ -306,7 +306,7 @@ class _StudioState extends State<_StudioView> {
       }
       final queue = (await _readStudioOutbox()).where((operation) =>
           (operation['op'] == 'delete' ? operation['scope'] : (operation['row'] as Map)['scope'])?.toString() == scope).toList();
-      if (!OursOfflineService.hasNetworkInterface) {
+      if (!OursOfflineService.hasNetworkInterface.value) {
         final local = <String, Map<String, dynamic>>{
           for (final row in cached) row['id'].toString(): row,
         };
@@ -425,7 +425,7 @@ class _StudioState extends State<_StudioView> {
       'local_pending': true,
     };
     try {
-      if (!OursOfflineService.hasNetworkInterface) {
+      if (!OursOfflineService.hasNetworkInterface.value) {
         await _queueStudioOperation({'op': 'upsert', 'row': row});
         if (mounted) setState(() { rows.add(row); points = []; redoStack.clear(); });
         _message(_t(context, 'حُفظ الرسم على الجهاز وسيُزامن عند عودة الاتصال', 'Drawing saved on this device and will sync when connection returns'));
@@ -445,7 +445,7 @@ class _StudioState extends State<_StudioView> {
 
   Future<void> _undoLastStroke() async {
     try {
-      if (!OursOfflineService.hasNetworkInterface) {
+      if (!OursOfflineService.hasNetworkInterface.value) {
         final own = rows.where((row) => row['owner_id'].toString() == db.auth.currentUser!.id &&
             row['scope'].toString() == scope).toList()
           ..sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
@@ -483,7 +483,7 @@ class _StudioState extends State<_StudioView> {
         'created_at': DateTime.now().toUtc().toIso8601String(),
         'local_pending': true,
       };
-      if (!OursOfflineService.hasNetworkInterface) {
+      if (!OursOfflineService.hasNetworkInterface.value) {
         await _queueStudioOperation({'op': 'upsert', 'row': row});
         if (mounted) setState(() => rows.add(row));
       } else {
@@ -521,7 +521,7 @@ class _StudioState extends State<_StudioView> {
     );
     if (confirmed != true) return;
     try {
-      if (!OursOfflineService.hasNetworkInterface) {
+      if (!OursOfflineService.hasNetworkInterface.value) {
         final own = rows.where((row) =>
             row['owner_id'].toString() == db.auth.currentUser!.id &&
             row['scope'].toString() == scope).toList();
@@ -921,7 +921,7 @@ class _WatchState extends State<_WatchView> {
       }
     } catch (_) {}
 
-    if (!OursOfflineService.hasNetworkInterface) {
+    if (!OursOfflineService.hasNetworkInterface.value) {
       if (restored && mounted) {
         setState(() {
           playerError = _t(context, 'تفاصيل جلسة المشاهدة محفوظة، لكن تشغيل المصدر يحتاج اتصالًا أو ملفًا محفوظًا على الجهاز.', 'The watch session is saved, but this stream needs a connection or a locally saved video.');
@@ -1310,8 +1310,8 @@ class _ReportState extends State<_ReportView>{
     restored=data!=null;
    }
   }catch(_){}
-  if(!OursOfflineService.hasNetworkInterface){
-   if(mounted)setState(()=>{error=restored?null:'report-load';loading=false;});
+  if(!OursOfflineService.hasNetworkInterface.value){
+   if(mounted)setState(() { error=restored?null:'report-load'; loading=false; });
    return;
   }
   try{
