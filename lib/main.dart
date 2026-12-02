@@ -1,15 +1,17 @@
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'notifications/ours_push_service.dart';
+import 'core/ours_offline_service.dart';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'worlds/world_hub_page.dart';
-import 'social/ours_social_pages.dart';
-import 'notifications/ours_notifications.dart';
-import 'memories/ours_albums_page.dart';
+import 'social/ours_home_page.dart';
 import 'chat/ours_message_reactions.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:path_provider/path_provider.dart';
@@ -32,17 +34,101 @@ String oursText(BuildContext context, String ar, String en) =>
     Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
 
 // Preview builds open the home screen without requiring an account.
-const bool previewMode = bool.fromEnvironment('OURS_PREVIEW_MODE', defaultValue: false);
+
+
+class _OursChatBubbleClipper extends CustomClipper<Path> {
+  final bool tailOnLeft;
+  const _OursChatBubbleClipper({required this.tailOnLeft});
+
+  @override
+  Path getClip(Size size) => Path()
+    ..addRRect(RRect.fromRectAndCorners(
+      Offset.zero & size,
+      topLeft: const Radius.circular(21),
+      topRight: const Radius.circular(21),
+      bottomLeft: Radius.circular(tailOnLeft ? 5 : 21),
+      bottomRight: Radius.circular(tailOnLeft ? 21 : 5),
+    ));
+
+  @override
+  bool shouldReclip(covariant _OursChatBubbleClipper oldClipper) => oldClipper.tailOnLeft != tailOnLeft;
+}
+
+class _OursChatTheme {
+  final String id, titleAr, titleEn, detailAr, detailEn;
+  final Color background, mine, partner, accent;
+  final List<Color> mineGradient, partnerGradient;
+  final IconData symbol;
+  const _OursChatTheme(
+    this.id, this.titleAr, this.titleEn, this.detailAr, this.detailEn,
+    this.background, this.mine, this.partner, this.accent,
+    this.mineGradient, this.partnerGradient, this.symbol,
+  );
+}
+
+const _oursChatThemes = [
+  _OursChatTheme('ours','هوية OURS','OURS Signature','ليلي أنيق بلمسة لافندر وذهبي','Elegant midnight with lavender and gold',
+    Color(0xFF10101C),Color(0xFF48316B),Color(0xFF29213D),Color(0xFFD9BC86),
+    [Color(0xFF7050A8),Color(0xFF3A285D)],[Color(0xFF38294C),Color(0xFF211A31)],Icons.all_inclusive_rounded),
+  _OursChatTheme('sea','نسيم البحر','Sea Breeze','بحر عميق ودرجات تركواز ورغوة سماوية','Deep ocean blues, turquoise and seafoam',
+    Color(0xFF071B2A),Color(0xFF087E9B),Color(0xFF123B53),Color(0xFF8BE7E1),
+    [Color(0xFF18B5C5),Color(0xFF176BA8)],[Color(0xFF18536C),Color(0xFF0D2B40)],Icons.waves_rounded),
+  _OursChatTheme('tropical','شاطئ استوائي','Tropical Shore','مياه فيروزية ورمال دافئة وأجواء صيفية','Tropical turquoise and warm sandy tones',
+    Color(0xFF09252B),Color(0xFF12A99A),Color(0xFF17515A),Color(0xFFFFD79A),
+    [Color(0xFF19C5A4),Color(0xFF2789C4)],[Color(0xFF226B70),Color(0xFF16434C)],Icons.beach_access_rounded),
+  _OursChatTheme('forest','الغابة الهادئة','Forest Calm','أخضر غابة عميق مع نعناع وضوء ناعم','Deep forest green, mint and soft light',
+    Color(0xFF0B1D17),Color(0xFF26835D),Color(0xFF1B4937),Color(0xFFB3E7B8),
+    [Color(0xFF38A879),Color(0xFF23684F)],[Color(0xFF315A45),Color(0xFF193A2C)],Icons.forest_rounded),
+  _OursChatTheme('wildflower','زهور برية','Wildflower','ألوان زهور ناعمة ولمسات بنفسجية','Soft wildflower hues with violet accents',
+    Color(0xFF21152A),Color(0xFFAD65B8),Color(0xFF4C3157),Color(0xFFE8B9F2),
+    [Color(0xFFD17CCB),Color(0xFF8566D9)],[Color(0xFF68496F),Color(0xFF382742)],Icons.local_florist_rounded),
+  _OursChatTheme('love','حب','Love','وردي دافئ وتوتي ولمسات وردية ناعمة','Warm rose, berry and blush tones',
+    Color(0xFF28121E),Color(0xFFBD4778),Color(0xFF57263D),Color(0xFFFFC4D8),
+    [Color(0xFFE45D91),Color(0xFF9B477C)],[Color(0xFF713650),Color(0xFF3D2234)],Icons.favorite_rounded),
+  _OursChatTheme('sakura','ساكورا','Sakura','بتلات وردية وموف فاتح بطابع ربيعي','Cherry blossom pink and spring lilac',
+    Color(0xFF251624),Color(0xFFB968A1),Color(0xFF55364F),Color(0xFFFFD5E9),
+    [Color(0xFFE98FC2),Color(0xFFAD72D4)],[Color(0xFF744E6D),Color(0xFF403047)],Icons.park_rounded),
+  _OursChatTheme('sunset','غروب','Sunset Glow','غروب برتقالي ومرجاني مع بنفسجي','Orange, coral and dusky violet sunset',
+    Color(0xFF27151A),Color(0xFFD66A45),Color(0xFF5B342D),Color(0xFFFFD08A),
+    [Color(0xFFFF9658),Color(0xFFCA5473)],[Color(0xFF75483C),Color(0xFF412A29)],Icons.wb_twilight_rounded),
+  _OursChatTheme('starlight','ضوء النجوم','Starlight','سماء ليلية هادئة وأزرق فضائي','Quiet night sky and cosmic blue',
+    Color(0xFF0C1128),Color(0xFF536BD1),Color(0xFF28365E),Color(0xFFC4D4FF),
+    [Color(0xFF7188F2),Color(0xFF4B56B5)],[Color(0xFF39476E),Color(0xFF202A48)],Icons.nights_stay_rounded),
+  _OursChatTheme('lavender','لافندر','Lavender Dream','لافندر ومورّد هادئ بلمسة فضية','Lavender, mauve and soft silver',
+    Color(0xFF1B1529),Color(0xFF8067BD),Color(0xFF453653),Color(0xFFDCCBFF),
+    [Color(0xFFA18BE0),Color(0xFF6B5BB8)],[Color(0xFF5B4B70),Color(0xFF332A43)],Icons.cloud_rounded),
+  _OursChatTheme('winter','شتاء','Winter Frost','جليد أزرق وفضي وأجواء باردة','Icy blue, silver and crisp winter mood',
+    Color(0xFF101D2B),Color(0xFF579BC8),Color(0xFF29465D),Color(0xFFD3F0FF),
+    [Color(0xFF78C4EA),Color(0xFF4A7FC2)],[Color(0xFF42657D),Color(0xFF263E52)],Icons.ac_unit_rounded),
+  _OursChatTheme('coffee','قهوة','Coffee House','موكا وكريمي ونحاس هادئ','Mocha, cream and soft copper',
+    Color(0xFF211711),Color(0xFFAD754A),Color(0xFF563B2D),Color(0xFFE8C69D),
+    [Color(0xFFD09A68),Color(0xFF9B6545)],[Color(0xFF6D4D39),Color(0xFF3B2A21)],Icons.coffee_rounded),
+  _OursChatTheme('meadow','مرج','Meadow','عشب أخضر وشمس صباحية ولمسات ليمونية','Fresh meadow green and morning sunshine',
+    Color(0xFF142019),Color(0xFF79A83C),Color(0xFF3E5932),Color(0xFFD9F49B),
+    [Color(0xFFA2C94C),Color(0xFF48A878)],[Color(0xFF526B40),Color(0xFF2D422B)],Icons.grass_rounded),
+  _OursChatTheme('aurora','شفق قطبي','Aurora','أضواء الشفق بين الأخضر والتركواز والأزرق','Northern lights in emerald, teal and blue',
+    Color(0xFF0A1D27),Color(0xFF258F83),Color(0xFF204B5B),Color(0xFFB7FFE6),
+    [Color(0xFF36C6A0),Color(0xFF4779C8)],[Color(0xFF286B69),Color(0xFF193B4B)],Icons.auto_awesome_rounded),
+  _OursChatTheme('clear_sky','سماء صافية','Clear Sky','زرقة سماوية هادئة وسحب بيضاء ناعمة','Calm sky blue with soft cloud tones',
+    Color(0xFF101F32),Color(0xFF4D91C9),Color(0xFF304F70),Color(0xFFCBEAFF),
+    [Color(0xFF72B9E8),Color(0xFF4C82C8)],[Color(0xFF456987),Color(0xFF293F5B)],Icons.cloud_rounded),
+  _OursChatTheme('violet_night','ليلة بنفسجية','Violet Night','ليل بنفسجي عميق مع لمعات نجمية','Deep violet night with sparkling starlight',
+    Color(0xFF171329),Color(0xFF7652B8),Color(0xFF40345F),Color(0xFFE0CEFF),
+    [Color(0xFF986BE0),Color(0xFF5B4AA8)],[Color(0xFF594875),Color(0xFF302743)],Icons.nights_stay_rounded),
+];
 
 // ==================== APP PREFERENCES ====================
 
 class OursAppSettings {
   static final ValueNotifier<Locale> locale = ValueNotifier(const Locale('ar'));
+  static final ValueNotifier<String> fontFamily = ValueNotifier('Noto Sans Arabic');
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     locale.value = Locale(prefs.getString('ours_language') ?? 'ar');
+    fontFamily.value = 'Noto Sans Arabic';
   }
+
 
   static Future<void> setLanguage(String languageCode) async {
     final normalized = languageCode == 'en' ? 'en' : 'ar';
@@ -57,15 +143,22 @@ class OursAppSettings {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await OursAppSettings.load();
+  await OursOfflineService.initialize();
 
   await Supabase.initialize(
     url: 'https://sthlcrgwpzqhxtpevqwg.supabase.co',
     publishableKey: 'sb_publishable_xUgF7Wh8fE4wMpuZSrROwA_DNdPJKGM',
   );
 
-  await OursPushService.initialize();
-
   runApp(const OursApp());
+  OursOfflineService.hasNetworkInterface.addListener(() {
+    if (OursOfflineService.hasNetworkInterface.value) {
+      unawaited(OursPushService.initialize());
+    }
+  });
+  if (OursOfflineService.hasNetworkInterface.value) {
+    unawaited(OursPushService.initialize());
+  }
 }
 
 // ==================== APP ====================
@@ -75,7 +168,9 @@ class OursApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
+    return ValueListenableBuilder<String>(
+      valueListenable: OursAppSettings.fontFamily,
+      builder: (context, fontFamily, _) => ValueListenableBuilder<Locale>(
       valueListenable: OursAppSettings.locale,
       builder: (context, locale, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -87,21 +182,148 @@ class OursApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        builder: (context, child) => Directionality(
-          textDirection: locale.languageCode == 'ar' ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => ValueListenableBuilder<bool>(
+          valueListenable: OursOfflineService.hasNetworkInterface,
+          builder: (context, hasNetwork, _) => Directionality(
+            textDirection: locale.languageCode == 'ar' ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+            child: SafeArea(
+              top: true,
+              bottom: false,
+              child: Column(
+                children: [
+                  if (!hasNetwork)
+                    Container(
+                      width: double.infinity,
+                      height: 32,
+                      color: const Color(0xFF3A2B1C),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_rounded, color: gold, size: 15),
+                          const SizedBox(width: 7),
+                          Text(
+                            oursText(context, 'وضع عدم الاتصال · تعمل البيانات المحفوظة', 'Offline mode · Saved data is available'),
+                            style: const TextStyle(color: Color(0xFFFFE2B8), fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ),
         ),
         theme: ThemeData(
+          fontFamily: fontFamily,
+          textTheme: GoogleFonts.getTextTheme(fontFamily, ThemeData.dark().textTheme),
+          primaryTextTheme: GoogleFonts.getTextTheme(fontFamily, ThemeData.dark().primaryTextTheme),
           brightness: Brightness.dark,
           scaffoldBackgroundColor: navy,
           colorScheme: const ColorScheme.dark(
             primary: gold,
+            onPrimary: navy,
             secondary: lavender,
+            onSecondary: navy,
             surface: purple,
+            onSurface: Colors.white,
+            error: Color(0xFFFF7777),
           ),
           useMaterial3: true,
+          visualDensity: VisualDensity.standard,
+          appBarTheme: const AppBarTheme(
+            backgroundColor: navy,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            centerTitle: true,
+            titleTextStyle: TextStyle(
+              color: gold,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
+            iconTheme: IconThemeData(color: lavender),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: purple.withValues(alpha: .58),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            labelStyle: const TextStyle(color: lavender),
+            hintStyle: TextStyle(color: lavender.withValues(alpha: .65)),
+            prefixIconColor: lavender,
+            suffixIconColor: lavender,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: lavender.withValues(alpha: .24)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: lavender.withValues(alpha: .20)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: gold, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFFFF7777)),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: const BorderSide(color: Color(0xFFFF7777), width: 1.5),
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: gold,
+              foregroundColor: navy,
+              disabledBackgroundColor: gold.withValues(alpha: .22),
+              disabledForegroundColor: lavender.withValues(alpha: .65),
+              minimumSize: const Size(48, 50),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: lavender,
+              minimumSize: const Size(48, 48),
+              side: BorderSide(color: lavender.withValues(alpha: .55)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              foregroundColor: gold,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            backgroundColor: purple,
+            contentTextStyle: const TextStyle(color: Colors.white),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          dialogTheme: DialogThemeData(
+            backgroundColor: purple,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: purple,
+            indicatorColor: lavender.withValues(alpha: .18),
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              color: states.contains(WidgetState.selected) ? gold : lavender,
+              fontSize: 11,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            )),
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(color: gold),
+          dividerTheme: DividerThemeData(color: lavender.withValues(alpha: .14), thickness: 1),
         ),
-        home: previewMode ? const HomePage() : const OursEntryGate(),
+        home: const OursEntryGate(),
+      ),
       ),
     );
   }
@@ -114,26 +336,33 @@ class OursEntryGate extends StatefulWidget {
   State<OursEntryGate> createState() => _OursEntryGateState();
 }
 
-class _OursEntryGateState extends State<OursEntryGate> {
+class _OursEntryGateState extends State<OursEntryGate> with WidgetsBindingObserver {
   bool showLogin = false;
-  bool creatingAccount = false;
   StreamSubscription<AuthState>? authSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut && mounted) {
         setState(() {
           showLogin = false;
-          creatingAccount = false;
         });
       }
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(OursOfflineService.refresh());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     authSubscription?.cancel();
     super.dispose();
   }
@@ -147,15 +376,17 @@ class _OursEntryGateState extends State<OursEntryGate> {
         final session = snapshot.data?.session ?? auth.currentSession;
         if (session != null) {
           return OursSocialHomePage(
+            onChatTap: (spaceId) => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ChatPage(spaceId: spaceId)),
+            ),
             onProfileTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ProfileSettingsPage()),
             ),
           );
         }
-        if (showLogin) return LoginPage(initialCreatingAccount: creatingAccount);
+        if (showLogin) return const LoginPage();
         return WelcomePage(
-          onLogin: () => setState(() { showLogin = true; creatingAccount = false; }),
-          onRegister: () => setState(() { showLogin = true; creatingAccount = true; }),
+          onLogin: () => setState(() { showLogin = true; }),
         );
       },
     );
@@ -164,12 +395,12 @@ class _OursEntryGateState extends State<OursEntryGate> {
 
 class WelcomePage extends StatelessWidget {
   final VoidCallback onLogin;
-  final VoidCallback onRegister;
-  const WelcomePage({super.key, required this.onLogin, required this.onRegister});
+  const WelcomePage({super.key, required this.onLogin});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF08070E),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -178,9 +409,13 @@ class WelcomePage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 184, height: 184,
-                  decoration: BoxDecoration(color: purple.withValues(alpha: .55), shape: BoxShape.circle,
-                    border: Border.all(color: lavender.withValues(alpha: .25))),
+                  width: 184,
+                  height: 184,
+                  decoration: BoxDecoration(
+                    color: purple.withValues(alpha: .55),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: lavender.withValues(alpha: .25)),
+                  ),
                   child: const Icon(Icons.all_inclusive_rounded, color: gold, size: 112),
                 ),
                 const SizedBox(height: 30),
@@ -188,20 +423,27 @@ class WelcomePage extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text('YOUR PRIVATE UNIVERSE', style: TextStyle(color: lavender, letterSpacing: 3, fontSize: 11)),
                 const SizedBox(height: 30),
-                Text(oursText(context, 'عالمك الخاص، بطريقتكما', 'A private universe for two'), textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600)),
+                Text(oursText(context, 'عالمك الخاص، بطريقتكما', 'A private universe for two'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
-                Text(oursText(context, 'مساحة رقمية خاصة تجمعك أنت وشريكك فقط؛ للمحادثات والذكريات والعوالم التي تصنعانها معًا.', 'A private space for you and your partner to chat, share memories, and build your own worlds together.'),
-                  textAlign: TextAlign.center, style: const TextStyle(color: lavender, height: 1.8, fontSize: 15)),
+                Text(oursText(context,
+                  'تواصل مع الشخص المهم لك، وشارك لحظاتك ومحادثاتك في تجربة خاصة تجمعكما.',
+                  'Chat and share moments in a private space made for the two of you.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: lavender, height: 1.8, fontSize: 15)),
                 const SizedBox(height: 38),
-                SizedBox(width: double.infinity, height: 54,
-                  child: FilledButton(onPressed: onRegister, child: Text(oursText(context, 'إنشاء حساب', 'Create account')))),
-                const SizedBox(height: 12),
-                SizedBox(width: double.infinity, height: 54,
-                  child: OutlinedButton(onPressed: onLogin, style: OutlinedButton.styleFrom(foregroundColor: lavender, side: const BorderSide(color: lavender)),
-                    child: Text(oursText(context, 'تسجيل الدخول', 'Log in')))),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: onLogin,
+                    child: Text(oursText(context, 'تسجيل الدخول', 'Log in')),
+                  ),
+                ),
                 const SizedBox(height: 28),
-                Text(oursText(context, 'عالم خاص لشخصين فقط', 'A private world for two only'), style: const TextStyle(color: gold, fontSize: 12, letterSpacing: 1.2)),
+                Text(oursText(context, 'خصوصيتكما أولويتنا', 'Your privacy comes first'),
+                  style: const TextStyle(color: gold, fontSize: 12, letterSpacing: 1.2)),
               ],
             ),
           ),
@@ -225,6 +467,9 @@ class OursAuthGate extends StatelessWidget {
         final session = snapshot.data?.session ?? auth.currentSession;
         if (session != null) {
           return OursSocialHomePage(
+            onChatTap: (spaceId) => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ChatPage(spaceId: spaceId)),
+            ),
             onProfileTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ProfileSettingsPage()),
             ),
@@ -246,8 +491,7 @@ class OursAuthGate extends StatelessWidget {
 // ==================== LOGIN PAGE ====================
 
 class LoginPage extends StatefulWidget {
-  final bool initialCreatingAccount;
-  const LoginPage({super.key, this.initialCreatingAccount = false});
+  const LoginPage({super.key});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -256,10 +500,8 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final username = TextEditingController();
   final password = TextEditingController();
-  final confirmPassword = TextEditingController();
 
   bool loading = false;
-  late bool creatingAccount = widget.initialCreatingAccount;
 
   SupabaseClient get db => Supabase.instance.client;
 
@@ -310,9 +552,13 @@ class _LoginPageState extends State<LoginPage> {
 
       // OursAuthGate observes the authenticated session and opens HomePage.
     } catch (e) {
-      showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-      );
+      final raw = e.toString().toLowerCase();
+      final message = raw.contains('invalid login') || raw.contains('invalid credentials') || raw.contains('password')
+          ? oursText(context, 'اسم المستخدم أو كلمة المرور غير صحيحة', 'Username or password is incorrect')
+          : raw.contains('socket') || raw.contains('network') || raw.contains('connection') || raw.contains('timeout')
+              ? oursText(context, 'تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', 'Could not connect. Check your internet and retry.')
+              : oursText(context, 'تعذر تسجيل الدخول الآن. حاول مرة أخرى.', 'Login failed. Please try again.');
+      showMessage(message);
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -320,94 +566,11 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> register() async {
-    final user = username.text.trim().toLowerCase();
-    final pass = password.text;
-    final confirm = confirmPassword.text;
-
-    if (!RegExp(r'^[a-z0-9_]{3,20}$').hasMatch(user)) {
-      showMessage(oursText(
-        context,
-        'اسم المستخدم يجب أن يكون من 3 إلى 20 حرفًا، ويحتوي على أحرف إنجليزية أو أرقام أو _ فقط',
-        'Username must be 3–20 characters using English letters, numbers, or _ only',
-      ));
-      return;
-    }
-
-    if (pass.length < 8) {
-      showMessage(oursText(context, 'كلمة المرور يجب أن تكون 8 أحرف على الأقل', 'Password must be at least 8 characters'));
-      return;
-    }
-
-    if (pass != confirm) {
-      showMessage(oursText(context, 'كلمتا المرور غير متطابقتين', 'Passwords do not match'));
-      return;
-    }
-
-    setState(() => loading = true);
-
-    try {
-      final response = await db.functions.invoke(
-        'duo-username-register',
-        body: {
-          'username': user,
-          'password': pass,
-        },
-      );
-
-      final data = response.data is Map
-          ? Map<String, dynamic>.from(response.data)
-          : <String, dynamic>{};
-
-      if (response.status < 200 || response.status >= 300) {
-        throw Exception(data['error'] ?? oursText(context, 'تعذر إنشاء الحساب', 'Could not create account'));
-      }
-
-      final loginResponse = await db.functions.invoke(
-        'duo-username-login',
-        body: {
-          'username': user,
-          'password': pass,
-        },
-      );
-
-      final loginData = loginResponse.data is Map
-          ? Map<String, dynamic>.from(loginResponse.data)
-          : <String, dynamic>{};
-
-      if (loginResponse.status != 200) {
-        throw Exception(
-          loginData['error'] ?? oursText(context, 'تم إنشاء الحساب، تعذر تسجيل الدخول', 'Account created, but login failed'),
-        );
-      }
-
-      final refreshToken = loginData['refresh_token'];
-
-      if (refreshToken == null) {
-        throw Exception(oursText(context, 'لم يتم استلام بيانات الجلسة', 'Session data was not received'));
-      }
-
-      await db.auth.setSession(refreshToken);
-
-      if (!mounted) return;
-
-      // OursAuthGate observes the authenticated session and opens HomePage.
-    } catch (e) {
-      showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
-  }
 
   @override
   void dispose() {
     username.dispose();
     password.dispose();
-    confirmPassword.dispose();
     super.dispose();
   }
 
@@ -445,7 +608,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 50),
                 Text(
-                  creatingAccount ? oursText(context, 'أنشئ حسابك', 'Create your account') : oursText(context, 'مرحبًا بعودتك', 'Welcome back'),
+                  oursText(context, 'مرحبًا بعودتك', 'Welcome back'),
                   style: const TextStyle(fontSize: 24),
                 ),
                 const SizedBox(height: 25),
@@ -454,7 +617,7 @@ class _LoginPageState extends State<LoginPage> {
                   autocorrect: false,
                   decoration: InputDecoration(
                     labelText: oursText(context, 'اسم المستخدم', 'Username'),
-                    hintText: 'e.g. ours_user',
+                    hintText: 'naif / zoi',
                     prefixIcon: Icon(Icons.person_outline),
                     border: OutlineInputBorder(),
                   ),
@@ -469,72 +632,22 @@ class _LoginPageState extends State<LoginPage> {
                     border: OutlineInputBorder(),
                   ),
                 ),
-                if (creatingAccount) ...[
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: confirmPassword,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: oursText(context, 'تأكيد كلمة المرور', 'Confirm password'),
-                      prefixIcon: Icon(Icons.lock_reset),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    oursText(context, 'اسم المستخدم: أحرف إنجليزية وأرقام و _ فقط', 'Username: English letters, numbers and _ only'),
-                    style: TextStyle(
-                      color: lavender,
-                      fontSize: 12,
-                    ),
-                  ),
-                  Text(
-                    oursText(context, 'كلمة المرور: 8 أحرف على الأقل', 'Password: at least 8 characters'),
-                    style: TextStyle(
-                      color: lavender,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 25),
                 SizedBox(
                   width: double.infinity,
                   height: 54,
                   child: FilledButton(
-                    onPressed: loading
-                        ? null
-                        : creatingAccount
-                            ? register
-                            : login,
+                    onPressed: loading ? null : login,
                     child: loading
                         ? const CircularProgressIndicator(
                             color: navy,
                           )
                         : Text(
-                            creatingAccount
-                                ? oursText(context, 'إنشاء الحساب', 'Create account')
-                                : oursText(context, 'تسجيل الدخول', 'Log in'),
+                            oursText(context, 'تسجيل الدخول', 'Log in'),
                           ),
                   ),
                 ),
                 const SizedBox(height: 18),
-                TextButton(
-                  onPressed: loading
-                      ? null
-                      : () {
-                          setState(() {
-                            creatingAccount = !creatingAccount;
-                            password.clear();
-                            confirmPassword.clear();
-                          });
-                        },
-                  child: Text(
-                    creatingAccount
-                        ? oursText(context, 'لديك حساب بالفعل؟ تسجيل الدخول', 'Already have an account? Log in')
-                        : oursText(context, 'ليس لديك حساب؟ إنشاء حساب جديد', 'New here? Create an account'),
-                    style: const TextStyle(color: lavender),
-                  ),
-                ),
                 const SizedBox(height: 20),
                 const Text(
                   'A WORLD OF TWO',
@@ -555,409 +668,7 @@ class _LoginPageState extends State<LoginPage> {
 
 // ==================== HOME PAGE ====================
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  int selectedWorldIndex = 0;
-  bool loading = true;
-  String? inviteCode;
-  String? spaceId;
-
-  final codeController = TextEditingController();
-
-  SupabaseClient get db => Supabase.instance.client;
-
-  @override
-  void initState() {
-    super.initState();
-    loadExistingSpace();
-  }
-
-  Future<void> loadExistingSpace() async {
-    try {
-      final userId = db.auth.currentUser?.id;
-      if (userId == null) {
-        if (mounted) setState(() => loading = false);
-        return;
-      }
-
-      final membership = await db
-          .from('duo_members')
-          .select('space_id')
-          .eq('user_id', userId)
-          .maybeSingle();
-
-      if (!mounted) return;
-      setState(() {
-        spaceId = membership?['space_id']?.toString();
-        loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => loading = false);
-      message('تعذر استرجاع مساحتك: $e');
-    }
-  }
-
-  void message(String value) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value)),
-    );
-  }
-
-  Future<void> createSpace() async {
-    setState(() => loading = true);
-
-    try {
-      final createdSpace = await db.rpc('create_duo_space');
-      final createdId = createdSpace?.toString() ?? '';
-      if (createdId.isEmpty) throw Exception('لم يرجع الخادم معرّف المساحة');
-      if (!mounted) return;
-      setState(() => spaceId = createdId);
-
-      // Space creation and invite generation are separate operations.
-      // Preserve the created space if invite generation fails.
-      try {
-        final code = await db.rpc('create_duo_invite');
-        if (!mounted) return;
-        setState(() => inviteCode = code.toString());
-        message('تم إنشاء المساحة بنجاح');
-      } catch (inviteError) {
-        if (!mounted) return;
-        message('تم إنشاء المساحة، لكن تعذر إنشاء رمز الدعوة. يمكنك إعادة المحاولة لاحقًا. ($inviteError)');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      message('تعذر إنشاء المساحة: $e');
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> joinSpace() async {
-    final code = codeController.text.trim();
-
-    if (code.length != 8) {
-      message('أدخل رمز الدعوة المكوّن من 8 خانات');
-      return;
-    }
-
-    setState(() => loading = true);
-
-    try {
-      final joinedSpace = await db.rpc(
-        'redeem_duo_invite',
-        params: {'p_code': code},
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        spaceId = joinedSpace.toString();
-        inviteCode = null;
-      });
-
-      codeController.clear();
-      message('تم الانضمام إلى المساحة بنجاح');
-    } catch (e) {
-      message('تعذر الانضمام: $e');
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
-  }
-
-  void openChat() {
-    if (spaceId == null) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChatPage(spaceId: spaceId!),
-      ),
-    );
-  }
-
-  void showJoinDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: purple,
-        title: const Text('الانضمام إلى مساحة'),
-        content: TextField(
-          controller: codeController,
-          maxLength: 8,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            hintText: 'رمز الدعوة',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(oursText(context, 'إلغاء', 'Cancel')),
-          ),
-          FilledButton(
-            onPressed: loading
-                ? null
-                : () {
-                    Navigator.pop(dialogContext);
-                    joinSpace();
-                  },
-            child: const Text('انضمام'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget actionCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback? onTap,
-  }) {
-    return Card(
-      color: purple,
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(18),
-        leading: Icon(
-          icon,
-          color: gold,
-          size: 32,
-        ),
-        title: Text(title),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            subtitle,
-            style: const TextStyle(color: lavender),
-          ),
-        ),
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          color: gold,
-        ),
-        onTap: onTap,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    codeController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'OURS',
-          style: TextStyle(
-            color: gold,
-            letterSpacing: 5,
-          ),
-        ),
-        centerTitle: true,
-        backgroundColor: navy,
-        actions: previewMode ? const [] : [
-          OursNotificationBell(spaceId: spaceId),
-          IconButton(
-            tooltip: 'الملف الشخصي والإعدادات',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ProfileSettingsPage(),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  backgroundColor: purple,
-                  icon: const Icon(Icons.logout_rounded, color: gold),
-                  title: Text(oursText(context, 'تسجيل الخروج', 'Log out')),
-                  content: Text(oursText(context, 'هل أنت متأكد أنك تريد تسجيل الخروج من حسابك؟', 'Are you sure you want to log out?')),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(oursText(context, 'إلغاء', 'Cancel'))),
-                    FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(oursText(context, 'تسجيل الخروج', 'Log out'))),
-                  ],
-                ),
-              );
-              if (confirmed != true) return;
-              try {
-                await OursPushService.unregisterCurrentToken();
-                await db.auth.signOut();
-
-                if (!mounted) return;
-
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const LoginPage(),
-                  ),
-                );
-              } catch (e) {
-                message('تعذر تسجيل الخروج: $e');
-              }
-            },
-          ),
-        ],
-      ),
-      body: selectedWorldIndex == 0 ? SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.all_inclusive_rounded,
-                  color: gold,
-                  size: 65,
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'عالمك الخاص يبدأ هنا',
-                  style: TextStyle(fontSize: 25),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'مساحة تجمع شخصين فقط',
-                  style: TextStyle(color: lavender),
-                ),
-                const SizedBox(height: 45),
-                if (previewMode) ...[
-                  Card(
-                    color: purple,
-                    child: const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Icon(Icons.visibility_outlined, color: gold),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'وضع معاينة — يمكنك استكشاف الواجهة، لكن إنشاء المساحات والمحادثات يتطلب تسجيل الدخول.',
-                              style: TextStyle(color: lavender),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                if (spaceId == null) ...[
-                  actionCard(
-                    icon: Icons.add_circle_outline,
-                    title: 'إنشاء مساحة جديدة',
-                    subtitle: 'أنشئ عالمك الخاص وأرسل رمز الدعوة',
-                    onTap: loading ? null : previewMode
-                        ? () => message('هذه نسخة معاينة؛ إنشاء مساحة يتطلب حسابًا.')
-                        : createSpace,
-                  ),
-                  const SizedBox(height: 18),
-                  actionCard(
-                    icon: Icons.vpn_key_outlined,
-                    title: 'الانضمام إلى مساحة',
-                    subtitle: 'أدخل رمز الدعوة الذي وصلك',
-                    onTap: loading ? null : previewMode
-                        ? () => message('هذه نسخة معاينة؛ الانضمام يتطلب حسابًا.')
-                        : showJoinDialog,
-                  ),
-                ] else ...[
-                  const Card(
-                    color: purple,
-                    child: ListTile(
-                      leading: Icon(Icons.verified_user_outlined, color: gold, size: 30),
-                      title: Text('مساحتك جاهزة'),
-                      subtitle: Text(
-                        'لديك مساحة خاصة بالفعل. يمكنك فتح محادثتك من الزر أدناه.',
-                        style: TextStyle(color: lavender),
-                      ),
-                    ),
-                  ),
-                ],
-                if (loading) ...[
-                  const SizedBox(height: 20),
-                  const CircularProgressIndicator(color: gold),
-                ],
-                if (inviteCode != null) ...[
-                  const SizedBox(height: 30),
-                  const Text('رمز الدعوة الخاص بك'),
-                  const SizedBox(height: 12),
-                  SelectableText(
-                    inviteCode!,
-                    style: const TextStyle(
-                      fontSize: 30,
-                      color: gold,
-                      letterSpacing: 7,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'شاركه مع الشخص الذي تريد دعوته',
-                    style: TextStyle(color: lavender),
-                  ),
-                ],
-                if (spaceId != null) ...[
-                  const SizedBox(height: 30),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: FilledButton.icon(
-                      onPressed: openChat,
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text(
-                        'فتح المحادثة',
-                        style: TextStyle(fontSize: 17),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ) : OursWorldHubPage(
-        key: ValueKey('ours-world-$selectedWorldIndex'),
-        spaceId: spaceId,
-        worldIndex: selectedWorldIndex,
-      ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: purple,
-        selectedIndex: selectedWorldIndex,
-        onDestinationSelected: (index) => setState(() => selectedWorldIndex = index),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.forum_outlined), label: 'Connect'),
-          NavigationDestination(icon: Icon(Icons.public_outlined), label: 'Universe'),
-          NavigationDestination(icon: Icon(Icons.sports_esports_outlined), label: 'Play'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), label: 'Memories'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), label: 'Together'),
-        ],
-      ),
-    );
-  }
-}
-
- // ==================== CHAT PAGE ====================
+// ==================== CHAT PAGE ====================
 
 class ChatPage extends StatefulWidget {
   final String spaceId;
@@ -987,6 +698,9 @@ class _ChatPageState extends State<ChatPage> {
   bool uploadingImage = false;
   bool uploadingFile = false;
   bool recordingAudio = false;
+  Timer? recordingAudioTimer;
+  DateTime? recordingAudioStartedAt;
+  Duration recordingAudioElapsed = Duration.zero;
   AudioRecorder? audioRecorder;
   String? activeRecordingPath;
   final ImagePicker imagePicker = ImagePicker();
@@ -996,10 +710,13 @@ class _ChatPageState extends State<ChatPage> {
   String partnerName = 'مساحتكما الخاصة';
   int unreadIncomingCount = 0;
   String searchQuery = '';
+  _OursChatTheme chatTheme = _oursChatThemes.first;
 
   RealtimeChannel? channel;
   RealtimeChannel? presenceChannel;
   bool partnerOnline = false;
+  Timer? _groupOutboxTimer;
+  bool _syncingGroupOutbox = false;
 
   String get currentUserId => db.auth.currentUser!.id;
 
@@ -1007,10 +724,197 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     loadMessages();
+    loadChatTheme();
     loadQuietMode();
     loadParticipantNames();
     listenToMessages();
     listenToPresence();
+    _groupOutboxTimer = Timer.periodic(const Duration(seconds: 15), (_) => _syncGroupOutbox());
+  }
+
+  String get _groupCacheKey => 'ours_group_chat_cache_${currentUserId}_${widget.spaceId}';
+  String get _groupOutboxKey => 'ours_group_chat_outbox_${currentUserId}_${widget.spaceId}';
+  Future<void> _persistGroupMessages() async {
+    try { final prefs = await SharedPreferences.getInstance(); final safe = messages.where((m) => !['view_once','view_twice'].contains(m['message_type'])).toList(); await prefs.setString(_groupCacheKey, jsonEncode(safe)); } catch (_) {}
+  }
+  Future<List<Map<String,dynamic>>> _readGroupOutbox() async {
+    final prefs = await SharedPreferences.getInstance(); final raw = prefs.getString(_groupOutboxKey); if (raw == null || raw.isEmpty) return [];
+    try { return (jsonDecode(raw) as List).map((e) => Map<String,dynamic>.from(e as Map)).toList(); } catch (_) { return []; }
+  }
+  Future<void> _writeGroupOutbox(List<Map<String,dynamic>> items) async {
+    final prefs = await SharedPreferences.getInstance(); if (items.isEmpty) { await prefs.remove(_groupOutboxKey); return; } await prefs.setString(_groupOutboxKey,jsonEncode(items));
+  }
+  String _newGroupMessageId() {
+    final bytes=List<int>.generate(16,(_) => math.Random.secure().nextInt(256));
+    bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+    final hex=bytes.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();
+    return '${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}';
+  }
+
+  Future<void> _queueGroupText(String body,String? replyId) async {
+    final row=<String,dynamic>{'id':_newGroupMessageId(),'space_id':widget.spaceId,'sender_id':currentUserId,'body':body,'message_type':'text','reply_to':replyId,'created_at':DateTime.now().toUtc().toIso8601String(),'local_pending':true};
+    final queue=await _readGroupOutbox(); queue.add(row); await _writeGroupOutbox(queue);
+    if(!mounted)return; setState(()=>messages.add(row)); messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())); await _persistGroupMessages(); scrollToBottom();
+  }
+
+  Future<void> _queueGroupMedia(Uint8List bytes,String name,String type,String mime,{String? replyId}) async {
+    if(bytes.isEmpty)throw Exception('Empty attachment');
+    final root=await getApplicationSupportDirectory();
+    final dir=Directory('${root.path}/ours_group_outbox/${widget.spaceId}');
+    await dir.create(recursive:true);
+    final id=_newGroupMessageId();
+    final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+    final local=File('${dir.path}/${id}_${safe}');
+    await local.writeAsBytes(bytes,flush:true);
+    final storagePath='${widget.spaceId}/${currentUserId}/${id}_${safe}';
+    final row=<String,dynamic>{
+      'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,
+      'body':local.path,'message_type':type,'file_name':name,'file_size':bytes.length,
+      'mime_type':mime,'reply_to':replyId,'created_at':DateTime.now().toUtc().toIso8601String(),
+      'local_file_path':local.path,'storage_path':storagePath,'outbox_kind':'media','local_pending':true,
+    };
+    final queue=await _readGroupOutbox();queue.add(row);await _writeGroupOutbox(queue);
+    if(!mounted)return;
+    setState(()=>messages.add(row));messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString()));
+    await _persistGroupMessages();scrollToBottom();
+    showMessage('تم حفظ المرفق على الجهاز وسيُرسل عند عودة الاتصال');
+  }
+
+  Future<void> _syncGroupOutbox() async {
+    if(_syncingGroupOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
+    _syncingGroupOutbox=true;
+    try {
+      final queue=await _readGroupOutbox();if(queue.isEmpty)return;
+      final remaining=<Map<String,dynamic>>[];
+      for(var i=0;i<queue.length;i++){
+        final item=queue[i];
+        try{
+          Map<String,dynamic> payload;
+          if(item['outbox_kind']=='media'){
+            final local=File(item['local_file_path'].toString());
+            if(!await local.exists())throw Exception('Queued attachment missing');
+            final remotePath=item['storage_path'].toString();
+            await db.storage.from('duo-private').upload(remotePath,local,fileOptions:FileOptions(
+              contentType:(item['mime_type']??'application/octet-stream').toString(),cacheControl:'3600',upsert:true,
+            ));
+            payload=<String,dynamic>{
+              'id':item['id'],'space_id':widget.spaceId,'sender_id':currentUserId,
+              'body':remotePath,'message_type':item['message_type'],'reply_to':item['reply_to'],
+              'created_at':item['created_at'],
+            };
+            await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+            final root=await getApplicationSupportDirectory();
+            final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+            await cacheDir.create(recursive:true);
+            final cached=await local.copy('${cacheDir.path}/${item['id']}_${item['file_name'].toString().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}');
+            if(await local.exists())await local.delete();
+            payload['local_file_path']=cached.path;
+            payload['file_name']=item['file_name'];payload['file_size']=item['file_size'];payload['mime_type']=item['mime_type'];
+          }else{
+            payload=Map<String,dynamic>.from(item)..remove('local_pending');
+            await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+          }
+          final index=messages.indexWhere((m)=>m['id'].toString()==item['id'].toString());
+          if(mounted&&index>=0)setState(()=>messages[index]=payload);
+        }catch(_){remaining.addAll(queue.skip(i));break;}
+      }
+      await _writeGroupOutbox(remaining);await _persistGroupMessages();
+    } finally {_syncingGroupOutbox=false;}
+  }
+
+  Future<void> loadChatTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final id = prefs.getString('ours_chat_theme_${currentUserId}') ?? 'ours';
+    final selected = _oursChatThemes.where((theme) => theme.id == id);
+    if (mounted) setState(() => chatTheme = selected.isEmpty ? _oursChatThemes.first : selected.first);
+  }
+
+  Future<void> chooseChatTheme() async {
+    final selected = await showModalBottomSheet<_OursChatTheme>(
+      context: context,
+      backgroundColor: const Color(0xFF171326),
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.68,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(oursText(context, 'اختر أجواء محادثتكما', 'Choose your chat atmosphere'),
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(oursText(context, 'كل ثيم له خلفية وفقاعات وألوانه الخاصة', 'Every theme has its own mood, bubbles and colors'),
+                  style: const TextStyle(color: lavender, fontSize: 12)),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: GridView.builder(
+                    itemCount: _oursChatThemes.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2, childAspectRatio: 1.32,
+                      crossAxisSpacing: 11, mainAxisSpacing: 11,
+                    ),
+                    itemBuilder: (context, index) {
+                      final theme = _oursChatThemes[index];
+                      final active = chatTheme.id == theme.id;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => Navigator.pop(sheetContext, theme),
+                        child: Container(
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [theme.background, theme.partner], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: active ? theme.accent : theme.accent.withValues(alpha: .28), width: active ? 2 : 1),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Icon(theme.symbol, color: theme.accent, size: 19),
+                                const Spacer(),
+                                if (active) Icon(Icons.check_circle_rounded, color: theme.accent, size: 19),
+                              ]),
+                              const Spacer(),
+                              Align(alignment: AlignmentDirectional.centerEnd, child: Container(
+                                width: 76, height: 22, decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: theme.mineGradient),
+                                  borderRadius: const BorderRadiusDirectional.only(topStart: Radius.circular(12), bottomStart: Radius.circular(12), bottomEnd: Radius.circular(12)),
+                                ),
+                              )),
+                              const SizedBox(height: 5),
+                              Align(alignment: AlignmentDirectional.centerStart, child: Container(
+                                width: 62, height: 19, decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: theme.partnerGradient),
+                                  borderRadius: const BorderRadiusDirectional.only(topEnd: Radius.circular(12), bottomStart: Radius.circular(12), bottomEnd: Radius.circular(12)),
+                                  border: Border.all(color: theme.accent.withValues(alpha: .24)),
+                                ),
+                              )),
+                              const SizedBox(height: 9),
+                              Text(oursText(context, theme.titleAr, theme.titleEn),
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                              Text(oursText(context, theme.detailAr, theme.detailEn),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: theme.accent.withValues(alpha: .9), fontSize: 9)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() => chatTheme = selected);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('ours_chat_theme_${currentUserId}', selected.id);
   }
 
   Future<void> loadQuietMode() async {
@@ -1127,8 +1031,50 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _buildGroupImage(Map<String,dynamic> item) {
+    final localPath=item['local_file_path']?.toString()??'';
+    final local=localPath.isNotEmpty?File(localPath):null;
+    if(local!=null&&local.existsSync()){
+      return GestureDetector(
+        onTap:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(
+          backgroundColor:navy,insetPadding:const EdgeInsets.all(12),
+          child:Stack(children:[
+            InteractiveViewer(minScale:.8,maxScale:4,child:Image.file(local,fit:BoxFit.contain)),
+            Positioned(top:4,right:4,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:gold))),
+          ]),
+        )),
+        child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(local,width:220,fit:BoxFit.cover)),
+      );
+    }
+    return FutureBuilder<String>(
+      future:signedImageUrl(item['body']?.toString()??''),
+      builder:(context,snapshot){
+        if(snapshot.hasError)return const Text('تعذر تحميل الصورة',style:TextStyle(color:lavender));
+        if(!snapshot.hasData)return const SizedBox(width:190,height:150,child:Center(child:CircularProgressIndicator(color:gold)));
+        return GestureDetector(
+          onTap:()=>showImagePreview(snapshot.data!),
+          child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(
+            snapshot.data!,width:220,fit:BoxFit.cover,
+            errorBuilder:(_,__,___)=>const SizedBox(width:190,height:100,child:Center(child:Text('تعذر عرض الصورة',style:TextStyle(color:lavender)))),
+          )),
+        );
+      },
+    );
+  }
+
   Future<void> loadMessages() async {
     try {
+      final prefs=await SharedPreferences.getInstance(); final cached=prefs.getString(_groupCacheKey);
+      final cachedRows=<String,Map<String,dynamic>>{};
+      if(cached!=null){try{for(final e in (jsonDecode(cached) as List)){final row=Map<String,dynamic>.from(e as Map);cachedRows[row['id'].toString()]=row;}final queued=await _readGroupOutbox();final merged=<String,Map<String,dynamic>>{};for(final row in cachedRows.values){merged[row['id'].toString()]=row;}for(final row in queued){merged[row['id'].toString()]=row;}if(mounted)setState(() { messages=merged.values.toList(); loading=false; });}catch(_){}}
+      if(!OursOfflineService.hasNetworkInterface.value){
+        final queued=await _readGroupOutbox();
+        final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():row};
+        for(final row in queued){merged[row['id'].toString()]=row;}
+        if(mounted)setState(() { messages=merged.values.toList(); loading=false; });
+        scrollToBottom();
+        return;
+      }
       final result = await db
           .from('duo_messages')
           .select()
@@ -1137,17 +1083,21 @@ class _ChatPageState extends State<ChatPage> {
 
       if (!mounted) return;
 
-      setState(() {
-        messages = List<Map<String, dynamic>>.from(result);
-        loading = false;
-      });
-
-      scrollToBottom();
+      final queued=await _readGroupOutbox(); final merged=<String,Map<String,dynamic>>{};
+      for(final raw in List<Map<String,dynamic>>.from(result)){
+        final row=Map<String,dynamic>.from(raw),cachedRow=cachedRows[row['id'].toString()];
+        if(cachedRow?['local_file_path']!=null&&await File(cachedRow!['local_file_path'].toString()).exists()){
+          for(final key in ['local_file_path','file_name','file_size','mime_type']){if(cachedRow[key]!=null)row[key]=cachedRow[key];}
+        }
+        merged[row['id'].toString()]=row;
+      }
+      for(final row in queued){merged[row['id'].toString()]=row;}
+      setState((){messages=merged.values.toList();messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString()));loading=false;});
+      await _persistGroupMessages(); await _syncGroupOutbox(); scrollToBottom();
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() => loading = false);
-      showMessage('تعذر تحميل الرسائل: $e');
+      final queued=await _readGroupOutbox(); if(!mounted)return;
+      if(queued.isNotEmpty){final merged=<String,Map<String,dynamic>>{};for(final row in messages){merged[row['id'].toString()]=row;}for(final row in queued){merged[row['id'].toString()]=row;}setState(() { messages=merged.values.toList(); loading=false; });}else{setState(()=>loading=false);}
+      if(messages.isEmpty)showMessage('لا توجد رسائل محفوظة على هذا الجهاز بعد.');
     }
   }
 
@@ -1181,6 +1131,7 @@ class _ChatPageState extends State<ChatPage> {
               if (newMessage['sender_id'] != currentUserId) {
                 if (!quietMode) showMessage('رسالة جديدة من $partnerName');
               }
+              _persistGroupMessages();
               scrollToBottom();
             }
           },
@@ -1223,6 +1174,40 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  Future<void> _showMessageActions(Map<String, dynamic> item, bool isMine) async {
+    if (item['deleted_at'] != null) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: chatTheme.partner,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: Icon(Icons.reply_rounded, color: chatTheme.accent),
+            title: Text(oursText(context, 'الرد على الرسالة', 'Reply')),
+            onTap: () => Navigator.pop(sheetContext, 'reply'),
+          ),
+          if (item['message_type'] == 'text')
+            ListTile(
+              leading: Icon(Icons.copy_rounded, color: chatTheme.accent),
+              title: Text(oursText(context, 'نسخ النص', 'Copy text')),
+              onTap: () => Navigator.pop(sheetContext, 'copy'),
+            ),
+          if (isMine)
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+              title: Text(oursText(context, 'حذف الرسالة', 'Delete message')),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+        ]),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'reply') _replyToMessage(item);
+    if (action == 'copy') await _copyMessage(item['body']?.toString() ?? '');
+    if (action == 'delete') await _deleteMessage(item);
+  }
+
   void _replyToMessage(Map<String, dynamic> item) {
     setState(() => replyingTo = item);
     showMessage('الرد على: ${_messagePreview(item)}');
@@ -1262,105 +1247,81 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> sendImage() async {
     if (uploadingImage || sending) return;
-
     try {
-      final picked = await imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 82,
-        maxWidth: 1920,
-      );
-      if (picked == null || !mounted) return;
-
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty) {
-        showMessage('الصورة المحددة فارغة');
-        return;
+      final picked=await imagePicker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1920);
+      if(picked==null||!mounted)return;
+      final bytes=await picked.readAsBytes();
+      if(bytes.isEmpty){showMessage('الصورة المحددة فارغة');return;}
+      if(bytes.length>15*1024*1024){showMessage('حجم الصورة كبير. اختر صورة أقل من 15 ميجابايت');return;}
+      final extension=picked.name.contains('.')?picked.name.split('.').last.toLowerCase():'jpg';
+      const allowed={'jpg','jpeg','png','webp','gif'};
+      if(!allowed.contains(extension)){showMessage('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو GIF');return;}
+      final mime=switch(extension){'png'=>'image/png','webp'=>'image/webp','gif'=>'image/gif',_=>'image/jpeg'};
+      final replyId=replyingTo?['id']?.toString();
+      setState(()=>uploadingImage=true);
+      try{
+        final id=_newGroupMessageId(),created=DateTime.now().toUtc().toIso8601String();
+        final safe='ours_${id}.${extension}';
+        final storagePath='${widget.spaceId}/${currentUserId}/${safe}';
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final local=File('${cacheDir.path}/${safe}');
+        await local.writeAsBytes(bytes,flush:true);
+        await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'image','reply_to':replyId,'created_at':created};
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        final localRow=<String,dynamic>{...payload,'local_file_path':local.path,'file_name':picked.name,'file_size':bytes.length,'mime_type':mime};
+        if(mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);await _persistGroupMessages();}
+        if(mounted)setState(()=>replyingTo=null);
+        if(mounted)showMessage('تم إرسال الصورة');
+      }catch(_){
+        await _queueGroupMedia(bytes,picked.name,'image',mime,replyId:replyId);
+        if(mounted)setState(()=>replyingTo=null);
       }
-      if (bytes.length > 15 * 1024 * 1024) {
-        showMessage('حجم الصورة كبير. اختر صورة أقل من 15 ميجابايت');
-        return;
-      }
-
-      setState(() => uploadingImage = true);
-
-      final originalName = picked.name;
-      final extension = originalName.contains('.')
-          ? originalName.split('.').last.toLowerCase()
-          : 'jpg';
-      const allowedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif'};
-      if (!allowedExtensions.contains(extension)) {
-        showMessage('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو GIF');
-        return;
-      }
-      final safeExtension = extension;
-      final contentType = switch (safeExtension) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        'gif' => 'image/gif',
-        _ => 'image/jpeg',
-      };
-
-      final storagePath =
-          '${widget.spaceId}/$currentUserId/'
-          '${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
-
-      await db.storage.from('duo-private').uploadBinary(
-        storagePath,
-        bytes,
-        fileOptions: FileOptions(
-          contentType: contentType,
-          cacheControl: '3600',
-          upsert: false,
-        ),
-      );
-
-      try {
-        await db.from('duo_messages').insert({
-          'space_id': widget.spaceId,
-          'sender_id': currentUserId,
-          'body': storagePath,
-          'message_type': 'image',
-          if (replyingTo != null) 'reply_to': replyingTo!['id'],
-        });
-        if (mounted) setState(() => replyingTo = null);
-      } catch (_) {
-        await db.storage.from('duo-private').remove([storagePath]);
-        rethrow;
-      }
-
-      if (mounted) showMessage('تم إرسال الصورة');
-    } catch (e) {
-      if (mounted) showMessage('تعذر إرسال الصورة: $e');
-    } finally {
-      if (mounted) setState(() => uploadingImage = false);
-    }
+    }catch(e){if(mounted)showMessage('تعذر إرسال الصورة: $e');}
+    finally{if(mounted)setState(()=>uploadingImage=false);}
   }
 
   Future<void> sendFile() async {
-    if (uploadingFile || uploadingImage || sending) return;
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip'],
-        withData: true,
+    if(uploadingFile||uploadingImage||sending)return;
+    try{
+      final result=await FilePicker.platform.pickFiles(
+        type:FileType.custom,
+        allowedExtensions:['pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx','zip'],
+        withData:true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) { showMessage('تعذر قراءة الملف المحدد'); return; }
-      if (bytes.length > 20 * 1024 * 1024) { showMessage('حجم الملف يتجاوز الحد المسموح (20 ميجابايت)'); return; }
-      setState(() => uploadingFile = true);
-      final extension = (file.extension ?? '').toLowerCase();
-      final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_').replaceAll('..', '_');
-      final storagePath = '${widget.spaceId}/$currentUserId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-      await db.storage.from('duo-private').uploadBinary(storagePath, bytes, fileOptions: FileOptions(contentType: _fileMimeType(extension), cacheControl: '3600', upsert: false));
-      try {
-        await db.from('duo_messages').insert({'space_id': widget.spaceId, 'sender_id': currentUserId, 'body': storagePath, 'message_type': 'file', if (replyingTo != null) 'reply_to': replyingTo!['id']});
-        if (mounted) setState(() => replyingTo = null);
-      } catch (_) { await db.storage.from('duo-private').remove([storagePath]); rethrow; }
-      if (mounted) showMessage('تم إرسال الملف');
-    } catch (e) { if (mounted) showMessage('تعذر إرسال الملف: $e'); }
-    finally { if (mounted) setState(() => uploadingFile = false); }
+      if(result==null||result.files.isEmpty||!mounted)return;
+      final file=result.files.single;
+      final bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
+      if(bytes==null||bytes.isEmpty){showMessage('تعذر قراءة الملف المحدد');return;}
+      if(bytes.length>20*1024*1024){showMessage('حجم الملف يتجاوز الحد المسموح (20 ميجابايت)');return;}
+      final extension=(file.extension??'').toLowerCase();
+      final mime=_fileMimeType(extension);
+      final replyId=replyingTo?['id']?.toString();
+      setState(()=>uploadingFile=true);
+      try{
+        final id=_newGroupMessageId(),created=DateTime.now().toUtc().toIso8601String();
+        final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+        final storagePath='${widget.spaceId}/${currentUserId}/${id}_${safe}';
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final local=File('${cacheDir.path}/${id}_${safe}');
+        await local.writeAsBytes(bytes,flush:true);
+        await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'file','reply_to':replyId,'created_at':created};
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        final localRow=<String,dynamic>{...payload,'local_file_path':local.path,'file_name':file.name,'file_size':bytes.length,'mime_type':mime};
+        if(mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);await _persistGroupMessages();}
+        if(mounted)setState(()=>replyingTo=null);
+        if(mounted)showMessage('تم إرسال الملف');
+      }catch(_){
+        await _queueGroupMedia(bytes,file.name,'file',mime,replyId:replyId);
+        if(mounted)setState(()=>replyingTo=null);
+      }
+    }catch(e){if(mounted)showMessage('تعذر إرسال الملف: $e');}
+    finally{if(mounted)setState(()=>uploadingFile=false);}
   }
 
   String _fileMimeType(String extension) {
@@ -1370,6 +1331,11 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> openSharedFile(String path) async {
     try {
+      if(await File(path).exists()){
+        final opened=await launchUrl(Uri.file(path),mode:LaunchMode.externalApplication);
+        if(!opened&&mounted)showMessage('تعذر فتح الملف');
+        return;
+      }
       final url = await db.storage.from('duo-private').createSignedUrl(path, 900);
       final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (!opened && mounted) showMessage('تعذر فتح الملف');
@@ -1401,6 +1367,119 @@ class _ChatPageState extends State<ChatPage> {
   }
 
 
+  Future<void> showSelfAttachmentPicker() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      showDragHandle: false,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          decoration: BoxDecoration(
+            color: chatTheme.background,
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: chatTheme.accent.withValues(alpha: .18)),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, -5)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.perm_media_rounded, color: chatTheme.accent, size: 22),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'إرسال الوسائط',
+                      style: TextStyle(color: chatTheme.accent, fontSize: 17, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: Icon(Icons.close_rounded, color: chatTheme.accent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text('اختر ما تريد مشاركته', style: TextStyle(color: chatTheme.accent.withValues(alpha: .68), fontSize: 12)),
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => Navigator.pop(ctx, 1),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF9C83F5).withValues(alpha: .11),
+                          border: Border.all(color: const Color(0xFF9C83F5).withValues(alpha: .27)),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(color: const Color(0xFF9C83F5).withValues(alpha: .2), borderRadius: BorderRadius.circular(14)),
+                              child: const Icon(Icons.photo_rounded, color: Color(0xFF9C83F5), size: 24),
+                            ),
+                            const SizedBox(height: 11),
+                            Text('صورة', style: TextStyle(color: chatTheme.accent, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 4),
+                            Text('إرسال الصور', style: TextStyle(color: chatTheme.accent.withValues(alpha: .65), fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => Navigator.pop(ctx, 2),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF67B9D4).withValues(alpha: .11),
+                          border: Border.all(color: const Color(0xFF67B9D4).withValues(alpha: .27)),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(color: const Color(0xFF67B9D4).withValues(alpha: .2), borderRadius: BorderRadius.circular(14)),
+                              child: const Icon(Icons.insert_drive_file_rounded, color: Color(0xFF67B9D4), size: 24),
+                            ),
+                            const SizedBox(height: 11),
+                            Text('ملف', style: TextStyle(color: chatTheme.accent, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 4),
+                            Text('مستندات وملفات', style: TextStyle(color: chatTheme.accent.withValues(alpha: .65), fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice == 1) await sendImage();
+    if (choice == 2) await sendFile();
+  }
+
   Future<void> startAudioRecording() async {
     if (recordingAudio || sending || uploadingImage || uploadingFile) return;
     final recorder = audioRecorder ??= AudioRecorder();
@@ -1429,7 +1508,14 @@ class _ChatPageState extends State<ChatPage> {
       }
       setState(() {
         activeRecordingPath = path;
+        recordingAudioStartedAt = DateTime.now();
+        recordingAudioElapsed = Duration.zero;
         recordingAudio = true;
+      });
+      recordingAudioTimer?.cancel();
+      recordingAudioTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || recordingAudioStartedAt == null) return;
+        setState(() => recordingAudioElapsed = DateTime.now().difference(recordingAudioStartedAt!));
       });
     } catch (e) {
       showMessage('تعذر بدء التسجيل: $e');
@@ -1439,6 +1525,9 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> cancelAudioRecording() async {
     final recorder = audioRecorder;
     if (recorder == null || !recordingAudio) return;
+    recordingAudioTimer?.cancel();
+    recordingAudioStartedAt = null;
+    recordingAudioElapsed = Duration.zero;
     try {
       await recorder.cancel();
       final path = activeRecordingPath;
@@ -1461,6 +1550,9 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> stopAndSendAudio() async {
     final recorder = audioRecorder;
     if (recorder == null || !recordingAudio) return;
+    recordingAudioTimer?.cancel();
+    recordingAudioStartedAt = null;
+    recordingAudioElapsed = Duration.zero;
     setState(() => sending = true);
     String? path;
     try {
@@ -1478,32 +1570,36 @@ class _ChatPageState extends State<ChatPage> {
         throw Exception('حجم التسجيل يتجاوز 15 ميجابايت');
       }
 
-      final storagePath =
-          '${widget.spaceId}/$currentUserId/'
-          '${DateTime.now().microsecondsSinceEpoch}.m4a';
-      await db.storage.from('duo-private').uploadBinary(
-        storagePath,
-        bytes,
-        fileOptions: const FileOptions(
-          contentType: 'audio/mp4',
-          cacheControl: '3600',
-          upsert: false,
-        ),
-      );
       try {
-        await db.from('duo_messages').insert({
-          'space_id': widget.spaceId,
-          'sender_id': currentUserId,
-          'body': storagePath,
-          'message_type': 'audio',
-          if (replyingTo != null) 'reply_to': replyingTo!['id'],
-        });
-        if (mounted) setState(() => replyingTo = null);
+        final replyId=replyingTo?['id']?.toString();
+        final id=_newGroupMessageId();
+        final created=DateTime.now().toUtc().toIso8601String();
+        final safe='voice_${id}.m4a';
+        final remotePath='${widget.spaceId}/${currentUserId}/${safe}';
+        await db.storage.from('duo-private').uploadBinary(
+          remotePath,bytes,
+          fileOptions:const FileOptions(contentType:'audio/mp4',cacheControl:'3600',upsert:true),
+        );
+        final payload=<String,dynamic>{
+          'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,
+          'body':remotePath,'message_type':'audio','reply_to':replyId,'created_at':created,
+        };
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final cached=await audioFile.copy('${cacheDir.path}/${id}_voice.m4a');
+        final localRow=<String,dynamic>{...payload,'local_file_path':cached.path,'file_name':safe,'file_size':bytes.length,'mime_type':'audio/mp4'};
+        if(mounted){
+          final index=messages.indexWhere((m)=>m['id'].toString()==id);
+          if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);
+          setState(()=>replyingTo=null);await _persistGroupMessages();
+        }
+        if(mounted)showMessage('تم إرسال الرسالة الصوتية');
       } catch (_) {
-        await db.storage.from('duo-private').remove([storagePath]);
-        rethrow;
+        await _queueGroupMedia(bytes,'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio','audio/mp4',replyId:replyingTo?['id']?.toString());
+        if(mounted)setState(()=>replyingTo=null);
       }
-      if (mounted) showMessage('تم إرسال الرسالة الصوتية');
     } catch (e) {
       if (mounted) showMessage('تعذر إرسال التسجيل: $e');
     } finally {
@@ -1515,6 +1611,9 @@ class _ChatPageState extends State<ChatPage> {
         setState(() {
           recordingAudio = false;
           activeRecordingPath = null;
+          recordingAudioTimer?.cancel();
+          recordingAudioStartedAt = null;
+          recordingAudioElapsed = Duration.zero;
           sending = false;
         });
       }
@@ -1541,8 +1640,10 @@ class _ChatPageState extends State<ChatPage> {
 
       messageController.clear();
       setState(() => replyingTo = null);
+      await _persistGroupMessages();
     } catch (e) {
-      showMessage('تعذر إرسال الرسالة: $e');
+      try { await _queueGroupText(text, replyingTo?['id']?.toString()); messageController.clear(); if(mounted)setState(()=>replyingTo=null); showMessage('حُفظت الرسالة محليًا وستُرسل عند عودة الاتصال'); }
+      catch (_) { showMessage('تعذر إرسال الرسالة أو حفظها محليًا'); }
     } finally {
       if (mounted) {
         setState(() => sending = false);
@@ -1554,10 +1655,31 @@ class _ChatPageState extends State<ChatPage> {
     if (value == null) return '';
     try {
       final date = DateTime.parse(value.toString()).toLocal();
-      return DateFormat('h:mm a').format(date);
+      return DateFormat(Localizations.localeOf(context).languageCode == 'ar' ? 'HH:mm' : 'h:mm a').format(date);
     } catch (_) {
       return '';
     }
+  }
+
+  bool _sameChatDay(dynamic first, dynamic second) {
+    final a = DateTime.tryParse(first?.toString() ?? '')?.toLocal();
+    final b = DateTime.tryParse(second?.toString() ?? '')?.toLocal();
+    return a != null && b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  String _formatChatDate(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) return oursText(context, 'اليوم', 'Today');
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (date.year == yesterday.year && date.month == yesterday.month && date.day == yesterday.day) return oursText(context, 'أمس', 'Yesterday');
+    return DateFormat('d MMM yyyy', Localizations.localeOf(context).languageCode).format(date);
+  }
+
+  Future<void> _copyMessage(String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    showMessage(oursText(context, 'تم نسخ الرسالة', 'Message copied'));
   }
 
   void scrollToBottom() {
@@ -1584,42 +1706,92 @@ class _ChatPageState extends State<ChatPage> {
     final controller = TextEditingController(text: searchQuery);
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: purple,
-        title: const Text('البحث في المحادثة'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'اكتب كلمة أو جزءًا من رسالة',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: (value) {
-            if (mounted) setState(() => searchQuery = value.trim());
-          },
+      builder: (dialogContext) => Dialog(
+        backgroundColor: chatTheme.background,
+        elevation: 18,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: chatTheme.accent.withValues(alpha: .34)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              if (mounted) setState(() => searchQuery = '');
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('مسح البحث'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Container(
+                  width: 42, height: 42,
+                  decoration: BoxDecoration(
+                    color: chatTheme.accent.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.search_rounded, color: chatTheme.accent),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(
+                  oursText(context, 'البحث في المحادثة', 'Search conversation'),
+                  style: TextStyle(color: chatTheme.accent, fontSize: 18, fontWeight: FontWeight.w800),
+                )),
+              ]),
+              const SizedBox(height: 8),
+              Text(
+                oursText(context, 'اعثر على رسالة بسهولة', 'Find a message quickly'),
+                style: TextStyle(color: chatTheme.partner.withValues(alpha: .82), fontSize: 12),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textDirection: Directionality.of(context),
+                style: TextStyle(color: chatTheme.partner),
+                cursorColor: chatTheme.accent,
+                decoration: InputDecoration(
+                  hintText: oursText(context, 'اكتب كلمة أو جزءًا من رسالة', 'Type a word or part of a message'),
+                  hintStyle: TextStyle(color: chatTheme.partner.withValues(alpha: .55)),
+                  prefixIcon: Icon(Icons.search_rounded, color: chatTheme.accent),
+                  filled: true,
+                  fillColor: chatTheme.background.withValues(alpha: .72),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: chatTheme.accent.withValues(alpha: .22)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: chatTheme.accent, width: 1.4),
+                  ),
+                ),
+                onChanged: (value) {
+                  if (mounted) setState(() => searchQuery = value.trim());
+                },
+              ),
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(child: TextButton(
+                  onPressed: () {
+                    if (mounted) setState(() => searchQuery = '');
+                    controller.clear();
+                  },
+                  style: TextButton.styleFrom(foregroundColor: chatTheme.accent),
+                  child: Text(oursText(context, 'مسح البحث', 'Clear')),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: chatTheme.accent,
+                    foregroundColor: chatTheme.background,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Text(oursText(context, 'تم', 'Done')),
+                )),
+              ]),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('تم'),
-          ),
-        ],
+        ),
       ),
     );
     controller.dispose();
-  }
-
-  void openAlbums() {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => OursAlbumsPage(spaceId: widget.spaceId),
-    ));
   }
 
   void openMediaGallery() {
@@ -1634,6 +1806,8 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    _groupOutboxTimer?.cancel();
+    recordingAudioTimer?.cancel();
     messageController.dispose();
     scrollController.dispose();
     audioRecorder?.dispose();
@@ -1659,33 +1833,51 @@ class _ChatPageState extends State<ChatPage> {
           }).toList();
 
     return Scaffold(
+      backgroundColor: chatTheme.background,
       appBar: AppBar(
-        title: Column(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'OURS',
-              style: TextStyle(
-                color: gold,
-                letterSpacing: 5,
+            CircleAvatar(
+              radius: 19,
+              backgroundColor: chatTheme.accent.withValues(alpha: .18),
+              child: Text(
+                partnerName.isNotEmpty ? partnerName.substring(0, 1).toUpperCase() : 'O',
+                style: TextStyle(color: chatTheme.accent, fontWeight: FontWeight.w800),
               ),
             ),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 7, height: 7, decoration: BoxDecoration(
-                color: partnerOnline ? Colors.lightGreenAccent : Colors.grey,
-                shape: BoxShape.circle,
-              )),
-              const SizedBox(width: 5),
-              Text(
-                partnerOnline ? '$partnerName · متصل الآن' : '$partnerName · غير متصل',
-                style: const TextStyle(color: lavender, fontSize: 11, letterSpacing: 0),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(partnerName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 7, height: 7, decoration: BoxDecoration(
+                      color: partnerOnline ? const Color(0xFF61D69A) : Colors.grey,
+                      shape: BoxShape.circle,
+                    )),
+                    const SizedBox(width: 5),
+                    Text(
+                      partnerOnline ? oursText(context, 'متصل الآن', 'online') : oursText(context, 'غير متصل', 'offline'),
+                      style: TextStyle(color: chatTheme.accent, fontSize: 10),
+                    ),
+                  ]),
+                ],
               ),
-            ]),
+            ),
           ],
         ),
-        centerTitle: true,
-        backgroundColor: navy,
+        centerTitle: false,
+        backgroundColor: chatTheme.background,
         actions: [
+          IconButton(
+            tooltip: 'مظهر المحادثة',
+            onPressed: chooseChatTheme,
+            icon: const Icon(Icons.palette_outlined, color: gold),
+          ),
           IconButton(
             tooltip: 'البحث في المحادثة',
             onPressed: showMessageSearch,
@@ -1693,11 +1885,6 @@ class _ChatPageState extends State<ChatPage> {
               Icons.search,
               color: searchQuery.isEmpty ? gold : Colors.lightGreenAccent,
             ),
-          ),
-          IconButton(
-            tooltip: 'ألبومات الصور المشتركة',
-            onPressed: openAlbums,
-            icon: const Icon(Icons.photo_album_outlined, color: gold),
           ),
           IconButton(
             tooltip: 'الوسائط والملفات المشتركة',
@@ -1754,33 +1941,61 @@ class _ChatPageState extends State<ChatPage> {
                           final isMe =
                               item['sender_id'] == currentUserId;
 
-                          return Align(
+                          final showDate = index == 0 ||
+                              !_sameChatDay(displayedMessages[index - 1]['created_at'], item['created_at']);
+                          final groupedWithPrevious = index > 0 &&
+                              !showDate &&
+                              displayedMessages[index - 1]['sender_id'] == item['sender_id'];
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (showDate)
+                                Center(
+                                  child: Container(
+                                    margin: const EdgeInsets.only(top: 8, bottom: 14),
+                                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: chatTheme.partner.withValues(alpha: 0.85),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: chatTheme.accent.withValues(alpha: 0.18)),
+                                    ),
+                                    child: Text(_formatChatDate(item['created_at']), style: TextStyle(color: chatTheme.accent, fontSize: 10)),
+                                  ),
+                                ),
+                              Align(
                             alignment: isMe
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              constraints: const BoxConstraints(
-                                maxWidth: 280,
+                                ? AlignmentDirectional.centerEnd
+                                : AlignmentDirectional.centerStart,
+                            child: Padding(
+                              padding: EdgeInsets.only(bottom: groupedWithPrevious ? 4 : 12),
+                              child: GestureDetector(
+                              onLongPress: () => _showMessageActions(item, isMe),
+                              child: ClipRRect(
+                              borderRadius: BorderRadiusDirectional.only(
+                                topStart: const Radius.circular(28),
+                                topEnd: const Radius.circular(28),
+                                bottomStart: const Radius.circular(28),
+                                bottomEnd: const Radius.circular(28),
                               ),
-                              margin: const EdgeInsets.only(bottom: 12),
+                              child: Container(
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.of(context).size.width * 0.80,
+                              ),
+                              margin: EdgeInsets.zero,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
+                                horizontal: 12,
+                                vertical: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: isMe
-                                    ? purple
-                                    : const Color(0xFF211D30),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: gold.withOpacity(0.25),
-                                ),
+                                gradient: LinearGradient(colors: isMe ? chatTheme.mineGradient : chatTheme.partnerGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                borderRadius: BorderRadius.circular(28),
+                                border: Border.all(color: chatTheme.accent.withValues(alpha: 0.18)),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              child: IntrinsicWidth(child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (!isMe)
+                                  if (!isMe && !groupedWithPrevious)
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 6),
                                       child: Text(
@@ -1794,13 +2009,12 @@ class _ChatPageState extends State<ChatPage> {
                                     ),
                                   if (item['reply_to'] != null)
                                     Container(
-                                      width: double.infinity,
                                       margin: const EdgeInsets.only(bottom: 8),
                                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                                       decoration: BoxDecoration(
-                                        color: navy.withOpacity(0.65),
+                                        color: chatTheme.background.withValues(alpha: 0.65),
                                         borderRadius: BorderRadius.circular(8),
-                                        border: const Border(left: BorderSide(color: gold, width: 3)),
+                                        border: Border(left: BorderSide(color: chatTheme.accent, width: 3)),
                                       ),
                                       child: Text(
                                         'رد على: ${_messagePreview(messages.firstWhere(
@@ -1831,61 +2045,18 @@ class _ChatPageState extends State<ChatPage> {
                                   else if (item['message_type'] == 'audio')
                                     AudioMessageBubble(
                                       audioPath: item['body']?.toString() ?? '',
+                                      localFilePath: item['local_file_path']?.toString(),
                                       isMine: isMe,
                                     )
                                   else if (item['message_type'] == 'image')
-                                    FutureBuilder<String>(
-                                      future: signedImageUrl(
-                                        item['body']?.toString() ?? '',
-                                      ),
-                                      builder: (context, snapshot) {
-                                        if (snapshot.hasError) {
-                                          return const Text(
-                                            'تعذر تحميل الصورة',
-                                            style: TextStyle(color: lavender),
-                                          );
-                                        }
-                                        if (!snapshot.hasData) {
-                                          return const SizedBox(
-                                            width: 190,
-                                            height: 150,
-                                            child: Center(
-                                              child: CircularProgressIndicator(
-                                                color: gold,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return GestureDetector(
-                                          onTap: () => showImagePreview(snapshot.data!),
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(12),
-                                            child: Image.network(
-                                              snapshot.data!,
-                                              width: 220,
-                                              fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                const SizedBox(
-                                              width: 190,
-                                              height: 100,
-                                              child: Center(
-                                                child: Text(
-                                                  'تعذر عرض الصورة',
-                                                  style: TextStyle(color: lavender),
-                                                ),
-                                              ),
-                                            ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    )
+                                    _buildGroupImage(item)
                                   else
-                                    Text(
-                                      item['body']?.toString() ?? '',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
+                                    Transform.translate(
+                                      offset: const Offset(0, -2),
+                                      child: SelectableText(
+                                        item['body']?.toString() ?? '',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.25),
                                       ),
                                     ),
                                   if (item['deleted_at'] == null)
@@ -1904,138 +2075,209 @@ class _ChatPageState extends State<ChatPage> {
                                         _formatMessageTime(item['created_at']),
                                         style: const TextStyle(color: lavender, fontSize: 10),
                                       ),
-                                      const SizedBox(width: 8),
-                                      if (item['deleted_at'] == null)
-                                        InkWell(
-                                          onTap: () => _replyToMessage(item),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(4),
-                                            child: Icon(Icons.reply_rounded, color: lavender, size: 17),
-                                          ),
-                                        ),
+                                      const SizedBox(width: 6),
                                       if (isMe && item['deleted_at'] == null)
-                                        InkWell(
-                                          onTap: () => _deleteMessage(item),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(4),
-                                            child: Icon(Icons.delete_outline, color: Colors.redAccent, size: 17),
-                                          ),
-                                        ),
+                                        const Icon(Icons.check_rounded, color: lavender, size: 13),
+
                                     ],
                                   ),
                                 ],
                               ),
                             ),
+                            )),
+                            ),
+                            ),
+                          ),
+                            ],
                           );
                         },
                       ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-            decoration: BoxDecoration(
-              color: purple,
-              border: Border(
-                top: BorderSide(
-                  color: gold.withOpacity(0.2),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                if (recordingAudio) ...[
-                  IconButton(
-                    tooltip: 'إلغاء التسجيل',
-                    onPressed: sending ? null : cancelAudioRecording,
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+          SafeArea(
+            top: false,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(10, 5, 10, 8),
+              padding: const EdgeInsets.fromLTRB(9, 10, 9, 9),
+              decoration: BoxDecoration(
+                color: chatTheme.background.withValues(alpha: .96),
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: chatTheme.accent.withValues(alpha: .16)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .18),
+                    blurRadius: 22,
+                    offset: const Offset(0, -5),
                   ),
-                  Expanded(
-                    child: Text(
-                      'جارٍ تسجيل الرسالة الصوتية...',
-                      style: const TextStyle(color: gold, fontSize: 13),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'إيقاف وإرسال التسجيل',
-                    onPressed: sending ? null : stopAndSendAudio,
-                    icon: sending
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: gold, strokeWidth: 2))
-                        : const Icon(Icons.send_rounded, color: gold),
-                  ),
-                ] else ...[
-                IconButton(
-                  tooltip: 'إرسال ملف',
-                  onPressed: uploadingFile || uploadingImage || sending ? null : sendFile,
-                  icon: uploadingFile ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: gold, strokeWidth: 2)) : const Icon(Icons.attach_file, color: gold),
-                ),
-                IconButton(
-                  tooltip: 'إرسال صورة',
-                  onPressed: uploadingImage || uploadingFile || sending ? null : sendImage,
-                  icon: uploadingImage
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: gold,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.image_outlined, color: gold),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: messageController,
-                    minLines: 1,
-                    maxLines: 4,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => sendMessage(),
-                    decoration: InputDecoration(
-                      hintText: replyingTo == null
-                          ? 'اكتب رسالتك...'
-                          : 'الرد على: ${_messagePreview(replyingTo!)}',
-                      filled: true,
-                      fillColor: navy,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 12,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                IconButton(
-                  onPressed: sending ? null : sendMessage,
-                  icon: sending
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            color: gold,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.send_rounded,
-                          color: gold,
-                        ),
-                ),
-                if (replyingTo != null)
-                  IconButton(
-                    tooltip: 'إلغاء الرد',
-                    onPressed: () => setState(() => replyingTo = null),
-                    icon: const Icon(Icons.close, color: lavender),
-                  ),
-                IconButton(
-                  tooltip: 'تسجيل رسالة صوتية',
-                  onPressed: sending || uploadingFile || uploadingImage ? null : startAudioRecording,
-                  icon: const Icon(Icons.mic_none_rounded, color: gold),
-                ),
                 ],
-              ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (replyingTo != null)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: chatTheme.partner,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.reply_rounded, color: chatTheme.accent, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _messagePreview(replyingTo!),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: chatTheme.accent, fontSize: 12),
+                            ),
+                          ),
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                            padding: EdgeInsets.zero,
+                            onPressed: () => setState(() => replyingTo = null),
+                            icon: const Icon(Icons.close_rounded, size: 17),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (uploadingImage || uploadingFile)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: chatTheme.accent,
+                        backgroundColor: chatTheme.accent.withValues(alpha: .15),
+                      ),
+                    ),
+                  if (recordingAudio)
+                    Row(
+                      children: [
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                          padding: EdgeInsets.zero,
+                          onPressed: sending ? null : cancelAudioRecording,
+                          tooltip: 'إلغاء التسجيل',
+                          icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                        ),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: chatTheme.partner.withValues(alpha: .72),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: chatTheme.accent.withValues(alpha: .25)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'تسجيل صوتي',
+                                    style: TextStyle(color: chatTheme.accent, fontSize: 12, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                Text(
+                                  '${recordingAudioElapsed.inMinutes.toString().padLeft(2, '0')}:${(recordingAudioElapsed.inSeconds % 60).toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                    color: chatTheme.accent,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                          padding: EdgeInsets.zero,
+                          onPressed: sending ? null : stopAndSendAudio,
+                          tooltip: 'إيقاف وإرسال التسجيل',
+                          icon: sending
+                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: chatTheme.accent, strokeWidth: 2))
+                              : Icon(Icons.send_rounded, color: chatTheme.accent),
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.standard,
+                          onPressed: uploadingImage || uploadingFile || sending ? null : showSelfAttachmentPicker,
+                          tooltip: 'إرفاق صورة أو ملف',
+                          icon: uploadingImage || uploadingFile
+                              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: chatTheme.accent))
+                              : Icon(Icons.add_circle_outline_rounded, color: chatTheme.accent, size: 22),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: messageController,
+                            minLines: 1,
+                            maxLines: 5,
+                            textInputAction: TextInputAction.send,
+                            textDirection: Directionality.of(context),
+                            style: const TextStyle(fontSize: 14, height: 1.25),
+                            textAlignVertical: TextAlignVertical.center,
+                            onSubmitted: (_) => sendMessage(),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: replyingTo == null ? 'اكتب رسالة…' : 'الرد على: ${_messagePreview(replyingTo!)}',
+                              hintStyle: const TextStyle(fontSize: 13, height: 1.25),
+                              filled: true,
+                              fillColor: chatTheme.partner.withValues(alpha: .94),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(21),
+                                borderSide: BorderSide(color: chatTheme.accent.withValues(alpha: .10), width: .7),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(21),
+                                borderSide: BorderSide(color: chatTheme.accent.withValues(alpha: .10), width: .7),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(21),
+                                borderSide: BorderSide(color: chatTheme.accent.withValues(alpha: .48), width: 1.1),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.standard,
+                          onPressed: sending || uploadingFile || uploadingImage ? null : startAudioRecording,
+                          tooltip: 'تسجيل صوتي',
+                          icon: Icon(Icons.mic_none_rounded, color: chatTheme.accent, size: 22),
+                        ),
+                        IconButton.filled(
+                          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.standard,
+                          onPressed: sending ? null : sendMessage,
+                          style: IconButton.styleFrom(
+                            backgroundColor: chatTheme.accent,
+                            foregroundColor: chatTheme.background,
+                          ),
+                          icon: sending
+                              ? SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: chatTheme.background))
+                              : Icon(Icons.send_rounded, size: 20, color: chatTheme.background),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -2156,6 +2398,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   SupabaseClient get db => Supabase.instance.client;
 
   String username = '';
+  DateTime? birthDate;
   String email = '';
   String? avatarUrl;
   String languageCode = 'ar';
@@ -2195,7 +2438,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
       email = user.email ?? '';
       final profile = await db
           .from('duo_profiles')
-          .select('username, display_name, avatar_path, bio')
+          .select('username, display_name, avatar_path, bio, birth_date')
           .eq('user_id', user.id)
           .maybeSingle();
 
@@ -2206,11 +2449,13 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
       displayNameController.text =
           profile?['display_name']?.toString() ?? '';
       bioController.text = profile?['bio']?.toString() ?? '';
+      final birthRaw = profile?['birth_date']?.toString();
+      birthDate = birthRaw == null ? null : DateTime.tryParse(birthRaw);
       setState(() => loading = false);
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(oursText(context, 'تعذر تحميل الملف الشخصي: $e', 'Could not load profile: $e'));
+      showMessage(oursText(context, 'تعذر تحميل الملف الشخصي. تحقق من الاتصال ثم أعد المحاولة.', 'Could not load profile. Check your connection and retry.'));
     }
   }
 
@@ -2278,7 +2523,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
       setState(() => avatarUrl = db.storage.from('ours-avatars').getPublicUrl(path) + '?v=' + DateTime.now().millisecondsSinceEpoch.toString());
       showMessage(oursText(context, 'تم تحديث الصورة الشخصية', 'Profile photo updated'));
     } catch (e) {
-      showMessage(oursText(context, 'تعذر تحديث الصورة: $e', 'Could not update photo: $e'));
+      showMessage(oursText(context, 'تعذر تحديث الصورة الشخصية. حاول مرة أخرى.', 'Could not update profile photo. Please retry.'));
     } finally {
       if (mounted) setState(() => uploadingAvatar = false);
     }
@@ -2309,13 +2554,16 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
           .update({
             'display_name': value.isEmpty ? null : value,
             'bio': bio,
+            'birth_date': birthDate?.toIso8601String().split('T').first,
           })
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('user_id')
+          .single();
 
       if (!mounted) return;
       showMessage(oursText(context, 'تم حفظ الملف الشخصي', 'Profile saved'));
     } catch (e) {
-      showMessage(oursText(context, 'تعذر حفظ التغييرات: $e', 'Could not save changes: $e'));
+      showMessage(oursText(context, 'تعذر حفظ التغييرات. تحقق من الاتصال وحاول مجددًا.', 'Could not save changes. Check your connection and retry.'));
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -2342,7 +2590,74 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
-      showMessage('تعذر تسجيل الخروج: $e');
+      showMessage(oursText(context, 'تعذر تسجيل الخروج. حاول مرة أخرى.', 'Could not log out. Please retry.'));
+    }
+  }
+
+  Future<void> changeUsername() async {
+    final controller = TextEditingController(text: username);
+    final nextUsername = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: purple,
+        title: Text(oursText(context, 'تغيير اسم المستخدم', 'Change username')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          autocorrect: false,
+          textCapitalization: TextCapitalization.none,
+          decoration: const InputDecoration(
+            prefixText: '@',
+            hintText: 'username',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(oursText(context, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(oursText(context, 'حفظ', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (nextUsername == null || !mounted) return;
+
+    final normalized = nextUsername.trim().toLowerCase();
+    if (!RegExp(r'^[a-z0-9_]{3,20}$').hasMatch(normalized)) {
+      showMessage(oursText(
+        context,
+        'اسم المستخدم يجب أن يكون من 3 إلى 20 حرفًا إنجليزيًا أو رقمًا أو _',
+        'Username must be 3–20 characters using letters, numbers, or _',
+      ));
+      return;
+    }
+    if (normalized == username) return;
+
+    setState(() => saving = true);
+    try {
+      final user = db.auth.currentUser;
+      if (user == null) throw Exception('No authenticated user');
+      await db
+          .from('duo_profiles')
+          .update({'username': normalized})
+          .eq('user_id', user.id);
+      if (!mounted) return;
+      setState(() => username = normalized);
+      showMessage(oursText(context, 'تم تغيير اسم المستخدم بنجاح', 'Username updated successfully'));
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().toLowerCase().contains('duplicate') ||
+              e.toString().toLowerCase().contains('unique')
+          ? oursText(context, 'اسم المستخدم مستخدم بالفعل', 'That username is already taken')
+          : oursText(context, 'تعذر تغيير اسم المستخدم. تحقق من الاتصال وحاول مجددًا.', 'Could not update username. Check your connection and retry.');
+      showMessage(message);
+    } finally {
+      if (mounted) setState(() => saving = false);
     }
   }
 
@@ -2384,7 +2699,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
       await db.auth.updateUser(UserAttributes(password: password));
       showMessage(oursText(context, 'تم تحديث كلمة المرور', 'Password updated'));
     } catch (e) {
-      showMessage(oursText(context, 'تعذر تغيير كلمة المرور: $e', 'Could not change password: $e'));
+      showMessage(oursText(context, 'تعذر تغيير كلمة المرور. تحقق من اتصالك وحاول مجددًا.', 'Could not change password. Check your connection and retry.'));
     }
   }
 
@@ -2415,201 +2730,381 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     super.dispose();
   }
 
+  Widget sectionTitle(String title, String subtitle, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: gold.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: gold.withOpacity(0.18)),
+            ),
+            child: Icon(icon, color: gold, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(color: lavender, fontSize: 11)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget settingsCard({required List<Widget> children}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: purple.withOpacity(0.72),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: gold.withOpacity(0.12)),
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget settingsRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    VoidCallback? onTap,
+    Widget? trailing,
+    Color? iconColor,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: (iconColor ?? gold).withOpacity(0.10),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(icon, color: iconColor ?? gold, size: 20),
+      ),
+      title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Text(subtitle, style: const TextStyle(color: lavender, fontSize: 11, height: 1.35)),
+      ),
+      trailing: trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right_rounded, color: lavender)),
+      onTap: onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final displayName = displayNameController.text.trim();
+    final accountTitle = displayName.isNotEmpty
+        ? displayName
+        : (username.isNotEmpty ? '@$username' : oursText(context, 'حساب OURS', 'OURS account'));
+
     return Scaffold(
+      backgroundColor: navy,
       appBar: AppBar(
-        title: Text(
-          oursText(context, 'الملف الشخصي والإعدادات', 'Profile & settings'),
-          style: TextStyle(color: gold, fontSize: 18),
-        ),
+        elevation: 0,
         backgroundColor: navy,
+        centerTitle: false,
+        title: Text(
+          oursText(context, 'الإعدادات', 'Settings'),
+          style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            tooltip: oursText(context, 'تحديث البيانات', 'Refresh account'),
+            onPressed: loading ? null : () {
+              setState(() => loading = true);
+              loadProfile();
+              loadPreferences();
+            },
+            icon: const Icon(Icons.refresh_rounded, color: lavender),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: gold))
           : ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 34),
               children: [
-                const SizedBox(height: 12),
-                GestureDetector(
-                  onTap: uploadingAvatar ? null : chooseAvatar,
-                  child: Stack(
-                    alignment: Alignment.center,
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [purple, navy.withOpacity(0.96)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: gold.withOpacity(0.24)),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 18, offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 48,
-                        backgroundColor: purple,
-                        backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                        child: avatarUrl == null ? const Icon(Icons.person_rounded, color: gold, size: 48) : null,
+                      GestureDetector(
+                        onTap: uploadingAvatar ? null : chooseAvatar,
+                        child: Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 34,
+                              backgroundColor: navy,
+                              backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                              child: avatarUrl == null ? const Icon(Icons.person_rounded, color: gold, size: 34) : null,
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                width: 23,
+                                height: 23,
+                                decoration: const BoxDecoration(color: gold, shape: BoxShape.circle),
+                                child: uploadingAvatar
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(5),
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: navy),
+                                      )
+                                    : const Icon(Icons.edit_rounded, color: navy, size: 13),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Positioned(
-                        bottom: 0, right: 0,
-                        child: CircleAvatar(
-                          radius: 16, backgroundColor: gold,
-                          child: uploadingAvatar
-                              ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: navy))
-                              : const Icon(Icons.camera_alt_outlined, color: navy, size: 17),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(accountTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 4),
+                            Text(email.isEmpty ? oursText(context, 'البريد غير متاح', 'Email unavailable') : email,
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: lavender, fontSize: 11)),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: gold.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: gold.withOpacity(0.22)),
+                              ),
+                              child: Text(
+                                username.isEmpty ? 'OURS · PRIVATE ACCOUNT' : '@$username  ·  OURS',
+                                style: const TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(oursText(context, 'اضغط لتغيير الصورة', 'Tap to change photo'), style: const TextStyle(color: lavender, fontSize: 12)),
-                const SizedBox(height: 14),
-                Center(
-                  child: Text(
-                    username.isEmpty ? oursText(context, 'حساب OURS', 'OURS account') : '@$username',
-                    style: const TextStyle(
-                      color: lavender,
-                      letterSpacing: 1,
+
+                sectionTitle(
+                  oursText(context, 'الملف الشخصي', 'Profile'),
+                  oursText(context, 'عدّل المعلومات التي تظهر لشريكك', 'Manage the details your partner sees'),
+                  Icons.person_outline_rounded,
+                ),
+                settingsCard(children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: TextField(
+                      controller: displayNameController,
+                      maxLength: 30,
+                      decoration: InputDecoration(
+                        labelText: oursText(context, 'الاسم الظاهر', 'Display name'),
+                        hintText: oursText(context, 'اكتب اسمك', 'Enter your name'),
+                        prefixIcon: const Icon(Icons.badge_outlined),
+                        filled: true,
+                        fillColor: navy.withOpacity(0.6),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                        counterStyle: const TextStyle(color: lavender, fontSize: 10),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  oursText(context, 'معلومات الحساب', 'Account information'),
-                  style: TextStyle(color: gold, fontSize: 18),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: displayNameController,
-                  maxLength: 30,
-                  decoration: InputDecoration(
-                    labelText: oursText(context, 'الاسم الظاهر', 'Display name'),
-                    hintText: oursText(context, 'كيف تريد أن يظهر اسمك؟', 'How should your name appear?'),
-                    prefixIcon: Icon(Icons.badge_outlined),
-                    border: OutlineInputBorder(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.cake_outlined),
+                      label: Text(birthDate == null
+                        ? oursText(context, 'إضافة تاريخ الميلاد', 'Add birthday')
+                        : oursText(context, 'تاريخ الميلاد: ${DateFormat('yyyy/MM/dd').format(birthDate!)}', 'Birthday: ${DateFormat('yyyy/MM/dd').format(birthDate!)}')),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: birthDate ?? DateTime(2008, 1, 1),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null && mounted) setState(() => birthDate = picked);
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: bioController,
-                  maxLength: 160,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: oursText(context, 'نبذة عنك', 'About you'),
-                    hintText: oursText(context, 'اكتب نبذة قصيرة تظهر في ملفك الشخصي', 'Write a short profile bio'),
-                    prefixIcon: Icon(Icons.notes_rounded),
-                    border: OutlineInputBorder(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: TextField(
+                      controller: bioController,
+                      maxLength: 160,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: oursText(context, 'نبذة شخصية', 'About you'),
+                        hintText: oursText(context, 'مساحة صغيرة تعبّر عنك', 'A short introduction'),
+                        prefixIcon: const Icon(Icons.notes_rounded),
+                        filled: true,
+                        fillColor: navy.withOpacity(0.6),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                        counterStyle: const TextStyle(color: lavender, fontSize: 10),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: oursText(context, 'اسم المستخدم', 'Username'),
-                    prefixIcon: Icon(Icons.alternate_email),
-                    border: OutlineInputBorder(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton.icon(
+                        onPressed: saving ? null : saveProfile,
+                        icon: saving
+                            ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: navy))
+                            : const Icon(Icons.check_rounded),
+                        label: Text(oursText(context, 'حفظ الملف الشخصي', 'Save profile')),
+                      ),
+                    ),
                   ),
-                  child: Text(username.isEmpty ? '—' : username),
+                ]),
+
+                sectionTitle(
+                  oursText(context, 'التفضيلات', 'Preferences'),
+                  oursText(context, 'تحكّم بتجربة استخدام OURS', 'Make OURS work the way you like'),
+                  Icons.tune_rounded,
                 ),
-                const SizedBox(height: 14),
-                InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: oursText(context, 'البريد المرتبط بالحساب', 'Account email'),
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
+                settingsCard(children: [
+                  settingsRow(
+                    icon: Icons.notifications_off_outlined,
+                    title: oursText(context, 'الوضع الهادئ', 'Quiet mode'),
+                    subtitle: oursText(context, 'كتم التنبيهات أثناء استخدام التطبيق', 'Mute notifications while using the app'),
+                    trailing: Switch(
+                      value: quietMode,
+                      activeColor: gold,
+                      onChanged: (value) async {
+                        setState(() => quietMode = value);
+                        await savePreference('ours_quiet_mode', value);
+                      },
+                    ),
                   ),
-                  child: Text(email.isEmpty ? oursText(context, 'غير متاح', 'Not available') : email),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: saving ? null : saveProfile,
-                    icon: saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: navy,
-                            ),
-                          )
-                        : const Icon(Icons.save_outlined),
-                    label: Text(oursText(context, 'حفظ التغييرات', 'Save changes')),
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  settingsRow(
+                    icon: Icons.language_rounded,
+                    title: oursText(context, 'لغة التطبيق', 'App language'),
+                    subtitle: languageCode == 'ar' ? 'العربية' : 'English',
+                    trailing: DropdownButton<String>(
+                      value: languageCode,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: purple,
+                      items: const [
+                        DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                        DropdownMenuItem(value: 'en', child: Text('English')),
+                      ],
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        setState(() => languageCode = value);
+                        await OursAppSettings.setLanguage(value);
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 30),
-                Text(
-                  oursText(context, 'الإعدادات والخصوصية', 'Settings & privacy'),
-                  style: TextStyle(color: gold, fontSize: 18),
-                ),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  value: quietMode,
-                  activeColor: gold,
-                  secondary: const Icon(Icons.notifications_off_outlined, color: gold),
-                  title: Text(oursText(context, 'الوضع الهادئ', 'Quiet mode')),
-                  subtitle: Text(oursText(context, 'كتم التنبيهات التي تصل أثناء استخدام التطبيق', 'Mute notifications while using the app'),
-                      style: TextStyle(color: lavender)),
-                  onChanged: (value) {
-                    setState(() => quietMode = value);
-                    savePreference('ours_quiet_mode', value);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.language_rounded, color: gold),
-                  title: Text(oursText(context, 'لغة التطبيق', 'App language')),
-                  subtitle: Text(languageCode == 'ar' ? 'العربية' : 'English'),
-                  trailing: DropdownButton<String>(
-                    value: languageCode,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 'ar', child: Text('العربية')),
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                    ],
-                    onChanged: (value) async {
-                      if (value == null) return;
-                      setState(() => languageCode = value);
-                      await OursAppSettings.setLanguage(value);
-                    },
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  settingsRow(
+                    icon: Icons.delete_outline_rounded,
+                    title: oursText(context, 'تأكيد الحذف', 'Confirm before deleting'),
+                    subtitle: oursText(context, 'اطلب تأكيدًا قبل حذف العناصر', 'Ask before deleting items'),
+                    trailing: Switch(
+                      value: confirmBeforeDelete,
+                      activeColor: gold,
+                      onChanged: (value) async {
+                        setState(() => confirmBeforeDelete = value);
+                        await savePreference('ours_confirm_delete', value);
+                      },
+                    ),
                   ),
+                ]),
+
+                sectionTitle(
+                  oursText(context, 'الأمان والخصوصية', 'Security & privacy'),
+                  oursText(context, 'حسابك ومساحتكما الخاصة', 'Your account and private space'),
+                  Icons.shield_outlined,
                 ),
-                SwitchListTile(
-                  value: confirmBeforeDelete,
-                  activeColor: gold,
-                  secondary: const Icon(Icons.delete_outline, color: gold),
-                  title: Text(oursText(context, 'تأكيد الحذف', 'Confirm before deleting')),
-                  subtitle: Text(oursText(context, 'الاحتفاظ بتأكيد قبل حذف العناصر', 'Ask before deleting items'),
-                      style: TextStyle(color: lavender)),
-                  onChanged: (value) {
-                    setState(() => confirmBeforeDelete = value);
-                    savePreference('ours_confirm_delete', value);
-                  },
+                settingsCard(children: [
+                  settingsRow(
+                    icon: Icons.alternate_email_rounded,
+                    title: oursText(context, 'تغيير اسم المستخدم', 'Change username'),
+                    subtitle: username.isEmpty ? oursText(context, 'اختر اسمًا لحسابك', 'Set your account username') : '@$username',
+                    onTap: saving ? null : changeUsername,
+                  ),
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  settingsRow(
+                    icon: Icons.password_rounded,
+                    title: oursText(context, 'تغيير كلمة المرور', 'Change password'),
+                    subtitle: oursText(context, 'استخدم كلمة مرور قوية وخاصة', 'Keep your account protected'),
+                    onTap: changePassword,
+                  ),
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  settingsRow(
+                    icon: Icons.lock_outline_rounded,
+                    title: oursText(context, 'مساحتك الخاصة', 'Your private space'),
+                    subtitle: oursText(context, 'محتوى OURS مخصص لك ولشريكك فقط', 'Your OURS content is only for you and your partner'),
+                  ),
+                  Divider(height: 1, indent: 68, color: gold.withOpacity(0.10)),
+                  settingsRow(
+                    icon: Icons.people_alt_outlined,
+                    title: oursText(context, 'حد الأعضاء', 'Member limit'),
+                    subtitle: oursText(context, 'حسابان فقط في كل مساحة', 'Exactly two accounts per space'),
+                    trailing: const Text('2 / 2', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+
+                sectionTitle(
+                  oursText(context, 'حول التطبيق', 'About the app'),
+                  oursText(context, 'معلومات عن تجربتك مع OURS', 'Your OURS experience'),
+                  Icons.info_outline_rounded,
                 ),
-                settingsTile(
-                  icon: Icons.password_rounded,
-                  title: oursText(context, 'تغيير كلمة المرور', 'Change password'),
-                  subtitle: oursText(context, 'حدّث كلمة مرور حسابك', 'Update your account password'),
-                  onTap: changePassword,
-                ),
-                settingsTile(
-                  icon: Icons.lock_outline,
-                  title: oursText(context, 'مساحتك الخاصة', 'Your private space'),
-                  subtitle: oursText(context, 'المحادثة والملفات مخصصة لأعضاء مساحتك فقط', 'Your private content is only visible to your connected partner'),
-                ),
-                settingsTile(
-                  icon: Icons.people_outline,
-                  title: oursText(context, 'عدد الأعضاء', 'Members'),
-                  subtitle: oursText(context, 'كل مساحة في OURS مخصصة لشخصين فقط', 'Every OURS space is designed for two people'),
-                ),
-                settingsTile(
-                  icon: Icons.info_outline,
-                  title: oursText(context, 'حول OURS', 'About OURS'),
-                  subtitle: 'YOUR PRIVATE UNIVERSE · الإصدار 1.0.0',
-                ),
-                const SizedBox(height: 16),
+                settingsCard(children: [
+                  settingsRow(
+                    icon: Icons.all_inclusive_rounded,
+                    title: 'OURS',
+                    subtitle: 'YOUR PRIVATE UNIVERSE',
+                    trailing: const Text('1.0.0', style: TextStyle(color: lavender, fontSize: 12)),
+                  ),
+                ]),
+
+                const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: signOut,
-                  icon: const Icon(Icons.logout),
-                  label: Text(oursText(context, 'تسجيل الخروج', 'Log out')),
+                  icon: const Icon(Icons.logout_rounded),
+                  label: Text(oursText(context, 'تسجيل الخروج من الحساب', 'Sign out of account')),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: gold,
-                    side: const BorderSide(color: gold),
-                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    foregroundColor: Colors.redAccent,
+                    side: BorderSide(color: Colors.redAccent.withOpacity(0.55)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: Text('MADE FOR TWO  ·  OURS',
+                    style: TextStyle(color: lavender.withOpacity(0.65), fontSize: 10, letterSpacing: 2)),
                 ),
               ],
             ),
@@ -2619,11 +3114,13 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
 
 class AudioMessageBubble extends StatefulWidget {
   final String audioPath;
+  final String? localFilePath;
   final bool isMine;
 
   const AudioMessageBubble({
     super.key,
     required this.audioPath,
+    this.localFilePath,
     required this.isMine,
   });
 
@@ -2645,10 +3142,15 @@ class _AudioMessageBubbleState extends State<AudioMessageBubble> {
     try {
       // Generate a fresh signed URL each time so long-open chats do not
       // attempt playback with an expired 15-minute URL.
-      final url = await Supabase.instance.client.storage
-          .from('duo-private')
-          .createSignedUrl(widget.audioPath, 900);
-      await player.play(UrlSource(url));
+      final localPath=widget.localFilePath??widget.audioPath;
+      if(localPath.isNotEmpty&&await File(localPath).exists()){
+        await player.play(DeviceFileSource(localPath));
+      }else{
+        final url = await Supabase.instance.client.storage
+            .from('duo-private')
+            .createSignedUrl(widget.audioPath, 900);
+        await player.play(UrlSource(url));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
