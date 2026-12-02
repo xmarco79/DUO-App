@@ -304,7 +304,8 @@ class _StudioState extends State<_StudioView> {
               .toList();
         } catch (_) {}
       }
-      final queue = await _readStudioOutbox();
+      final queue = (await _readStudioOutbox()).where((operation) =>
+          (operation['op'] == 'delete' ? operation['scope'] : (operation['row'] as Map)['scope'])?.toString() == scope).toList();
       if (!OursOfflineService.hasNetworkInterface) {
         final local = <String, Map<String, dynamic>>{
           for (final row in cached) row['id'].toString(): row,
@@ -450,7 +451,7 @@ class _StudioState extends State<_StudioView> {
           ..sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
         if (own.isEmpty) return;
         final last = Map<String, dynamic>.from(own.first);
-        await _queueStudioOperation({'op': 'delete', 'id': last['id']});
+        await _queueStudioOperation({'op': 'delete', 'id': last['id'], 'scope': scope});
         if (mounted) setState(() { rows.removeWhere((row) => row['id'].toString() == last['id'].toString()); redoStack.add(last); });
         await _persistStudioCache();
         return;
@@ -525,7 +526,7 @@ class _StudioState extends State<_StudioView> {
             row['owner_id'].toString() == db.auth.currentUser!.id &&
             row['scope'].toString() == scope).toList();
         for (final row in own) {
-          await _queueStudioOperation({'op': 'delete', 'id': row['id']});
+          await _queueStudioOperation({'op': 'delete', 'id': row['id'], 'scope': scope});
         }
         if (mounted) setState(() {
           rows.removeWhere((row) =>
