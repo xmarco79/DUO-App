@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,6 +86,33 @@ class _OursProfilePageState extends State<OursProfilePage> {
     }finally{_syncingProfileOutbox=false;}
   }
 
+  Future<void> _warmProfileAvatar()async{
+    if(!OursOfflineService.hasNetworkInterface.value||_profile==null)return;
+    final path=_profile?['avatar_path']?.toString()??'';
+    if(path.isEmpty)return;
+    try{
+      final root=await getApplicationSupportDirectory();
+      final dir=Directory('${root.path}/ours_profile_avatars');
+      await dir.create(recursive:true);
+      final safe=widget.userId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'),'_');
+      final file=File('${dir.path}/${safe}_${path.split('/').last}');
+      if(!await file.exists()||await file.length()==0){
+        final url=_db.storage.from('ours-avatars').getPublicUrl(path);
+        final client=HttpClient();
+        try{
+          final request=await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds:8));
+          final response=await request.close().timeout(const Duration(seconds:12));
+          if(response.statusCode<200||response.statusCode>=300)return;
+          final sink=file.openWrite();await response.pipe(sink);await sink.flush();await sink.close();
+        }finally{client.close(force:true);}
+      }
+      if(await file.exists()&&await file.length()>0&&mounted){
+        setState(()=>_profile?['local_avatar_path']=file.path);
+        await _saveProfileCache();
+      }
+    }catch(_){}
+  }
+
   Future<void> _load() async {
     var restored = false;
     try {
@@ -123,6 +151,7 @@ class _OursProfilePageState extends State<OursProfilePage> {
       if (_profile != null) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_cacheKey, jsonEncode(_profile));
+        unawaited(_warmProfileAvatar());
       }
     } catch (error) {
       if (!mounted) return;
@@ -201,6 +230,9 @@ class _OursProfilePageState extends State<OursProfilePage> {
     final avatarUrl = avatarPath == null || avatarPath.isEmpty
         ? null
         : _db.storage.from('ours-avatars').getPublicUrl(avatarPath);
+    final localAvatarPath=_profile?['local_avatar_path']?.toString();
+    final localAvatar=localAvatarPath!=null&&File(localAvatarPath).existsSync()?FileImage(File(localAvatarPath)):null;
+    final avatarImage=localAvatar??(OursOfflineService.hasNetworkInterface.value&&avatarUrl!=null?NetworkImage(avatarUrl):null);
 
     return Scaffold(
       backgroundColor: _profileBg,
@@ -248,8 +280,8 @@ class _OursProfilePageState extends State<OursProfilePage> {
                             child: CircleAvatar(
                               radius: 58,
                               backgroundColor: _profilePanel,
-                              backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl),
-                              child: avatarUrl == null
+                              backgroundImage: avatarImage,
+                              child: avatarImage == null
                                   ? Text(
                                       name.isEmpty ? 'O' : name.substring(0, 1).toUpperCase(),
                                       style: const TextStyle(
