@@ -1478,6 +1478,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final width=math.min(screen.width-16,330.0).toDouble();
   final menuWidth=math.min(screen.width-16,218.0).toDouble();
   final messageId=message['id'].toString();
+  final sentAt=DateTime.tryParse(message['created_at']?.toString()??'')?.toLocal();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
    {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
@@ -1564,7 +1565,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           Icon(Icons.schedule_rounded,color:skin.accent.withValues(alpha:.9),size:15),
           const SizedBox(width:7),
           Expanded(child:Text(
-           _oursMessageTimestamp(DateTime.tryParse(message['created_at']?.toString()??'')?.toLocal()??DateTime.now(),Directionality.of(context)==ui.TextDirection.rtl),
+           sentAt==null?'—':_oursMessageTimestamp(sentAt,Directionality.of(context)==ui.TextDirection.rtl),
            maxLines:1,overflow:TextOverflow.ellipsis,
            style:TextStyle(color:skin.accent,fontSize:10.5,fontWeight:FontWeight.w700),
           )),
@@ -2996,7 +2997,7 @@ class _ChatDetailsPageState extends State<_ChatDetailsPage>{
 class _ChatDetailTile extends StatelessWidget{
  final IconData icon;final String title,subtitle;final Color accent;final VoidCallback onTap;
  const _ChatDetailTile({required this.icon,required this.title,required this.subtitle,required this.accent,required this.onTap});
- @override Widget build(BuildContext c)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(17),border:Border.all(color:accent.withValues(alpha:.15))),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:accent,size:21)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,style:TextStyle(color:accent.withValues(alpha:.8),fontSize:11))])),Icon(Icons.chevron_right_rounded,color:accent.withValues(alpha:.6))])));}
+ @override Widget build(BuildContext c)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(constraints:const BoxConstraints(minHeight:76),margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(17),border:Border.all(color:accent.withValues(alpha:.15))),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:accent,size:21)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,style:TextStyle(color:accent.withValues(alpha:.8),fontSize:11))])),Icon(Icons.chevron_right_rounded,color:accent.withValues(alpha:.6))])));}
 
 
 
