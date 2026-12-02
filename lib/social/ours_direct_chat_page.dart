@@ -2890,6 +2890,8 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.fromLTRB(14,14,14,18),itemCount:rows.length,itemBuilder:(c,i){
       final row=rows[i],type=(row['message_type']??'text').toString(),body=(row['body']??'').toString();
+      final localPath=(row['local_file_path']??(File(body).existsSync()?body:null))?.toString()??'';
+      final hasLocalMedia=localPath.isNotEmpty&&File(localPath).existsSync();
       final date=DateTime.tryParse(row['created_at']?.toString()??'')?.toLocal();
       final previous=i>0?DateTime.tryParse(rows[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
@@ -2957,55 +2959,64 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                 mainAxisSize: MainAxisSize.min,
                 children: [
                  if (type == 'image' || type == 'sticker')
-                  FutureBuilder<String>(
-                   future: _signedSelf(body),
-                   builder: (c, s) => s.hasData
-                    ? GestureDetector(
-                       onTap: () => _openSelfImage(body),
-                       child: type == 'sticker'
-                        ? Image.network(s.data!, width: 150, height: 150, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, color: skin.accent, size: 38))
-                        : ClipRRect(
-                           borderRadius: BorderRadius.circular(18),
-                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 280, maxHeight: 360),
-                            child: Image.network(s.data!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, color: skin.accent, size: 38)),
-                           ),
-                          ),
-                      )
-                    : SizedBox(width: 180, height: 130, child: Center(child: CircularProgressIndicator(color: skin.accent))),
-                  )
+                  hasLocalMedia
+                   ? GestureDetector(
+                      onTap:()=>_openSelfImage(localPath),
+                      child:type=='sticker'
+                       ? Image.file(File(localPath),width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                       : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
+                          constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                          child:Image.file(File(localPath),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
+                         )),
+                     )
+                   : FutureBuilder<String>(
+                      future:_signedSelf(body),
+                      builder:(c,s)=>s.hasData
+                       ? GestureDetector(
+                          onTap:()=>_openSelfImage(body),
+                          child:type=='sticker'
+                           ? Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                           : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
+                              constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                              child:Image.network(s.data!,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
+                             )),
+                         )
+                       : SizedBox(width:180,height:130,child:Center(child:CircularProgressIndicator(color:skin.accent))),
+                     )
                  else if (type == 'file' && (row['mime_type'] ?? '').toString().startsWith('video/'))
-                  FutureBuilder<String>(
-                   future: _signedSelf(body),
-                   builder: (c, s) => s.hasError
-                    ? InkWell(onTap: () => _playSelfVideo(body), child: Container(width: 210, height: 118, decoration: BoxDecoration(color: skin.partner, borderRadius: BorderRadius.circular(16)), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle_fill_rounded, color: skin.accent, size: 38), const SizedBox(height: 5), Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'), textAlign: TextAlign.center, style: TextStyle(color: skin.accent, fontSize: 10, fontWeight: FontWeight.w700))]))))
-                    : s.hasData
-                     ? GestureDetector(
-                        onTap: () => _playSelfVideo(body),
-                        child: ClipRRect(
-                         borderRadius: BorderRadius.circular(18),
-                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280, maxHeight: 360),
-                          child: _LibraryVideoPreview(url: s.data!, accent: skin.accent),
-                         ),
-                        ),
-                       )
-                     : SizedBox(width: 190, height: 112, child: Center(child: CircularProgressIndicator(color: skin.accent))),
-                  )
+                  hasLocalMedia
+                   ? GestureDetector(
+                      onTap:()=>_playSelfVideo(localPath),
+                      child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
+                       constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                       child:_LibraryVideoPreview(url:'',file:File(localPath),accent:skin.accent),
+                      )),
+                     )
+                   : FutureBuilder<String>(
+                      future:_signedSelf(body),
+                      builder:(c,s)=>s.hasError
+                       ? InkWell(onTap:()=>_playSelfVideo(body),child:Container(width:210,height:118,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))))
+                       : s.hasData
+                        ? GestureDetector(onTap:()=>_playSelfVideo(body),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
+                           constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                           child:_LibraryVideoPreview(url:s.data!,accent:skin.accent),
+                          )))
+                        : SizedBox(width:190,height:112,child:Center(child:CircularProgressIndicator(color:skin.accent))),
+                     )
                  else if (type == 'file')
                   InkWell(
-                   onTap: () => _openSelfFile(body),
-                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.insert_drive_file_outlined, color: skin.accent, size: 30),
-                    const SizedBox(width: 8),
-                    Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                     Text((row['file_name'] ?? body.split('/').last).toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
-                     Text('${((row['file_size'] as num?)?.toInt() ?? 0) / 1024 > 1024 ? (((row['file_size'] as num?)?.toInt() ?? 0) / 1048576).toStringAsFixed(1) + ' MB' : (((row['file_size'] as num?)?.toInt() ?? 0) / 1024).toStringAsFixed(0) + ' KB'} · ${(row['mime_type'] ?? '').toString()}', style: TextStyle(color: skin.accent, fontSize: 10)),
+                   onTap:()=>_openSelfFile(hasLocalMedia?localPath:body),
+                   child:Row(mainAxisSize:MainAxisSize.min,children:[
+                    Icon(Icons.insert_drive_file_outlined,color:skin.accent,size:30),
+                    const SizedBox(width:8),
+                    Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                     Text((row['file_name']??body.split('/').last).toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white)),
+                     Text('${((row['file_size'] as num?)?.toInt()??0)/1024>1024?(((row['file_size'] as num?)?.toInt()??0)/1048576).toStringAsFixed(1)+' MB':(((row['file_size'] as num?)?.toInt()??0)/1024).toStringAsFixed(0)+' KB'} · ${(row['mime_type']??'').toString()}',style:TextStyle(color:skin.accent,fontSize:10)),
                     ])),
                    ]),
                   )
                  else if (type == 'audio')
-                  _DirectAudioBubble(path: body, skin: skin, signed: _signedSelf, cache: _cachedSelfMediaFile, ar: ar)
+                  _DirectAudioBubble(path:hasLocalMedia?localPath:body,skin:skin,signed:_signedSelf,cache:_cachedSelfMediaFile,ar:ar)
                  else
                   Text(body, textAlign: TextAlign.start, textDirection: _oursMessageTextDirection(body, Directionality.of(c)), style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.32)),
                  if (row['pinned'] == true)
