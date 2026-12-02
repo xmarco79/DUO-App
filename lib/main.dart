@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'notifications/ours_push_service.dart';
+import 'core/ours_offline_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -142,15 +143,22 @@ class OursAppSettings {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await OursAppSettings.load();
+  await OursOfflineService.initialize();
 
   await Supabase.initialize(
     url: 'https://sthlcrgwpzqhxtpevqwg.supabase.co',
     publishableKey: 'sb_publishable_xUgF7Wh8fE4wMpuZSrROwA_DNdPJKGM',
   );
 
-  try { await OursPushService.initialize().timeout(const Duration(seconds: 6)); } catch (_) { /* Push is optional at startup. */ }
-
   runApp(const OursApp());
+  OursOfflineService.hasNetworkInterface.addListener(() {
+    if (OursOfflineService.hasNetworkInterface.value) {
+      unawaited(OursPushService.initialize());
+    }
+  });
+  if (OursOfflineService.hasNetworkInterface.value) {
+    unawaited(OursPushService.initialize());
+  }
 }
 
 // ==================== APP ====================
@@ -174,9 +182,38 @@ class OursApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        builder: (context, child) => Directionality(
-          textDirection: locale.languageCode == 'ar' ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => ValueListenableBuilder<bool>(
+          valueListenable: OursOfflineService.hasNetworkInterface,
+          builder: (context, hasNetwork, _) => Directionality(
+            textDirection: locale.languageCode == 'ar' ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+            child: SafeArea(
+              top: true,
+              bottom: false,
+              child: Column(
+                children: [
+                  if (!hasNetwork)
+                    Container(
+                      width: double.infinity,
+                      height: 32,
+                      color: const Color(0xFF3A2B1C),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_rounded, color: gold, size: 15),
+                          const SizedBox(width: 7),
+                          Text(
+                            oursText(context, 'وضع عدم الاتصال · تعمل البيانات المحفوظة', 'Offline mode · Saved data is available'),
+                            style: const TextStyle(color: Color(0xFFFFE2B8), fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ),
         ),
         theme: ThemeData(
           fontFamily: fontFamily,
