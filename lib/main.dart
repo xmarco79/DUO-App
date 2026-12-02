@@ -1203,105 +1203,77 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> sendImage() async {
     if (uploadingImage || sending) return;
-
     try {
-      final picked = await imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 82,
-        maxWidth: 1920,
-      );
-      if (picked == null || !mounted) return;
-
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty) {
-        showMessage('الصورة المحددة فارغة');
-        return;
+      final picked=await imagePicker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1920);
+      if(picked==null||!mounted)return;
+      final bytes=await picked.readAsBytes();
+      if(bytes.isEmpty){showMessage('الصورة المحددة فارغة');return;}
+      if(bytes.length>15*1024*1024){showMessage('حجم الصورة كبير. اختر صورة أقل من 15 ميجابايت');return;}
+      final extension=picked.name.contains('.')?picked.name.split('.').last.toLowerCase():'jpg';
+      const allowed={'jpg','jpeg','png','webp','gif'};
+      if(!allowed.contains(extension)){showMessage('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو GIF');return;}
+      final mime=switch(extension){'png'=>'image/png','webp'=>'image/webp','gif'=>'image/gif',_=>'image/jpeg'};
+      final replyId=replyingTo?['id']?.toString();
+      setState(()=>uploadingImage=true);
+      try{
+        final id=_newGroupMessageId(),created=DateTime.now().toUtc().toIso8601String();
+        final safe='ours_${id}.${extension}';
+        final storagePath='${widget.spaceId}/${currentUserId}/${safe}';
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final local=File('${cacheDir.path}/${safe}');
+        await local.writeAsBytes(bytes,flush:true);
+        await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'image','reply_to':replyId,'file_name':picked.name,'file_size':bytes.length,'mime_type':mime,'created_at':created};
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        if(mounted)setState(()=>replyingTo=null);
+        if(mounted)showMessage('تم إرسال الصورة');
+      }catch(_){
+        await _queueGroupMedia(bytes,picked.name,'image',mime,replyId:replyId);
+        if(mounted)setState(()=>replyingTo=null);
       }
-      if (bytes.length > 15 * 1024 * 1024) {
-        showMessage('حجم الصورة كبير. اختر صورة أقل من 15 ميجابايت');
-        return;
-      }
-
-      setState(() => uploadingImage = true);
-
-      final originalName = picked.name;
-      final extension = originalName.contains('.')
-          ? originalName.split('.').last.toLowerCase()
-          : 'jpg';
-      const allowedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif'};
-      if (!allowedExtensions.contains(extension)) {
-        showMessage('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو GIF');
-        return;
-      }
-      final safeExtension = extension;
-      final contentType = switch (safeExtension) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        'gif' => 'image/gif',
-        _ => 'image/jpeg',
-      };
-
-      final storagePath =
-          '${widget.spaceId}/$currentUserId/'
-          '${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
-
-      await db.storage.from('duo-private').uploadBinary(
-        storagePath,
-        bytes,
-        fileOptions: FileOptions(
-          contentType: contentType,
-          cacheControl: '3600',
-          upsert: false,
-        ),
-      );
-
-      try {
-        await db.from('duo_messages').insert({
-          'space_id': widget.spaceId,
-          'sender_id': currentUserId,
-          'body': storagePath,
-          'message_type': 'image',
-          if (replyingTo != null) 'reply_to': replyingTo!['id'],
-        });
-        if (mounted) setState(() => replyingTo = null);
-      } catch (_) {
-        await db.storage.from('duo-private').remove([storagePath]);
-        rethrow;
-      }
-
-      if (mounted) showMessage('تم إرسال الصورة');
-    } catch (e) {
-      if (mounted) showMessage('تعذر إرسال الصورة: $e');
-    } finally {
-      if (mounted) setState(() => uploadingImage = false);
-    }
+    }catch(e){if(mounted)showMessage('تعذر إرسال الصورة: $e');}
+    finally{if(mounted)setState(()=>uploadingImage=false);}
   }
 
   Future<void> sendFile() async {
-    if (uploadingFile || uploadingImage || sending) return;
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip'],
-        withData: true,
+    if(uploadingFile||uploadingImage||sending)return;
+    try{
+      final result=await FilePicker.platform.pickFiles(
+        type:FileType.custom,
+        allowedExtensions:['pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx','zip'],
+        withData:true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) { showMessage('تعذر قراءة الملف المحدد'); return; }
-      if (bytes.length > 20 * 1024 * 1024) { showMessage('حجم الملف يتجاوز الحد المسموح (20 ميجابايت)'); return; }
-      setState(() => uploadingFile = true);
-      final extension = (file.extension ?? '').toLowerCase();
-      final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_').replaceAll('..', '_');
-      final storagePath = '${widget.spaceId}/$currentUserId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-      await db.storage.from('duo-private').uploadBinary(storagePath, bytes, fileOptions: FileOptions(contentType: _fileMimeType(extension), cacheControl: '3600', upsert: false));
-      try {
-        await db.from('duo_messages').insert({'space_id': widget.spaceId, 'sender_id': currentUserId, 'body': storagePath, 'message_type': 'file', if (replyingTo != null) 'reply_to': replyingTo!['id']});
-        if (mounted) setState(() => replyingTo = null);
-      } catch (_) { await db.storage.from('duo-private').remove([storagePath]); rethrow; }
-      if (mounted) showMessage('تم إرسال الملف');
-    } catch (e) { if (mounted) showMessage('تعذر إرسال الملف: $e'); }
-    finally { if (mounted) setState(() => uploadingFile = false); }
+      if(result==null||result.files.isEmpty||!mounted)return;
+      final file=result.files.single;
+      final bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
+      if(bytes==null||bytes.isEmpty){showMessage('تعذر قراءة الملف المحدد');return;}
+      if(bytes.length>20*1024*1024){showMessage('حجم الملف يتجاوز الحد المسموح (20 ميجابايت)');return;}
+      final extension=(file.extension??'').toLowerCase();
+      final mime=_fileMimeType(extension);
+      final replyId=replyingTo?['id']?.toString();
+      setState(()=>uploadingFile=true);
+      try{
+        final id=_newGroupMessageId(),created=DateTime.now().toUtc().toIso8601String();
+        final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll('..','_');
+        final storagePath='${widget.spaceId}/${currentUserId}/${id}_${safe}';
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final local=File('${cacheDir.path}/${id}_${safe}');
+        await local.writeAsBytes(bytes,flush:true);
+        await db.storage.from('duo-private').uploadBinary(storagePath,bytes,fileOptions:FileOptions(contentType:mime,cacheControl:'3600',upsert:true));
+        final payload=<String,dynamic>{'id':id,'space_id':widget.spaceId,'sender_id':currentUserId,'body':storagePath,'message_type':'file','reply_to':replyId,'file_name':file.name,'file_size':bytes.length,'mime_type':mime,'created_at':created};
+        await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+        if(mounted)setState(()=>replyingTo=null);
+        if(mounted)showMessage('تم إرسال الملف');
+      }catch(_){
+        await _queueGroupMedia(bytes,file.name,'file',mime,replyId:replyId);
+        if(mounted)setState(()=>replyingTo=null);
+      }
+    }catch(e){if(mounted)showMessage('تعذر إرسال الملف: $e');}
+    finally{if(mounted)setState(()=>uploadingFile=false);}
   }
 
   String _fileMimeType(String extension) {
