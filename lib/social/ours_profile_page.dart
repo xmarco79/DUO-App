@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/ours_offline_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -231,8 +232,8 @@ class _OursProfilePageState extends State<OursProfilePage> {
         ? null
         : _db.storage.from('ours-avatars').getPublicUrl(avatarPath);
     final localAvatarPath=_profile?['local_avatar_path']?.toString();
-    final localAvatar=localAvatarPath!=null&&File(localAvatarPath).existsSync()?FileImage(File(localAvatarPath)):null;
-    final avatarImage=localAvatar??(OursOfflineService.hasNetworkInterface.value&&avatarUrl!=null?NetworkImage(avatarUrl):null);
+    final ImageProvider<Object>? localAvatar=localAvatarPath!=null&&File(localAvatarPath).existsSync()?FileImage(File(localAvatarPath)):null;
+    final ImageProvider<Object>? avatarImage=localAvatar??(OursOfflineService.hasNetworkInterface.value&&avatarUrl!=null?NetworkImage(avatarUrl):null);
 
     return Scaffold(
       backgroundColor: _profileBg,
