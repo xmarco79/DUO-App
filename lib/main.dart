@@ -1588,7 +1588,16 @@ class _ChatPageState extends State<ChatPage> {
           'body':remotePath,'message_type':'audio','reply_to':replyId,'created_at':created,
         };
         await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
-        if(mounted)setState(()=>replyingTo=null);
+        final root=await getApplicationSupportDirectory();
+        final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+        await cacheDir.create(recursive:true);
+        final cached=await audioFile.copy('${cacheDir.path}/${id}_voice.m4a');
+        final localRow=<String,dynamic>{...payload,'local_file_path':cached.path,'file_name':safe,'file_size':bytes.length,'mime_type':'audio/mp4'};
+        if(mounted){
+          final index=messages.indexWhere((m)=>m['id'].toString()==id);
+          if(index<0)setState(()=>messages.add(localRow));else setState(()=>messages[index]=localRow);
+          setState(()=>replyingTo=null);await _persistGroupMessages();
+        }
         if(mounted)showMessage('تم إرسال الرسالة الصوتية');
       } catch (_) {
         await _queueGroupMedia(bytes,'voice_${DateTime.now().millisecondsSinceEpoch}.m4a','audio','audio/mp4',replyId:replyingTo?['id']?.toString());
