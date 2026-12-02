@@ -742,7 +742,7 @@ class _ChatPageState extends State<ChatPage> {
     final queue=await _readGroupOutbox(); queue.add(row); await _writeGroupOutbox(queue); if(!mounted)return; setState(()=>messages.add(row)); messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString())); await _persistGroupMessages(); scrollToBottom();
   }
   Future<void> _syncGroupOutbox() async {
-    if(_syncingGroupOutbox||!mounted)return; _syncingGroupOutbox=true;
+    if(_syncingGroupOutbox||!mounted||!OursOfflineService.hasNetworkInterface)return; _syncingGroupOutbox=true;
     try { final queue=await _readGroupOutbox(); if(queue.isEmpty)return; final remaining=<Map<String,dynamic>>[];
       for(var i=0;i<queue.length;i++){final item=queue[i];try{final payload=Map<String,dynamic>.from(item)..remove('local_pending'); await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true); final index=messages.indexWhere((m)=>m['id'].toString()==item['id'].toString()); if(mounted&&index>=0){final saved=Map<String,dynamic>.from(item)..remove('local_pending');setState(()=>messages[index]=saved);}}catch(_){remaining.addAll(queue.skip(i));break;}}
       await _writeGroupOutbox(remaining); await _persistGroupMessages();
@@ -962,6 +962,14 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final prefs=await SharedPreferences.getInstance(); final cached=prefs.getString(_groupCacheKey);
       if(cached!=null){try{final rows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();final queued=await _readGroupOutbox();final merged=<String,Map<String,dynamic>>{};for(final row in rows){merged[row['id'].toString()]=row;}for(final row in queued){merged[row['id'].toString()]=row;}if(mounted)setState(() { messages=merged.values.toList(); loading=false; });}catch(_){}}
+      if(!OursOfflineService.hasNetworkInterface){
+        final queued=await _readGroupOutbox();
+        final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():row};
+        for(final row in queued){merged[row['id'].toString()]=row;}
+        if(mounted)setState(()=>{messages=merged.values.toList(),loading=false});
+        scrollToBottom();
+        return;
+      }
       final result = await db
           .from('duo_messages')
           .select()
