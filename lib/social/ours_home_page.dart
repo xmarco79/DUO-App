@@ -520,6 +520,23 @@ class _StudioState extends State<_StudioView> {
     );
     if (confirmed != true) return;
     try {
+      if (!OursOfflineService.hasNetworkInterface) {
+        final own = rows.where((row) =>
+            row['owner_id'].toString() == db.auth.currentUser!.id &&
+            row['scope'].toString() == scope).toList();
+        for (final row in own) {
+          await _queueStudioOperation({'op': 'delete', 'id': row['id']});
+        }
+        if (mounted) setState(() {
+          rows.removeWhere((row) =>
+              row['owner_id'].toString() == db.auth.currentUser!.id &&
+              row['scope'].toString() == scope);
+          points = [];
+          redoStack.clear();
+        });
+        await _persistStudioCache();
+        return;
+      }
       var query = db.from('ours_canvas_strokes').delete().eq('space_id', widget.spaceId).eq('scope', scope);
       query = query.eq('owner_id', db.auth.currentUser!.id);
       await query;
