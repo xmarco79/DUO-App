@@ -804,7 +804,12 @@ class _ChatPageState extends State<ChatPage> {
               'created_at':item['created_at'],
             };
             await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
+            final root=await getApplicationSupportDirectory();
+            final cacheDir=Directory('${root.path}/ours_group_media/${widget.spaceId}');
+            await cacheDir.create(recursive:true);
+            final cached=await local.copy('${cacheDir.path}/${item['id']}_${item['file_name'].toString().replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_')}');
             if(await local.exists())await local.delete();
+            payload['local_file_path']=cached.path;
           }else{
             payload=Map<String,dynamic>.from(item)..remove('local_pending');
             await db.from('duo_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
@@ -1029,7 +1034,8 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> loadMessages() async {
     try {
       final prefs=await SharedPreferences.getInstance(); final cached=prefs.getString(_groupCacheKey);
-      if(cached!=null){try{final rows=(jsonDecode(cached) as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();final queued=await _readGroupOutbox();final merged=<String,Map<String,dynamic>>{};for(final row in rows){merged[row['id'].toString()]=row;}for(final row in queued){merged[row['id'].toString()]=row;}if(mounted)setState(() { messages=merged.values.toList(); loading=false; });}catch(_){}}
+      final cachedRows=<String,Map<String,dynamic>>{};
+      if(cached!=null){try{for(final e in (jsonDecode(cached) as List)){final row=Map<String,dynamic>.from(e as Map);cachedRows[row['id'].toString()]=row;}final queued=await _readGroupOutbox();final merged=<String,Map<String,dynamic>>{};for(final row in cachedRows.values){merged[row['id'].toString()]=row;}for(final row in queued){merged[row['id'].toString()]=row;}if(mounted)setState(() { messages=merged.values.toList(); loading=false; });}catch(_){}}
       if(!OursOfflineService.hasNetworkInterface.value){
         final queued=await _readGroupOutbox();
         final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():row};
@@ -1047,7 +1053,12 @@ class _ChatPageState extends State<ChatPage> {
       if (!mounted) return;
 
       final queued=await _readGroupOutbox(); final merged=<String,Map<String,dynamic>>{};
-      for(final row in List<Map<String,dynamic>>.from(result)){merged[row['id'].toString()]=row;} for(final row in queued){merged[row['id'].toString()]=row;}
+      for(final raw in List<Map<String,dynamic>>.from(result)){
+        final row=Map<String,dynamic>.from(raw),cachedRow=cachedRows[row['id'].toString()];
+        if(cachedRow?['local_file_path']!=null&&await File(cachedRow!['local_file_path'].toString()).exists())row['local_file_path']=cachedRow['local_file_path'];
+        merged[row['id'].toString()]=row;
+      }
+      for(final row in queued){merged[row['id'].toString()]=row;}
       setState((){messages=merged.values.toList();messages.sort((a,b)=>(a['created_at']??'').toString().compareTo((b['created_at']??'').toString()));loading=false;});
       await _persistGroupMessages(); await _syncGroupOutbox(); scrollToBottom();
     } catch (e) {
@@ -1283,6 +1294,11 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> openSharedFile(String path) async {
     try {
+      if(await File(path).exists()){
+        final opened=await launchUrl(Uri.file(path),mode:LaunchMode.externalApplication);
+        if(!opened&&mounted)showMessage('تعذر فتح الملف');
+        return;
+      }
       final url = await db.storage.from('duo-private').createSignedUrl(path, 900);
       final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (!opened && mounted) showMessage('تعذر فتح الملف');
