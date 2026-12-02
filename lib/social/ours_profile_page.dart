@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/ours_offline_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _profileBg = Color(0xFF10101C);
@@ -27,22 +30,49 @@ class _OursProfilePageState extends State<OursProfilePage> {
     _load();
   }
 
+  String get _cacheKey => 'ours_profile_cache_${_db.auth.currentUser?.id ?? 'local'}_${widget.userId}';
+
   Future<void> _load() async {
+    var restored = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString(_cacheKey);
+      if (cached != null) {
+        _profile = Map<String, dynamic>.from(jsonDecode(cached) as Map);
+        restored = true;
+        if (mounted) setState(() => _loading = false);
+      }
+    } catch (_) {}
+
+    if (!OursOfflineService.hasNetworkInterface) {
+      if (mounted) setState(() {
+        _error = restored ? null : 'offline-cache-missing';
+        _loading = false;
+      });
+      return;
+    }
+
     try {
       final row = await _db
           .from('duo_profiles')
           .select('user_id, username, display_name, avatar_path, bio, created_at, birth_date, show_age')
           .eq('user_id', widget.userId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() {
         _profile = row == null ? null : Map<String, dynamic>.from(row);
+        _error = null;
         _loading = false;
       });
+      if (_profile != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_cacheKey, jsonEncode(_profile));
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = restored ? null : error.toString();
         _loading = false;
       });
     }
