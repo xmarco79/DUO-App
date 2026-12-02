@@ -1472,8 +1472,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(message['local_pending']==true)return;
   final anchor=anchorContext.findRenderObject() as RenderBox?;
   if(anchor==null||!anchor.hasSize)return;
-  final origin=anchor.localToGlobal(Offset.zero),screen=MediaQuery.of(context).size;
+  final origin=anchor.localToGlobal(Offset.zero);
+  final screen=MediaQuery.of(context).size;
+  final media=MediaQuery.of(context);
+  final safeTop=media.padding.top;
+  final safeBottom=media.padding.bottom;
+  final availableHeight=screen.height-safeTop-safeBottom;
+  final anchorTop=(origin.dy-safeTop).clamp(0.0,availableHeight).toDouble();
   final width=math.min(screen.width-16,330.0).toDouble();
+  final menuWidth=math.min(screen.width-16,244.0).toDouble();
   final messageId=message['id'].toString();
   final actionItems=<Map<String,dynamic>>[
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
@@ -1484,43 +1491,94 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   const reactionHeight=54.0;
-  final reactionTop=(origin.dy-reactionHeight-6).clamp(8.0,screen.height-reactionHeight-8).toDouble();
-  final menuTop=(origin.dy+anchor.size.height+5).clamp(8.0,screen.height-70.0).toDouble();
-  final menuHeight=math.max(58.0,screen.height-menuTop-8).toDouble();
-  final isRtl=Directionality.of(context)==ui.TextDirection.rtl,placeRight=mine==isRtl;
-  final left=placeRight?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble():origin.dx.clamp(8.0,screen.width-width-8).toDouble();
+  final reactionTop=(anchorTop-reactionHeight-6).clamp(8.0,math.max(8.0,availableHeight-reactionHeight-8)).toDouble();
+  final rawMenuTop=anchorTop+anchor.size.height+6;
+  final menuTop=rawMenuTop.clamp(8.0,math.max(8.0,availableHeight-64)).toDouble();
+  final menuMaxHeight=math.max(60.0,availableHeight-menuTop-8).toDouble();
+  final isRtl=Directionality.of(context)==ui.TextDirection.rtl;
+  final placeRight=mine==isRtl;
+  final reactionLeft=placeRight
+   ?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble()
+   :origin.dx.clamp(8.0,screen.width-width-8).toDouble();
+  final menuLeft=placeRight
+   ?(origin.dx+anchor.size.width-menuWidth).clamp(8.0,screen.width-menuWidth-8).toDouble()
+   :origin.dx.clamp(8.0,screen.width-menuWidth-8).toDouble();
   await showGeneralDialog<void>(
-   context:context,barrierDismissible:true,barrierLabel:t('إغلاق','Close'),
-   barrierColor:Colors.black.withValues(alpha:.16),transitionDuration:const Duration(milliseconds:140),
-   pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.none,children:[
+   context:context,
+   barrierDismissible:true,
+   barrierLabel:t('إغلاق','Close'),
+   barrierColor:Colors.black.withValues(alpha:.16),
+   transitionDuration:const Duration(milliseconds:140),
+   pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
-    // Original reaction strip styling and icon, positioned directly above the selected message.
-    Positioned(left:left,top:reactionTop,width:width,child:Material(color:Colors.transparent,child:Container(
-     padding:const EdgeInsets.all(8),
-     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.55)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))]),
-     child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-      for(final value in const ['❤️','😂','😮','😢','🔥','👍'])
-       InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,value));},borderRadius:BorderRadius.circular(13),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.07),borderRadius:BorderRadius.circular(12)),child:Text(value,style:const TextStyle(fontSize:19)))),
-      InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},borderRadius:BorderRadius.circular(12),child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.add_rounded,color:skin.accent,size:22))),
-     ]),
-    ))),
-    // Original action chips remain in their own panel directly below the selected message.
-    Positioned(left:left,top:menuTop,width:width,child:Material(color:Colors.transparent,child:Container(
-     constraints:BoxConstraints(maxHeight:menuHeight),
-     padding:const EdgeInsets.all(8),
-     decoration:BoxDecoration(color:const Color(0xFF211B31),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.55)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))]),
-     child:SingleChildScrollView(child:Wrap(spacing:5,runSpacing:5,alignment:WrapAlignment.center,children:actionItems.map((action){
-      final color=action['color'] as Color;
-      return InkWell(onTap:(){Navigator.pop(dialogContext);unawaited(_messageActions(context,message,mine,type,body,presetChoice:action['id'] as String));},borderRadius:BorderRadius.circular(11),child:Container(
-       padding:const EdgeInsets.symmetric(horizontal:8,vertical:7),
-       decoration:BoxDecoration(color:skin.bg.withValues(alpha:.55),borderRadius:BorderRadius.circular(11),border:Border.all(color:skin.accent.withValues(alpha:.12))),
-       child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(action['icon'] as IconData,color:color,size:14),const SizedBox(width:4),Text(action['label'] as String,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w700))]),
-      ));
-     }).toList())),
-    ))),
+    // Reaction strip: anchored immediately above the selected message.
+    Positioned(left:reactionLeft,top:reactionTop,width:width,child:Material(
+     color:Colors.transparent,
+     child:Container(
+      padding:const EdgeInsets.all(8),
+      decoration:BoxDecoration(
+       color:const Color(0xFF211B31),
+       borderRadius:BorderRadius.circular(20),
+       border:Border.all(color:skin.accent.withValues(alpha:.55)),
+       boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))],
+      ),
+      child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+       for(final value in const ['❤️','😂','😮','😢','🔥','👍'])
+        InkWell(
+         onTap:(){Navigator.pop(dialogContext);unawaited(_toggleReaction(message,value));},
+         borderRadius:BorderRadius.circular(13),
+         child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.07),borderRadius:BorderRadius.circular(12)),child:Text(value,style:const TextStyle(fontSize:19))),
+        ),
+       InkWell(
+        onTap:(){Navigator.pop(dialogContext);unawaited(_showFullEmojiPicker(message));},
+        borderRadius:BorderRadius.circular(12),
+        child:Container(width:34,height:38,alignment:Alignment.center,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:Icon(Icons.add_rounded,color:skin.accent,size:22)),
+       ),
+      ]),
+     ),
+    )),
+    // Actions: a compact vertical menu directly below the selected message.
+    Positioned(left:menuLeft,top:menuTop,width:menuWidth,child:Material(
+     color:Colors.transparent,
+     child:Container(
+      constraints:BoxConstraints(maxHeight:menuMaxHeight),
+      padding:const EdgeInsets.symmetric(vertical:5,horizontal:6),
+      decoration:BoxDecoration(
+       color:const Color(0xFF211B31),
+       borderRadius:BorderRadius.circular(17),
+       border:Border.all(color:skin.accent.withValues(alpha:.55)),
+       boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.34),blurRadius:20,offset:const Offset(0,8))],
+      ),
+      child:SingleChildScrollView(child:Column(
+       mainAxisSize:MainAxisSize.min,
+       crossAxisAlignment:CrossAxisAlignment.stretch,
+       children:actionItems.map((action){
+        final color=action['color'] as Color;
+        return InkWell(
+         onTap:(){
+          Navigator.pop(dialogContext);
+          unawaited(_messageActions(anchorContext,message,mine,type,body,presetChoice:action['id'] as String));
+         },
+         borderRadius:BorderRadius.circular(10),
+         child:Container(
+          height:43,
+          padding:const EdgeInsets.symmetric(horizontal:12),
+          alignment:Alignment.center,
+          child:Row(children:[
+           Icon(action['icon'] as IconData,color:color,size:18),
+           const SizedBox(width:11),
+           Expanded(child:Text(action['label'] as String,textAlign:TextAlign.start,style:TextStyle(color:color,fontSize:13,fontWeight:FontWeight.w700))),
+          ]),
+         ),
+        );
+       }).toList(),
+      )),
+     ),
+    )),
    ])),
   );
  }
+
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
   final id=message['id'].toString();
   final isPinned=pinnedMessageIds.contains(id);
