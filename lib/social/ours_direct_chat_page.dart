@@ -2755,8 +2755,9 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  Future<void> _playSelfVideo(String path)async{
   if(!mounted||path.isEmpty)return;
   try{
-   final url=await _signedSelf(path);if(!mounted)return;
-   await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_OursVideoPlayerScreen(url:url,accent:skin.accent,ar:ar)));
+   final local=File(path);final exists=await local.exists();
+   final url=exists?'':await _signedSelf(path);if(!mounted)return;
+   await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>_OursVideoPlayerScreen(url:url,file:exists?local:null,accent:skin.accent,ar:ar)));
   }catch(_){_notice(t('تعذر تشغيل الفيديو. تحقق من الاتصال.','Could not play video. Check your connection.'));}
  }
  Future<void> _pickVideo()async{
@@ -2797,6 +2798,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  Future<File?> _cachedSelfMediaFile(String path)async{
   if(path.isEmpty||path=='[viewed]')return null;
   try{
+   final direct=File(path);if(await direct.exists()&&await direct.length()>0)return direct;
    final root=await getApplicationSupportDirectory();
    final dir=Directory('${root.path}/ours_self_media_cache');
    await dir.create(recursive:true);
@@ -2815,16 +2817,21 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   return null;
  }
  Future<void> _openSelfImage(String path)async{
-  try{final url=await _signedSelf(path);if(!mounted)return;
+  try{
+   final local=File(path);final isLocal=await local.exists();
+   final url=isLocal?null:await _signedSelf(path);if(!mounted)return;
    await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
-    Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:Image.network(url,fit:BoxFit.contain)))),
+    Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:isLocal?Image.file(local,fit:BoxFit.contain):Image.network(url!,fit:BoxFit.contain)))),
     Padding(padding:const EdgeInsets.all(14),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
    ])))));
   }catch(_){_notice(t('تعذر فتح الصورة','Could not open image'));}
  }
  Future<void> _openSelfFile(String path)async{
-  try{final url=await _signedSelf(path);if(!await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication))_notice(t('تعذر فتح الملف','Could not open file'));}
-  catch(_){_notice(t('تعذر فتح الملف','Could not open file'));}
+  try{
+   final local=File(path);
+   final uri=await local.exists()?Uri.file(path):Uri.parse(await _signedSelf(path));
+   if(!await launchUrl(uri,mode:LaunchMode.externalApplication))_notice(t('تعذر فتح الملف','Could not open file'));
+  }catch(_){_notice(t('تعذر فتح الملف','Could not open file'));}
  }
  Future<void> _noteActions(Map<String,dynamic> row)async{
   final choice=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
