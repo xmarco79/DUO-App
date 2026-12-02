@@ -1570,9 +1570,6 @@ class _ChatPageState extends State<ChatPage> {
         throw Exception('حجم التسجيل يتجاوز 15 ميجابايت');
       }
 
-      final storagePath =
-          '${widget.spaceId}/$currentUserId/'
-          '${DateTime.now().microsecondsSinceEpoch}.m4a';
       try {
         final replyId=replyingTo?['id']?.toString();
         final id=_newGroupMessageId();
