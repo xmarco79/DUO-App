@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/ours_offline_service.dart';
 import 'ours_direct_chat_page.dart';
 import 'ours_profile_page.dart';
 import 'ours_music_page.dart';
@@ -187,11 +188,17 @@ class _StudioState extends State<_StudioView> {
   final TransformationController zoomController = TransformationController();
   Size canvasSize = Size.zero;
   RealtimeChannel? channel;
+  Timer? _studioOutboxTimer;
+  bool _syncingStudioOutbox = false;
+
+  String get _studioCacheKey => 'ours_studio_cache_${db.auth.currentUser!.id}_${widget.spaceId}_$scope';
+  String get _studioOutboxKey => 'ours_studio_outbox_${db.auth.currentUser!.id}_${widget.spaceId}';
 
   @override
   void initState() {
     super.initState();
     _load();
+    _studioOutboxTimer = Timer.periodic(const Duration(seconds: 15), (_) => _syncStudioOutbox());
     channel = db
         .channel('ours-studio-live-${widget.spaceId}')
         .onPostgresChanges(
@@ -208,26 +215,166 @@ class _StudioState extends State<_StudioView> {
       ..subscribe();
   }
 
-  Future<void> _load() async {
+  Future<List<Map<String, dynamic>>> _readStudioOutbox() async {
     try {
-      var query = db
-          .from('ours_canvas_strokes')
-          .select()
-          .eq('space_id', widget.spaceId);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_studioOutboxKey);
+      if (raw == null) return [];
+      return (jsonDecode(raw) as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _writeStudioOutbox(List<Map<String, dynamic>> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (items.isEmpty) {
+      await prefs.remove(_studioOutboxKey);
+    } else {
+      await prefs.setString(_studioOutboxKey, jsonEncode(items));
+    }
+  }
+
+  Future<void> _persistStudioCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_studioCacheKey, jsonEncode(rows));
+    } catch (_) {}
+  }
+
+  String _newStudioId() {
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Future<void> _queueStudioOperation(Map<String, dynamic> operation) async {
+    final queue = await _readStudioOutbox();
+    queue.add(operation);
+    await _writeStudioOutbox(queue);
+    await _persistStudioCache();
+  }
+
+  Future<void> _syncStudioOutbox() async {
+    if (_syncingStudioOutbox || !mounted || !OursOfflineService.hasNetworkInterface) return;
+    _syncingStudioOutbox = true;
+    try {
+      final queue = await _readStudioOutbox();
+      if (queue.isEmpty) return;
+      final remaining = <Map<String, dynamic>>[];
+      for (var index = 0; index < queue.length; index++) {
+        final operation = queue[index];
+        try {
+          if (operation['op'] == 'delete') {
+            await db.from('ours_canvas_strokes').delete().eq('id', operation['id']);
+          } else {
+            final row = Map<String, dynamic>.from(operation['row'] as Map)
+              ..remove('local_pending');
+            await db.from('ours_canvas_strokes').upsert(row, onConflict: 'id', ignoreDuplicates: true);
+            final rowIndex = rows.indexWhere((item) => item['id'].toString() == row['id'].toString());
+            if (rowIndex >= 0) rows[rowIndex] = row;
+          }
+        } catch (_) {
+          remaining.addAll(queue.skip(index));
+          break;
+        }
+      }
+      await _writeStudioOutbox(remaining);
+      await _persistStudioCache();
+      if (mounted) setState(() {});
+    } finally {
+      _syncingStudioOutbox = false;
+    }
+  }
+
+  Future<void> _load() async {
+    List<Map<String, dynamic>> cached = [];
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_studioCacheKey);
+      if (raw != null) {
+        try {
+          cached = (jsonDecode(raw) as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
+        } catch (_) {}
+      }
+      final queue = await _readStudioOutbox();
+      if (!OursOfflineService.hasNetworkInterface) {
+        final local = <String, Map<String, dynamic>>{
+          for (final row in cached) row['id'].toString(): row,
+        };
+        for (final operation in queue) {
+          final id = operation['op'] == 'delete'
+              ? operation['id'].toString()
+              : (operation['row'] as Map)['id'].toString();
+          if (operation['op'] == 'delete') {
+            local.remove(id);
+          } else {
+            local[id] = Map<String, dynamic>.from(operation['row'] as Map);
+          }
+        }
+        if (mounted) {
+          setState(() {
+            rows = local.values.toList()
+              ..sort((a, b) => (a['created_at'] ?? '').toString().compareTo((b['created_at'] ?? '').toString()));
+            loading = false;
+          });
+        }
+        return;
+      }
+      var query = db.from('ours_canvas_strokes').select().eq('space_id', widget.spaceId);
       query = scope == 'personal'
           ? query.eq('owner_id', db.auth.currentUser!.id)
           : query.eq('scope', 'shared');
-      final result = await query.order('created_at');
+      final result = await query.order('created_at').timeout(const Duration(seconds: 8));
+      final merged = <String, Map<String, dynamic>>{
+        for (final row in result) row['id'].toString(): Map<String, dynamic>.from(row),
+      };
+      for (final operation in queue) {
+        final id = operation['op'] == 'delete'
+            ? operation['id'].toString()
+            : (operation['row'] as Map)['id'].toString();
+        if (operation['op'] == 'delete') {
+          merged.remove(id);
+        } else {
+          merged[id] = Map<String, dynamic>.from(operation['row'] as Map);
+        }
+      }
       if (mounted) {
         setState(() {
-          rows = List<Map<String, dynamic>>.from(result);
+          rows = merged.values.toList()
+            ..sort((a, b) => (a['created_at'] ?? '').toString().compareTo((b['created_at'] ?? '').toString()));
           loading = false;
         });
       }
+      await _persistStudioCache();
+      await _syncStudioOutbox();
     } catch (error) {
+      final queue = await _readStudioOutbox();
+      final local = <String, Map<String, dynamic>>{
+        for (final row in cached) row['id'].toString(): row,
+      };
+      for (final operation in queue) {
+        final id = operation['op'] == 'delete'
+            ? operation['id'].toString()
+            : (operation['row'] as Map)['id'].toString();
+        if (operation['op'] == 'delete') {
+          local.remove(id);
+        } else {
+          local[id] = Map<String, dynamic>.from(operation['row'] as Map);
+        }
+      }
       if (mounted) {
-        setState(() => loading = false);
-        _message(error.toString());
+        setState(() {
+          rows = local.values.toList();
+          loading = false;
+        });
       }
     }
   }
@@ -265,27 +412,50 @@ class _StudioState extends State<_StudioView> {
       setState(() => points = []);
       return;
     }
+    final row = <String, dynamic>{
+      'id': _newStudioId(),
+      'space_id': widget.spaceId,
+      'owner_id': db.auth.currentUser!.id,
+      'scope': scope,
+      'points': points.map((point) => {'x': point.dx, 'y': point.dy}).toList(),
+      'color': erasing ? canvasBackground.toARGB32() : color.withValues(alpha: marker ? opacity * 0.42 : opacity).toARGB32(),
+      'stroke_width': erasing ? 28 : marker ? strokeWidth * 2.2 : strokeWidth,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'local_pending': true,
+    };
     try {
-      await db.from('ours_canvas_strokes').insert({
-        'space_id': widget.spaceId,
-        'owner_id': db.auth.currentUser!.id,
-        'scope': scope,
-        'points': points.map((point) => {'x': point.dx, 'y': point.dy}).toList(),
-        'color': erasing ? canvasBackground.toARGB32() : color.withValues(alpha: marker ? opacity * 0.42 : opacity).toARGB32(),
-        'stroke_width': erasing ? 28 : marker ? strokeWidth * 2.2 : strokeWidth,
-      });
-      if (mounted) setState(() { points = []; redoStack.clear(); });
-      await _load();
-    } catch (error) {
-      if (mounted) setState(() => points = []);
-      _message(error.toString());
+      if (!OursOfflineService.hasNetworkInterface) {
+        await _queueStudioOperation({'op': 'upsert', 'row': row});
+        if (mounted) setState(() { rows.add(row); points = []; redoStack.clear(); });
+        _message(_t(context, 'حُفظ الرسم على الجهاز وسيُزامن عند عودة الاتصال', 'Drawing saved on this device and will sync when connection returns'));
+        return;
+      }
+      final payload = Map<String, dynamic>.from(row)..remove('local_pending');
+      await db.from('ours_canvas_strokes').upsert(payload, onConflict: 'id', ignoreDuplicates: true)
+          .timeout(const Duration(seconds: 8));
+      if (mounted) setState(() { rows.add(payload); points = []; redoStack.clear(); });
+      await _persistStudioCache();
+    } catch (_) {
+      await _queueStudioOperation({'op': 'upsert', 'row': row});
+      if (mounted) setState(() { rows.add(row); points = []; redoStack.clear(); });
+      _message(_t(context, 'حُفظ الرسم محليًا وسيُزامن عند عودة الاتصال', 'Drawing saved locally and will sync when connection returns'));
     }
   }
 
   Future<void> _undoLastStroke() async {
     try {
-      var query = db.from('ours_canvas_strokes').select()
-          .eq('space_id', widget.spaceId).eq('scope', scope);
+      if (!OursOfflineService.hasNetworkInterface) {
+        final own = rows.where((row) => row['owner_id'].toString() == db.auth.currentUser!.id &&
+            row['scope'].toString() == scope).toList()
+          ..sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
+        if (own.isEmpty) return;
+        final last = Map<String, dynamic>.from(own.first);
+        await _queueStudioOperation({'op': 'delete', 'id': last['id']});
+        if (mounted) setState(() { rows.removeWhere((row) => row['id'].toString() == last['id'].toString()); redoStack.add(last); });
+        await _persistStudioCache();
+        return;
+      }
+      var query = db.from('ours_canvas_strokes').select().eq('space_id', widget.spaceId).eq('scope', scope);
       query = query.eq('owner_id', db.auth.currentUser!.id);
       final last = await query.order('created_at', ascending: false).limit(1).maybeSingle();
       if (last == null) return;
@@ -301,16 +471,26 @@ class _StudioState extends State<_StudioView> {
     if (redoStack.isEmpty) return;
     final stroke = redoStack.removeLast();
     try {
-      await db.from('ours_canvas_strokes').insert({
+      final row = <String, dynamic>{
+        'id': _newStudioId(),
         'space_id': widget.spaceId,
         'owner_id': db.auth.currentUser!.id,
         'scope': scope,
         'points': stroke['points'],
         'color': stroke['color'],
         'stroke_width': stroke['stroke_width'],
-      });
-      await _load();
-      if (mounted) setState(() {});
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'local_pending': true,
+      };
+      if (!OursOfflineService.hasNetworkInterface) {
+        await _queueStudioOperation({'op': 'upsert', 'row': row});
+        if (mounted) setState(() => rows.add(row));
+      } else {
+        final payload = Map<String, dynamic>.from(row)..remove('local_pending');
+        await db.from('ours_canvas_strokes').upsert(payload, onConflict: 'id', ignoreDuplicates: true);
+        if (mounted) setState(() => rows.add(payload));
+      }
+      await _persistStudioCache();
     } catch (error) {
       if (mounted) setState(() => redoStack.add(stroke));
       _message(error.toString());
@@ -359,6 +539,7 @@ class _StudioState extends State<_StudioView> {
 
   @override
   void dispose() {
+    _studioOutboxTimer?.cancel();
     zoomController.dispose();
     if (channel != null) db.removeChannel(channel!);
     super.dispose();
