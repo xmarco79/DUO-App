@@ -540,7 +540,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  Timer? typingTimer,recordingTimer;bool typingSent=false,partnerOnline=false,partnerTyping=false;DateTime? partnerLastSeen,recordingStartedAt;Duration recordingElapsed=Duration.zero;String? highlightedMessageId, _draggingReplyMessageId;
  double _replyDragOffset=0;
  bool loading=true,sending=false,recording=false,uploading=false,downloading=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
- Timer? _outboxTimer;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
+ Timer? _outboxTimer;bool _syncingPendingMedia=false;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
  String _messageFontFamily='System';
  RealtimeChannel? wallpaperChannel;
  bool get ar=>Localizations.localeOf(context).languageCode=='ar';
@@ -901,7 +901,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   _show(t('حُفظ المرفق وسيُرسل تلقائيًا عند عودة الاتصال','Attachment saved and will send automatically when connection returns'));
  }
  Future<void> _syncPendingMedia() async{
-  if(!mounted||!OursOfflineService.hasNetworkInterface.value)return;final queue=await _readMediaOutbox();if(queue.isEmpty)return;
+  if(_syncingPendingMedia||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
+  _syncingPendingMedia=true;
+  try{
+  final queue=await _readMediaOutbox();if(queue.isEmpty)return;
   final remaining=<Map<String,dynamic>>[];
   for(var i=0;i<queue.length;i++){
    final item=queue[i];final localPath=item['local_file_path']?.toString()??'';
@@ -922,6 +925,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    }catch(_){remaining.addAll(queue.skip(i));break;}
   }
   await _writeMediaOutbox(remaining);await _persistChatCache();
+  }finally{_syncingPendingMedia=false;}
  }
  Future<File?> _cachedMediaFile(String path) async{
   if(path.isEmpty||path=='[viewed]')return null;
