@@ -1031,6 +1031,37 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _buildGroupImage(Map<String,dynamic> item) {
+    final localPath=item['local_file_path']?.toString()??'';
+    final local=localPath.isNotEmpty?File(localPath):null;
+    if(local!=null&&local.existsSync()){
+      return GestureDetector(
+        onTap:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(
+          backgroundColor:navy,insetPadding:const EdgeInsets.all(12),
+          child:Stack(children:[
+            InteractiveViewer(minScale:.8,maxScale:4,child:Image.file(local,fit:BoxFit.contain)),
+            Positioned(top:4,right:4,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:gold))),
+          ]),
+        )),
+        child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(local,width:220,fit:BoxFit.cover)),
+      );
+    }
+    return FutureBuilder<String>(
+      future:signedImageUrl(item['body']?.toString()??''),
+      builder:(context,snapshot){
+        if(snapshot.hasError)return const Text('تعذر تحميل الصورة',style:TextStyle(color:lavender));
+        if(!snapshot.hasData)return const SizedBox(width:190,height:150,child:Center(child:CircularProgressIndicator(color:gold)));
+        return GestureDetector(
+          onTap:()=>showImagePreview(snapshot.data!),
+          child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(
+            snapshot.data!,width:220,fit:BoxFit.cover,
+            errorBuilder:(_,__,___)=>const SizedBox(width:190,height:100,child:Center(child:Text('تعذر عرض الصورة',style:TextStyle(color:lavender)))),
+          )),
+        );
+      },
+    );
+  }
+
   Future<void> loadMessages() async {
     try {
       final prefs=await SharedPreferences.getInstance(); final cached=prefs.getString(_groupCacheKey);
@@ -2007,52 +2038,7 @@ class _ChatPageState extends State<ChatPage> {
                                       isMine: isMe,
                                     )
                                   else if (item['message_type'] == 'image')
-                                    FutureBuilder<String>(
-                                      future: signedImageUrl(
-                                        item['body']?.toString() ?? '',
-                                      ),
-                                      builder: (context, snapshot) {
-                                        if (snapshot.hasError) {
-                                          return const Text(
-                                            'تعذر تحميل الصورة',
-                                            style: TextStyle(color: lavender),
-                                          );
-                                        }
-                                        if (!snapshot.hasData) {
-                                          return const SizedBox(
-                                            width: 190,
-                                            height: 150,
-                                            child: Center(
-                                              child: CircularProgressIndicator(
-                                                color: gold,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return GestureDetector(
-                                          onTap: () => showImagePreview(snapshot.data!),
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(12),
-                                            child: Image.network(
-                                              snapshot.data!,
-                                              width: 220,
-                                              fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                const SizedBox(
-                                              width: 190,
-                                              height: 100,
-                                              child: Center(
-                                                child: Text(
-                                                  'تعذر عرض الصورة',
-                                                  style: TextStyle(color: lavender),
-                                                ),
-                                              ),
-                                            ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    )
+                                    _buildGroupImage(item)
                                   else
                                     Transform.translate(
                                       offset: const Offset(0, -2),
