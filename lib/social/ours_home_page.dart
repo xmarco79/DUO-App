@@ -906,7 +906,30 @@ class _WatchState extends State<_WatchView> {
       ..subscribe();
   }
 
+  String get _watchCacheKey => 'ours_watch_session_cache_${widget.spaceId}';
+
   Future<void> _load() async {
+    var restored = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_watchCacheKey);
+      if (raw != null) {
+        final cached = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        if (mounted) setState(() => session = cached);
+        restored = true;
+      }
+    } catch (_) {}
+
+    if (!OursOfflineService.hasNetworkInterface) {
+      if (restored && mounted) {
+        setState(() {
+          playerError = _t(context, 'تفاصيل جلسة المشاهدة محفوظة، لكن تشغيل المصدر يحتاج اتصالًا أو ملفًا محفوظًا على الجهاز.', 'The watch session is saved, but this stream needs a connection or a locally saved video.');
+          playerLoading = false;
+        });
+      }
+      return;
+    }
+
     try {
       final result = await db
           .from('ours_watch_sessions')
@@ -915,19 +938,23 @@ class _WatchState extends State<_WatchView> {
           .eq('status', 'active')
           .order('updated_at', ascending: false)
           .limit(1)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() => session = result);
+      final prefs = await SharedPreferences.getInstance();
       if (result == null) {
+        await prefs.remove(_watchCacheKey);
         loadedSource = null;
         final old = player;
         player = null;
         if (old != null) await old.dispose();
-      } else if (widget.active) {
-        await _ensurePlayer(Map<String, dynamic>.from(result));
+      } else {
+        await prefs.setString(_watchCacheKey, jsonEncode(result));
+        if (widget.active) await _ensurePlayer(Map<String, dynamic>.from(result));
       }
     } catch (error) {
-      _message(error.toString());
+      if (!restored) _message(error.toString());
     }
   }
 
