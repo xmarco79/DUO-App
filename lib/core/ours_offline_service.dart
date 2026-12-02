@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,7 @@ class OursOfflineService {
   static final ValueNotifier<bool> hasNetworkInterface = ValueNotifier<bool>(true);
   static StreamSubscription<List<ConnectivityResult>>? _subscription;
   static bool _initialized = false;
+  static int _probeGeneration = 0;
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -22,9 +24,9 @@ class OursOfflineService {
       final current = await _connectivity
           .checkConnectivity()
           .timeout(const Duration(seconds: 3));
-      _apply(current);
+      await _apply(current);
       _subscription = _connectivity.onConnectivityChanged.listen(
-        _apply,
+        (results) => unawaited(_apply(results)),
         onError: (_) {},
       );
     } catch (_) {
@@ -34,14 +36,40 @@ class OursOfflineService {
     }
   }
 
-  static void _apply(List<ConnectivityResult> results) {
-    hasNetworkInterface.value =
+  static Future<void> _apply(List<ConnectivityResult> results) async {
+    final generation = ++_probeGeneration;
+    final hasInterface =
         results.any((result) => result != ConnectivityResult.none);
+    if (!hasInterface) {
+      hasNetworkInterface.value = false;
+      return;
+    }
+
+    // Connectivity type alone is not proof of Internet access (for example,
+    // Wi-Fi may be connected to a captive portal). A short TCP probe checks
+    // whether a public HTTPS endpoint is reachable without depending on OURS.
+    Socket? socket;
+    try {
+      socket = await Socket.connect(
+        '1.1.1.1',
+        443,
+        timeout: const Duration(seconds: 2),
+      );
+      if (generation == _probeGeneration) {
+        hasNetworkInterface.value = true;
+      }
+    } catch (_) {
+      if (generation == _probeGeneration) {
+        hasNetworkInterface.value = false;
+      }
+    } finally {
+      socket?.destroy();
+    }
   }
 
   static Future<void> refresh() async {
     try {
-      _apply(await _connectivity.checkConnectivity());
+      await _apply(await _connectivity.checkConnectivity());
     } catch (_) {}
   }
 
