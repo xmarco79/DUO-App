@@ -23,14 +23,65 @@ class _OursProfilePageState extends State<OursProfilePage> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
   String? _error;
+  Timer? _profileOutboxTimer;
+  bool _syncingProfileOutbox=false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _profileOutboxTimer=Timer.periodic(const Duration(seconds:15),(_)=>_syncProfileOutbox());
   }
 
   String get _cacheKey => 'ours_profile_cache_${_db.auth.currentUser?.id ?? 'local'}_${widget.userId}';
+
+  String get _outboxKey=>'ours_profile_outbox_${_db.auth.currentUser?.id??'local'}';
+
+  Future<Map<String,dynamic>> _readProfileOutbox()async{
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getString(_outboxKey);
+      return raw==null?{}:Map<String,dynamic>.from(jsonDecode(raw) as Map);
+    }catch(_){return {};}
+  }
+
+  Future<void> _saveProfileCache()async{
+    try{
+      if(_profile==null)return;
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey,jsonEncode(_profile));
+    }catch(_){}
+  }
+
+  Future<void> _queueProfilePatch(Map<String,dynamic> patch)async{
+    final current=_db.auth.currentUser?.id;
+    if(current==null||current!=widget.userId)return;
+    final queued=await _readProfileOutbox()..addAll(patch);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString(_outboxKey,jsonEncode(queued));
+    if(mounted)setState(()=>_profile?..addAll(patch));
+    await _saveProfileCache();
+    final ar=Localizations.localeOf(context).languageCode=='ar';
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content:Text(ar?'حُفظ التعديل على الجهاز وسيُزامن عند عودة الاتصال':'Saved on this device and will sync when connection returns'),
+    ));
+  }
+
+  Future<void> _syncProfileOutbox()async{
+    if(_syncingProfileOutbox||!mounted||!OursOfflineService.hasNetworkInterface.value)return;
+    final current=_db.auth.currentUser?.id;
+    if(current==null||current!=widget.userId)return;
+    _syncingProfileOutbox=true;
+    try{
+      final patch=await _readProfileOutbox();
+      if(patch.isEmpty)return;
+      await _db.from('duo_profiles').update(patch).eq('user_id',widget.userId).timeout(const Duration(seconds:8));
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.remove(_outboxKey);
+    }catch(_){
+      // Keep the queued patch intact; the next reconnect retry can safely reapply it.
+    }finally{_syncingProfileOutbox=false;}
+  }
 
   Future<void> _load() async {
     var restored = false;
@@ -39,6 +90,7 @@ class _OursProfilePageState extends State<OursProfilePage> {
       final cached = prefs.getString(_cacheKey);
       if (cached != null) {
         _profile = Map<String, dynamic>.from(jsonDecode(cached) as Map);
+        _profile!.addAll(await _readProfileOutbox());
         restored = true;
         if (mounted) setState(() => _loading = false);
       }
@@ -62,6 +114,7 @@ class _OursProfilePageState extends State<OursProfilePage> {
       if (!mounted) return;
       setState(() {
         _profile = row == null ? null : Map<String, dynamic>.from(row);
+        _profile?.addAll(await _readProfileOutbox());
         _error = null;
         _loading = false;
       });
@@ -100,37 +153,36 @@ class _OursProfilePageState extends State<OursProfilePage> {
           : 'Choose birthday',
     );
     if (picked == null) return;
-    try {
-      final value = DateFormat('yyyy-MM-dd').format(picked);
-      await _db.from('duo_profiles').update({'birth_date': value})
-          .eq('user_id', widget.userId);
-      if (mounted) setState(() => _profile?['birth_date'] = value);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(Localizations.localeOf(context).languageCode == 'ar'
-              ? 'تعذر حفظ تاريخ الميلاد'
-              : 'Could not save birthday'),
-        ));
+    final value=DateFormat('yyyy-MM-dd').format(picked);
+    try{
+      if(!OursOfflineService.hasNetworkInterface.value){
+        await _queueProfilePatch({'birth_date':value});
+        return;
       }
+      await _db.from('duo_profiles').update({'birth_date':value}).eq('user_id',widget.userId).timeout(const Duration(seconds:8));
+      if(mounted)setState(()=>_profile?['birth_date']=value);
+      await _saveProfileCache();
+    }catch(_){
+      await _queueProfilePatch({'birth_date':value});
     }
   }
 
   Future<void> _toggleAgeVisibility(bool value) async {
-    try {
-      await _db.from('duo_profiles').update({'show_age': value})
-          .eq('user_id', widget.userId);
-      if (mounted) setState(() => _profile?['show_age'] = value);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(Localizations.localeOf(context).languageCode == 'ar'
-              ? 'تعذر تحديث إعداد الخصوصية'
-              : 'Could not update privacy setting'),
-        ));
+    try{
+      if(!OursOfflineService.hasNetworkInterface.value){
+        await _queueProfilePatch({'show_age':value});
+        return;
       }
+      await _db.from('duo_profiles').update({'show_age':value}).eq('user_id',widget.userId).timeout(const Duration(seconds:8));
+      if(mounted)setState(()=>_profile?['show_age']=value);
+      await _saveProfileCache();
+    }catch(_){
+      await _queueProfilePatch({'show_age':value});
     }
   }
+
+  @override
+  void dispose(){_profileOutboxTimer?.cancel();super.dispose();}
 
   @override
   Widget build(BuildContext context) {
