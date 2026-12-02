@@ -47,6 +47,27 @@ const _skins=[
 ];
 
 
+ui.TextDirection _oursMessageTextDirection(String text, ui.TextDirection fallback) {
+ for (final rune in text.runes) {
+  // Use the first strong character so mixed-language messages keep their
+  // natural paragraph direction; digits and punctuation do not decide it.
+  if ((rune >= 0x0600 && rune <= 0x08FF) ||
+      (rune >= 0xFB50 && rune <= 0xFDFF) ||
+      (rune >= 0xFE70 && rune <= 0xFEFF) ||
+      (rune >= 0x1EE00 && rune <= 0x1EEFF) ||
+      (rune >= 0x0590 && rune <= 0x05FF)) {
+   return ui.TextDirection.rtl;
+  }
+  if ((rune >= 0x0041 && rune <= 0x005A) ||
+      (rune >= 0x0061 && rune <= 0x007A) ||
+      (rune >= 0x00C0 && rune <= 0x02AF) ||
+      (rune >= 0x0370 && rune <= 0x052F)) {
+   return ui.TextDirection.ltr;
+  }
+ }
+ return fallback;
+}
+
 String _normalizeOursSkinId(String id){
  const aliases={'ocean':'sea','rose':'love','cosmos':'starlight','desert':'coffee','glacier':'winter','ember':'sunset','neon':'violet_night','mint':'meadow','candy':'wildflower','mono':'ours'};
  return aliases[id]??id;
@@ -2046,7 +2067,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
           ]))
           else if(type=='audio'&&m['local_pending']==true)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.graphic_eq_rounded,color:skin.accent,size:26),const SizedBox(width:9),Text(t('جارٍ إرسال التسجيل','Sending voice message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))])
           else if(type=='audio')_DirectAudioBubble(path:path,skin:skin,signed:_signed,cache:_cachedMediaFile,ar:ar)
-          else if(type=='text')Text(path,textAlign:TextAlign.center,textDirection:Directionality.of(ctx),softWrap:true,style:_messageFontFamily=='System'?const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32):GoogleFonts.getFont(_messageFontFamily,color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
+          else if(type=='text')Text(path,textAlign:TextAlign.start,textDirection:_oursMessageTextDirection(path,Directionality.of(ctx)),softWrap:true,style:_messageFontFamily=='System'?const TextStyle(color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32):GoogleFonts.getFont(_messageFontFamily,color:Colors.white,fontSize:16.5,fontWeight:FontWeight.w500,height:1.32))
           else Center(child:Text(path,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:14,height:1.35))),
          ]))
         ))])])))),
@@ -2272,7 +2293,7 @@ class _OursAiPageState extends State<OursAiPage>{
             child: _OursUnifiedMessageSurface(
              skin: skin,
              isMine: mine,
-             child: Text(m['content'] ?? '', textAlign: TextAlign.center, textDirection: Directionality.of(context), style: const TextStyle(height: 1.32, fontSize: 14.5, color: Colors.white)),
+             child: Text(m['content'] ?? '', textAlign: TextAlign.start, textDirection: _oursMessageTextDirection((m['content'] ?? '').toString(), Directionality.of(context)), style: const TextStyle(height: 1.32, fontSize: 14.5, color: Colors.white)),
             ),
            ),
            if (sending && mine && i == messages.length - 1)
@@ -2808,7 +2829,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                  else if (type == 'audio')
                   _DirectAudioBubble(path: body, skin: skin, signed: _signedSelf, cache: _cachedSelfMediaFile, ar: ar)
                  else
-                  Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.32)),
+                  Text(body, textAlign: TextAlign.start, textDirection: _oursMessageTextDirection(body, Directionality.of(c)), style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.32)),
                  if (row['pinned'] == true)
                   Padding(padding: const EdgeInsets.only(top: 4), child: Icon(Icons.push_pin_rounded, color: skin.accent, size: 12)),
                 ],
