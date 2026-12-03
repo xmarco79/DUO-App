@@ -1147,6 +1147,517 @@ class _WatchState extends State<_WatchView> {
     final path = uri.path.toLowerCase();
     return path.endsWith('.mp4') || path.endsWith('.m3u8') || path.endsWith('.webm');
   }
+  Uri _resolveWatchUri(Uri uri) {
+    final host = uri.host.toLowerCase();
+    final segments = uri.pathSegments;
+    if (host == 'youtu.be' || host.endsWith('youtube.com')) {
+      String? videoId;
+      if (host == 'youtu.be' && segments.isNotEmpty) {
+        videoId = segments.first;
+      } else if (segments.isNotEmpty && segments.first == 'watch') {
+        videoId = uri.queryParameters['v'];
+      } else if (segments.length >= 2 &&
+          ['embed', 'shorts', 'live', 'v'].contains(segments.first)) {
+        videoId = segments[1];
+      }
+      if (videoId != null && videoId.isNotEmpty) {
+        return Uri.https('www.youtube.com', '/embed/$videoId', {
+          'playsinline': '1',
+          'enablejsapi': '1',
+        });
+      }
+    }
+    if (host.endsWith('vimeo.com')) {
+      final id = segments.where((part) => RegExp(r'^\\d+
+  Future<void> _ensurePlayer(Map<String, dynamic> current) async {
+    final source = current['source_url']?.toString() ?? '';
+    final uri = Uri.tryParse(source);
+    if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+      playerError = _t(context, 'الرابط غير صالح. استخدم رابط ويب يبدأ بـ https:// أو http://', 'Invalid link. Use a web address beginning with https:// or http://');
+      if (mounted) setState(() => playerLoading = false);
+      return;
+    }
+    if (!_isDirectVideoUrl(uri)) {
+      if (loadedSource == source && webController != null) {
+        await _applyRemoteState(current);
+        return;
+      }
+      final oldPlayer = player;
+      player = null;
+      if (oldPlayer != null) await oldPlayer.dispose();
+      final controller = WebViewController();
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(const Color(0xFF10101C));
+      await controller.setNavigationDelegate(NavigationDelegate(
+        onWebResourceError: (error) {
+          if (mounted && error.isForMainFrame == true) {
+            setState(() => playerError = _t(context, 'تعذر تحميل صفحة المحتوى داخل المشغل.', 'Could not load this content page in the in-app player.'));
+          }
+        },
+      ));
+      webController = controller;
+      webViewMode = true;
+      loadedSource = source;
+      playerError = null;
+      if (mounted) setState(() => playerLoading = true);
+      try {
+        await controller.loadRequest(_resolveWatchUri(uri));
+        if (mounted) setState(() => playerLoading = false);
+        await _applyRemoteState(current);
+      } catch (_) {
+        if (mounted) setState(() {
+          playerLoading = false;
+          playerError = _t(context, 'تعذر فتح الرابط داخل OURS.', 'Could not open this link inside OURS.');
+        });
+      }
+      return;
+    }
+    webViewMode = false;
+    webController = null;
+    if (loadedSource == source && player?.value.isInitialized == true) {
+      await _applyRemoteState(current);
+      return;
+    }
+    final old = player;
+    player = null;
+    loadedSource = source;
+    playerError = null;
+    if (mounted) setState(() => playerLoading = true);
+    if (old != null) await old.dispose();
+    final controller = VideoPlayerController.networkUrl(uri);
+    player = controller;
+    try {
+      await controller.initialize();
+      await controller.setLooping(false);
+      await _applyRemoteState(current);
+      if (mounted && identical(player, controller)) {
+        setState(() => playerLoading = false);
+      }
+    } catch (error) {
+      if (mounted && identical(player, controller)) {
+        setState(() {
+          playerLoading = false;
+          playerError = _t(context, 'تعذر تشغيل الفيديو داخل OURS. تحقق من صلاحية الرابط ودعم صيغة الفيديو.', 'Could not play this video inside OURS. Check the URL and supported video format.');
+        });
+      }
+    }
+  }
+
+  Future<void> _applyRemoteState(Map<String, dynamic> current) async {
+    final target = Duration(milliseconds: (current['position_ms'] as num?)?.toInt() ?? 0);
+    if (webViewMode && webController != null) {
+      final seconds = target.inMilliseconds / 1000.0;
+      final shouldPlay = current['is_playing'] == true;
+      try {
+        await webController!.runJavaScript(
+          "(() => { const v = document.querySelector('video'); if (v) { v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
+        );
+      } catch (_) {}
+      return;
+    }
+    final controller = player;
+    if (controller == null || !controller.value.isInitialized) return;
+    final actual = controller.value.position;
+    if ((actual - target).inMilliseconds.abs() > 1800) {
+      await controller.seekTo(target);
+    }
+    if (current['is_playing'] == true) {
+      if (!controller.value.isPlaying) await controller.play();
+    } else if (controller.value.isPlaying) {
+      await controller.pause();
+    }
+  }
+
+  Future<void> _syncPlaybackPosition() async {
+    final current = session;
+    if (!widget.active || current == null || current['is_playing'] != true ||
+        current['created_by']?.toString() != db.auth.currentUser?.id) return;
+    if (webViewMode && webController != null) {
+      try {
+        final raw = await webController!.runJavaScriptReturningResult(
+          "(document.querySelector('video')?.currentTime ?? 0)",
+        );
+        final seconds = double.tryParse(raw.toString().replaceAll('"', '')) ?? 0;
+        await db.from('ours_watch_sessions').update({
+          'position_ms': (seconds * 1000).round(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', current['id']).eq('status', 'active');
+      } catch (_) {}
+      return;
+    }
+    final controller = player;
+    if (controller == null || !controller.value.isInitialized || !controller.value.isPlaying) return;
+    try {
+      await db.from('ours_watch_sessions').update({
+        'position_ms': controller.value.position.inMilliseconds,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', current['id']).eq('status', 'active');
+    } catch (_) {
+      // A missed heartbeat is recovered by the next realtime update.
+    }
+  }
+
+  Future<void> _seekBy(int deltaMs) async {
+    if (webViewMode && webController != null) {
+      final seconds = deltaMs / 1000.0;
+      try {
+        await webController!.runJavaScript(
+          "(() => { const v = document.querySelector('video'); if (v) v.currentTime = Math.max(0, v.currentTime + $seconds); })();",
+        );
+      } catch (_) {}
+      return;
+    }
+    final controller = player;
+    if (controller == null || !controller.value.isInitialized) return;
+    final target = (controller.value.position.inMilliseconds + deltaMs).clamp(0, controller.value.duration.inMilliseconds);
+    await _updateSession(positionMs: target);
+  }
+
+  Future<void> _start() async {
+    final uri = Uri.tryParse(url.text.trim());
+    if (title.text.trim().isEmpty ||
+        uri == null ||
+        !uri.hasAuthority ||
+        !['http', 'https'].contains(uri.scheme)) {
+      _message(_t(context, 'أدخل اسمًا ورابطًا صالحًا لأي صفحة ويب أو فيديو.', 'Enter a title and a valid webpage or video link.'));
+      return;
+    }
+
+    setState(() => busy = true);
+    try {
+      await db
+          .from('ours_watch_sessions')
+          .update({'status': 'ended', 'is_playing': false})
+          .eq('space_id', widget.spaceId)
+          .eq('status', 'active');
+      final created = await db
+          .from('ours_watch_sessions')
+          .insert({
+            'space_id': widget.spaceId,
+            'created_by': db.auth.currentUser!.id,
+            'title': title.text.trim(),
+            'source_url': uri.toString(),
+            'status': 'active',
+            'position_ms': 0,
+            'is_playing': false,
+          })
+          .select()
+          .single();
+      if (mounted) setState(() => session = Map<String, dynamic>.from(created));
+      await _ensurePlayer(Map<String, dynamic>.from(created));
+    } catch (error) {
+      await _load();
+      if (error.toString().contains('23505')) {
+        _message(_t(context, 'بدأت جلسة مشاهدة أخرى بالفعل.', 'A watch session is already active.'));
+      } else {
+        _message(error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _updateSession({
+    int? positionMs,
+    bool? isPlaying,
+    String? status,
+  }) async {
+    final current = session;
+    if (current == null || busy) return;
+    setState(() => busy = true);
+    try {
+      final updated = await db
+          .from('ours_watch_sessions')
+          .update({
+            if (positionMs != null) 'position_ms': positionMs,
+            if (isPlaying != null) 'is_playing': isPlaying,
+            if (status != null) 'status': status,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', current['id'])
+          .eq('status', 'active')
+          .select()
+          .maybeSingle();
+      if (mounted) {
+        setState(() => session = status == 'ended' || updated == null ? null : Map<String, dynamic>.from(updated));
+        if (status == 'ended' || updated == null) {
+          final old = player;
+          player = null;
+          loadedSource = null;
+          webController = null;
+          webViewMode = false;
+          if (old != null) await old.dispose();
+        } else {
+          await _applyRemoteState(Map<String, dynamic>.from(updated));
+        }
+      }
+    } catch (error) {
+      _message(error.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  String _formatPosition(int milliseconds) {
+    final seconds = milliseconds ~/ 1000;
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(value)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = session;
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        _Header(
+          icon: Icons.live_tv,
+          title: _t(context, 'مشاهدة معًا', 'Watch together'),
+          subtitle: _t(context, 'جلسة مشتركة بين الحسابين', 'One shared session for both accounts'),
+        ),
+        if (current == null) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: title,
+            decoration: InputDecoration(labelText: _t(context, 'اسم المحتوى', 'Title')),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: url,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: _t(context, 'رابط المحتوى (فيديو أو صفحة ويب)', 'Content link (video or webpage)'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: busy ? null : _start,
+            child: Text(_t(context, 'بدء جلسة', 'Start session')),
+          ),
+        ] else ...[
+          const SizedBox(height: 16),
+          Card(
+            color: _p,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    current['title'].toString(),
+                    style: const TextStyle(color: _g, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _t(context, 'جلسة نشطة للحسابين', 'Shared session is active'),
+                    style: const TextStyle(color: _l),
+                  ),
+                  const SizedBox(height: 18),
+                  if (playerLoading)
+                    const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator(color: _g)))
+                  else if (playerError != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(16)),
+                      child: Column(children: [
+                        const Icon(Icons.video_library_outlined, color: _g, size: 38),
+                        const SizedBox(height: 10),
+                        Text(playerError!, textAlign: TextAlign.center, style: const TextStyle(color: _l, height: 1.5)),
+                      ]),
+                    )
+                  else if (webViewMode && webController != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: WebViewWidget(controller: webController!),
+                      ),
+                    )
+                  else if (player?.value.isInitialized == true)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(children: [
+                        AspectRatio(aspectRatio: player!.value.aspectRatio, child: VideoPlayer(player!)),
+                        ValueListenableBuilder<VideoPlayerValue>(
+                          valueListenable: player!,
+                          builder: (context, value, _) {
+                            final duration = value.duration.inMilliseconds;
+                            if (duration <= 0) return const LinearProgressIndicator(minHeight: 3, color: _g);
+                            final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
+                            return Slider(
+                              min: 0,
+                              max: duration.toDouble(),
+                              value: position,
+                              activeColor: _g,
+                              inactiveColor: Colors.white24,
+                              onChanged: (next) => player!.seekTo(Duration(milliseconds: next.round())),
+                              onChangeEnd: (next) => _updateSession(positionMs: next.round()),
+                            );
+                          },
+                        ),
+                      ]),
+                    )
+                  else
+                    const AspectRatio(aspectRatio: 16 / 9, child: Center(child: Icon(Icons.play_circle_outline, color: _g, size: 56))),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: _t(context, 'رجوع 10 ثوانٍ', 'Back 10 seconds'),
+                        onPressed: busy ? null : () => _seekBy(-10000),
+                        icon: const Icon(Icons.replay_10, color: _g, size: 32),
+                      ),
+                      IconButton.filled(
+                        tooltip: _isPlaying ? _t(context, 'إيقاف مؤقت', 'Pause') : _t(context, 'تشغيل', 'Play'),
+                        onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
+                        icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                      ),
+                      IconButton(
+                        tooltip: _t(context, 'تقديم 10 ثوانٍ', 'Forward 10 seconds'),
+                        onPressed: busy ? null : () => _seekBy(10000),
+                        icon: const Icon(Icons.forward_10, color: _g, size: 32),
+                      ),
+                    ],
+                  ),
+                  Center(child: Text(
+                    _formatPosition(player?.value.isInitialized == true ? player!.value.position.inMilliseconds : _positionMs),
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                  )),
+                  const SizedBox(height: 8),
+                  OursWatchChatPanel(
+                    sessionId: current['id'].toString(),
+                    spaceId: widget.spaceId,
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: busy ? null : () => _updateSession(status: 'ended', isPlaying: false),
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: Text(_t(context, 'إنهاء الجلسة', 'End session')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Text(
+            _t(
+              context,
+              'تُشغّل روابط الفيديو المباشرة بمشغل OURS، وتُفتح بقية روابط http/https داخل متصفح مدمج. تتزامن حالة وموضع فيديو HTML5 عندما يتيح المصدر عنصر فيديو قياسيًا.',
+              'Direct video streams play with OURS controls. Other http/https links open inside the built-in web player; HTML5 video playback position and session state are synchronized when the source exposes a standard video element.',
+            ),
+            style: const TextStyle(color: _l, fontSize: 11, height: 1.6),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    url.dispose();
+    syncTimer?.cancel();
+    player?.dispose();
+    if (channel != null) db.removeChannel(channel!);
+    super.dispose();
+  }
+}
+
+class _ReportView extends StatefulWidget{const _ReportView();@override State<_ReportView> createState()=>_ReportState();}
+class _ReportState extends State<_ReportView>{
+ final db=Supabase.instance.client;Map<String,dynamic>? data;bool loading=true;String? error;String firstName='naif',secondName='zoi';
+ @override void initState(){super.initState();_load();}
+ String get _reportCacheKey=>'ours_weekly_report_cache_${db.auth.currentUser?.id??'local'}';
+ Future<void> _load()async{
+  var restored=false;
+  try{
+   final prefs=await SharedPreferences.getInstance();
+   final raw=prefs.getString(_reportCacheKey);
+   if(raw!=null){
+    final cached=Map<String,dynamic>.from(jsonDecode(raw) as Map);
+    if(mounted)setState((){
+     data=cached['data']==null?null:Map<String,dynamic>.from(cached['data'] as Map);
+     firstName=(cached['first_name']??'naif').toString();
+     secondName=(cached['second_name']??'zoi').toString();
+     loading=false;
+    });
+    restored=data!=null;
+   }
+  }catch(_){}
+  if(!OursOfflineService.hasNetworkInterface.value){
+   if(mounted)setState(() { error=restored?null:'report-load'; loading=false; });
+   return;
+  }
+  try{
+   final report=await db.rpc('generate_ours_weekly_report').timeout(const Duration(seconds:8));
+   final profiles=await db.from('duo_profiles').select('user_id,display_name,username').timeout(const Duration(seconds:8));
+   final profileRows=List<Map<String,dynamic>>.from(profiles);
+   final idA='b771a6d1-3180-4f50-b81c-66924665151a',idB='01d9c50a-98fe-4998-ae79-c48fd5ac3fd3';
+   String label(String id,String fallback){final row=profileRows.where((r)=>r['user_id'].toString()==id);if(row.isEmpty)return fallback;final x=row.first;final display=(x['display_name']??'').toString().trim();final username=(x['username']??'').toString().trim();return display.isNotEmpty?display:username.isNotEmpty?'@$username':fallback;}
+   final nextData=Map<String,dynamic>.from(report as Map),nextFirst=label(idA,'naif'),nextSecond=label(idB,'zoi');
+   if(mounted)setState(()=>data=nextData);
+   if(mounted)setState(()=>firstName=nextFirst);
+   if(mounted)setState(()=>secondName=nextSecond);
+   final cachePrefs=await SharedPreferences.getInstance();
+   await cachePrefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_name':nextFirst,'second_name':nextSecond}));
+   if(mounted)setState(()=>error=null);
+  }catch(_){if(mounted)setState(()=>error=restored?null:'report-load');}
+  finally{if(mounted)setState(()=>loading=false);}
+ }
+ Future<void> _refresh()async{if(!mounted)return;setState(()=>loading=true);error=null;await _load();}
+ int _number(Map<String,dynamic> stats,String key)=>(stats[key] as num?)?.toInt()??0;
+ Widget _card(BuildContext c,String name,Map<String,dynamic> stats,Color accent,IconData symbol){
+  final labels={'messages':_t(c,'الرسائل','Messages'),'media':_t(c,'الوسائط','Media'),'drawings':_t(c,'الرسومات','Drawings'),'watch_sessions':_t(c,'جلسات المشاهدة','Watch sessions')};
+  return Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_p.withValues(alpha:.8),borderRadius:BorderRadius.circular(23),border:Border.all(color:accent.withValues(alpha:.25)),boxShadow:[BoxShadow(color:accent.withValues(alpha:.07),blurRadius:18,spreadRadius:1)]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(14)),child:Icon(symbol,color:accent)),const SizedBox(width:10),Expanded(child:Text(name,style:TextStyle(color:accent,fontSize:17,fontWeight:FontWeight.w800))),Text(_t(c,'هذا الأسبوع','Weekly'),style:TextStyle(color:accent.withValues(alpha:.7),fontSize:10))]),
+   const SizedBox(height:13),
+   Wrap(spacing:8,runSpacing:8,children:labels.entries.map((entry)=>Container(width:MediaQuery.of(c).size.width*.36,padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:accent.withValues(alpha:.08),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value,style:TextStyle(color:accent.withValues(alpha:.85),fontSize:11)),const SizedBox(height:5),Text(_number(stats,entry.key).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:22))]))).toList())
+  ]));
+ }
+ @override Widget build(BuildContext c){
+  if(loading)return const Center(child:CircularProgressIndicator(color:_g));
+  if(error!=null)return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined,color:_g,size:36),const SizedBox(height:10),Text(_t(c,'تعذر تحميل تقرير OURS. تحقق من اتصالك ثم أعد المحاولة.','Could not load OURS report. Check your connection and retry.'),style:const TextStyle(color:_l),textAlign:TextAlign.center),TextButton.icon(onPressed:_refresh,icon:const Icon(Icons.refresh),label:Text(_t(c,'إعادة المحاولة','Retry')))])));
+  final n=Map<String,dynamic>.from(data?['naif'] as Map? ?? {}),z=Map<String,dynamic>.from(data?['zoi'] as Map? ?? {}),s=Map<String,dynamic>.from(data?['shared'] as Map? ?? {});
+  final total=_number(s,'messages')>0?_number(s,'messages'):_number(n,'messages')+_number(z,'messages');
+  return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,28),children:[
+   Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF6543A3),Color(0xFF2D2450),Color(0xFF173B4B)]),borderRadius:BorderRadius.circular(26),border:Border.all(color:_g.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[const Icon(Icons.auto_awesome_rounded,color:_g,size:28),const Spacer(),IconButton(onPressed:_refresh,tooltip:_t(c,'تحديث','Refresh'),icon:const Icon(Icons.refresh,color:Colors.white))]),
+    Text(_t(c,'تقرير OURS','OURS weekly report'),style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900)),
+    const SizedBox(height:5),Text(_t(c,'أسبوع مليء بالتفاصيل الصغيرة التي صنعت عالمكما.','A week of small moments that made your universe.'),style:const TextStyle(color:Colors.white70,height:1.5)),
+    if(data?['week_start']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.10),borderRadius:BorderRadius.circular(20)),child:Text(data!['week_start'].toString()+' — '+data!['week_end'].toString(),style:const TextStyle(color:Colors.white,fontSize:11)))),
+    const SizedBox(height:16),Row(children:[Expanded(child:_ReportStat(value:total,label:_t(c,'إجمالي الرسائل','Total messages'),accent:_g)),Expanded(child:_ReportStat(value:_number(s,'media'),label:_t(c,'الوسائط','Media'),accent:const Color(0xFF80E8FF))),Expanded(child:_ReportStat(value:_number(s,'drawings'),label:_t(c,'الرسومات','Drawings'),accent:const Color(0xFFFFC2DE)))]),
+   ])),
+   const SizedBox(height:16),_card(c,firstName,n,const Color(0xFF80E8FF),Icons.person_rounded),_card(c,secondName,z,const Color(0xFFFFC2DE),Icons.person_rounded),_card(c,_t(c,'نشاطكما المشترك','Shared activity'),s,_g,Icons.favorite_rounded),
+   Text(_t(c,'يتجدد التقرير عند فتح الصفحة أو تحديثها. الأرقام مستمدة من نشاط الأسبوع المسجل.','The report refreshes when opened or refreshed. Numbers come from recorded weekly activity.'),textAlign:TextAlign.center,style:const TextStyle(color:_l,fontSize:11,height:1.5))
+  ]);
+ }
+}
+class _ReportStat extends StatelessWidget{final int value;final String label;final Color accent;const _ReportStat({required this.value,required this.label,required this.accent});@override Widget build(BuildContext c)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Container(padding:const EdgeInsets.symmetric(vertical:10,horizontal:5),decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(14)),child:Column(children:[Text(value.toString(),style:TextStyle(color:accent,fontSize:20,fontWeight:FontWeight.w900)),Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:accent.withValues(alpha:.85),fontSize:9))])));}
+class _Header extends StatelessWidget{final IconData icon;final String title,subtitle;const _Header({required this.icon,required this.title,required this.subtitle});@override Widget build(BuildContext c)=>Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:_p,borderRadius:BorderRadius.circular(18)),child:Row(children:[Icon(icon,color:_g,size:30),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(subtitle,style:const TextStyle(color:_l,fontSize:12))]))]));}
+).hasMatch(part)).firstOrNull;
+      if (id != null) return Uri.https('player.vimeo.com', '/video/$id');
+    }
+    if (host.endsWith('dailymotion.com')) {
+      final index = segments.indexOf('video');
+      if (index >= 0 && index + 1 < segments.length) {
+        final id = segments[index + 1].split('_').first;
+        return Uri.https('www.dailymotion.com', '/embed/video/$id');
+      }
+    }
+    return uri;
+  }
 
   Future<void> _ensurePlayer(Map<String, dynamic> current) async {
     final source = current['source_url']?.toString() ?? '';
