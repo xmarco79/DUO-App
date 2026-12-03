@@ -192,7 +192,6 @@ class OursApp extends StatelessWidget {
               bottom: false,
               child: Column(
                 children: [
-                  const OursMusicMiniBar(),
                   if (!hasNetwork)
                     Container(
                       width: double.infinity,
@@ -1913,6 +1912,7 @@ class _ChatPageState extends State<ChatPage> {
       ),
       body: Column(
         children: [
+          const OursMusicMiniBar(),
           Expanded(
             child: loading
                 ? const Center(
