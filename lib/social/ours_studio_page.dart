@@ -779,12 +779,34 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       body: Column(children: [
         Container(color: _studioPanel, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           child: Row(children: [
-            Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: toolItems.map((tool) =>
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Tooltip(message: isArabic ? tool.$3 : tool.$4,
-                child: InkWell(onTap: () => setState(() => _tool = tool.$1), borderRadius: BorderRadius.circular(12),
-                  child: Container(width: 43, height: 43, decoration: BoxDecoration(color: _tool == tool.$1 ? _studioGold.withValues(alpha: .18) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12), border: Border.all(color: _tool == tool.$1 ? _studioGold : Colors.transparent)),
-                    child: Icon(tool.$2, color: _tool == tool.$1 ? _studioGold : _studioLavender, size: 21))))).toList()))),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final tool in toolItems)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Tooltip(
+                        message: isArabic ? tool.$3 : tool.$4,
+                        child: InkWell(
+                          onTap: () => setState(() => _tool = tool.$1),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 43,
+                            height: 43,
+                            decoration: BoxDecoration(
+                              color: _tool == tool.$1 ? _studioGold.withValues(alpha: .18) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: _tool == tool.$1 ? _studioGold : Colors.transparent),
+                            ),
+                            child: Icon(tool.$2, color: _tool == tool.$1 ? _studioGold : _studioLavender, size: 21),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
             IconButton(onPressed: _chooseCanvasPreset, icon: const Icon(Icons.aspect_ratio_rounded, color: _studioLavender)),
             IconButton(onPressed: _chooseBackground, icon: const Icon(Icons.wallpaper_rounded, color: _studioLavender)),
             IconButton(onPressed: () => setState(() => _showGrid = !_showGrid),
@@ -830,30 +852,91 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
               ]),
           ]),
         ),
-        Expanded(child: Stack(children: [
-          Positioned.fill(child: Center(child: RepaintBoundary(key: _repaintKey,
-            child: AspectRatio(aspectRatio: _canvasAspectRatio, child: LayoutBuilder(builder: (context, constraints) {
-              _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
-              return Container(color: _background, child: InteractiveViewer(
-                transformationController: _transform, minScale: .65, maxScale: 5,
-                panEnabled: false, scaleEnabled: true, boundaryMargin: const EdgeInsets.all(160),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (d) { if (_tool == 'brush' || _tool == 'marker' || _tool == 'eraser') setState(() => _activePoints = [_toCanvas(d.localPosition)]); else setState(() { _shapeStart = _toCanvas(d.localPosition); _activePoints = [_shapeStart!]; }); },
-                  onPanUpdate: (d) { final p = _toCanvas(d.localPosition); setState(() { if (_tool == 'line' || _tool == 'rectangle' || _tool == 'ellipse') { _activePoints = _makeShape(_shapeStart!, p); } else { _activePoints.add(p); } }); },
-                  onPanEnd: (_) => _addStroke(_activePoints),
-                  child: CustomPaint(
-                    painter: _OursLayerPainter(layers: _layers, background: _background, grid: _showGrid,
-                      activeLayer: _activeLayer, active: _activePoints, activeColor: _color, activeSize: _size, activeOpacity: _opacity, activeTool: _tool == 'eraser' ? 'erase' : _tool, activeBrush: _brush),
-                    child: const SizedBox.expand(),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Center(
+                  child: RepaintBoundary(
+                    key: _repaintKey,
+                    child: AspectRatio(
+                      aspectRatio: _canvasAspectRatio,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
+                          return Container(
+                            color: _background,
+                            child: InteractiveViewer(
+                              transformationController: _transform,
+                              minScale: .65,
+                              maxScale: 5,
+                              panEnabled: false,
+                              scaleEnabled: true,
+                              boundaryMargin: const EdgeInsets.all(160),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onPanStart: (d) {
+                                  if (_tool == 'brush' || _tool == 'marker' || _tool == 'eraser') {
+                                    setState(() => _activePoints = [_toCanvas(d.localPosition)]);
+                                  } else {
+                                    setState(() {
+                                      _shapeStart = _toCanvas(d.localPosition);
+                                      _activePoints = [_shapeStart!];
+                                    });
+                                  }
+                                },
+                                onPanUpdate: (d) {
+                                  final p = _toCanvas(d.localPosition);
+                                  setState(() {
+                                    if (_tool == 'line' || _tool == 'rectangle' || _tool == 'ellipse') {
+                                      _activePoints = _makeShape(_shapeStart!, p);
+                                    } else {
+                                      _activePoints.add(p);
+                                    }
+                                  });
+                                },
+                                onPanEnd: (_) => _addStroke(_activePoints),
+                                child: CustomPaint(
+                                  painter: _OursLayerPainter(
+                                    layers: _layers,
+                                    background: _background,
+                                    grid: _showGrid,
+                                    activeLayer: _activeLayer,
+                                    active: _activePoints,
+                                    activeColor: _color,
+                                    activeSize: _size,
+                                    activeOpacity: _opacity,
+                                    activeTool: _tool == 'eraser' ? 'erase' : _tool,
+                                    activeBrush: _brush,
+                                  ),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-              ));
-            })))),
-          if (_showLayers) PositionedDirectional(end: 8, top: 8, bottom: 8, child: _layerPanel()),
-          PositionedDirectional(start: 12, bottom: 12, child: Material(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(30),
-            child: IconButton(onPressed: () => _transform.value = Matrix4.identity(), icon: const Icon(Icons.center_focus_strong_rounded, color: Colors.white70)))),
-        ])),
+              ),
+              if (_showLayers)
+                PositionedDirectional(end: 8, top: 8, bottom: 8, child: _layerPanel()),
+              PositionedDirectional(
+                start: 12,
+                bottom: 12,
+                child: Material(
+                  color: Colors.black.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(30),
+                  child: IconButton(
+                    onPressed: () => _transform.value = Matrix4.identity(),
+                    icon: const Icon(Icons.center_focus_strong_rounded, color: Colors.white70),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         Container(color: _studioNavy, padding: const EdgeInsets.fromLTRB(12, 7, 12, 10),
           child: Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: _rename, icon: const Icon(Icons.edit_outlined, size: 17),
