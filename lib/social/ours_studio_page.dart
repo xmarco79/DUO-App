@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/ours_offline_service.dart';
@@ -102,7 +103,18 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
     } catch (_) {}
 
     if (!OursOfflineService.hasNetworkInterface.value) {
-      if (mounted) setState(() => _loading = false);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final pending = prefs.getStringList('ours_studio_pending_${_db.auth.currentUser!.id}') ?? [];
+        final local = <String, Map<String, dynamic>>{
+          for (final row in _artworks) row['id'].toString(): row,
+        };
+        for (final encoded in pending) {
+          final row = Map<String, dynamic>.from(jsonDecode(encoded) as Map);
+          if (row['space_id'] == widget.spaceId && row['scope'] == _scope) local[row['id'].toString()] = row;
+        }
+        if (mounted) setState(() { _artworks = local.values.toList(); _loading = false; });
+      } catch (_) { if (mounted) setState(() => _loading = false); }
       return;
     }
 
@@ -389,6 +401,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   bool _dirty = false;
   bool _showLayers = false;
   bool _isArabic = true;
+  String _canvasPreset = 'portrait';
   Offset? _shapeStart;
   List<Offset> _activePoints = [];
   Size _canvasSize = const Size(1200, 1600);
@@ -413,6 +426,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     final doc = Map<String, dynamic>.from(item?['document'] as Map? ?? {});
     _background = Color((doc['background'] as num?)?.toInt() ?? 0xFFFAFAF7);
     _showGrid = doc['grid'] == true;
+    _canvasPreset = (doc['canvasPreset'] ?? 'portrait').toString();
     final rawLayers = doc['layers'] as List?;
     _layers = rawLayers == null || rawLayers.isEmpty
       ? [_newLayer('Layer 1')]
@@ -441,7 +455,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   }
 
   Map<String, dynamic> _snapshot() => {
-    'background': _background.toARGB32(), 'grid': _showGrid,
+    'background': _background.toARGB32(), 'grid': _showGrid, 'canvasPreset': _canvasPreset,
     'layers': _layers.map((layer) => {
       'id': layer['id'], 'name': layer['name'], 'visible': layer['visible'],
       'opacity': layer['opacity'], 'strokes': (layer['strokes'] as List).map((s) => Map<String, dynamic>.from(s as Map)).toList(),
@@ -464,6 +478,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     setState(() {
       _background = Color((doc['background'] as num?)?.toInt() ?? _background.toARGB32());
       _showGrid = doc['grid'] == true;
+      _canvasPreset = (doc['canvasPreset'] ?? 'portrait').toString();
       _layers = (doc['layers'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       _activeLayer = _activeLayer.clamp(0, _layers.length - 1).toInt();
     });
@@ -480,6 +495,56 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     if (_redo.isEmpty) return;
     _undo.add(_snapshot());
     _restoreSnapshot(_redo.removeLast());
+  }
+
+  double get _canvasAspectRatio => _canvasPreset == 'square' ? 1.0 : _canvasPreset == 'landscape' ? 4 / 3 : 3 / 4;
+
+  void _duplicateLayer() {
+    _pushUndo();
+    final copy = Map<String, dynamic>.from(jsonDecode(jsonEncode(_layers[_activeLayer])) as Map);
+    copy['id'] = DateTime.now().microsecondsSinceEpoch.toString();
+    copy['name'] = _studioTextStatic('${copy['name']} نسخة', '${copy['name']} copy');
+    setState(() { _layers.insert(_activeLayer + 1, copy); _activeLayer++; _showLayers = true; });
+    _markDirty();
+  }
+
+  Future<void> _renameLayer(int index) async {
+    final controller = TextEditingController(text: _layers[index]['name'].toString());
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: _studioPanel,
+      title: Text(_studioText(context, 'تسمية الطبقة', 'Rename layer')),
+      content: TextField(controller: controller, autofocus: true, maxLength: 28),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_studioText(context, 'إلغاء', 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: Text(_studioText(context, 'حفظ', 'Save'))),
+      ],
+    ));
+    controller.dispose();
+    if (value != null && value.isNotEmpty) {
+      _pushUndo();
+      setState(() => _layers[index]['name'] = value);
+      _markDirty();
+    }
+  }
+
+  Future<void> _chooseCanvasPreset() async {
+    final value = await showModalBottomSheet<String>(context: context, backgroundColor: _studioPanel,
+      builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(_studioText(context, 'أبعاد اللوحة', 'Canvas proportions'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+        const SizedBox(height: 14),
+        for (final item in [('portrait','عمودي 3:4','Portrait 3:4'),('square','مربع 1:1','Square 1:1'),('landscape','أفقي 4:3','Landscape 4:3')])
+          ListTile(
+            leading: Icon(item.$1 == 'square' ? Icons.crop_square_rounded : item.$1 == 'landscape' ? Icons.crop_landscape_rounded : Icons.crop_portrait_rounded, color: _studioGold),
+            title: Text(_studioText(context, item.$2, item.$3), style: const TextStyle(color: Colors.white)),
+            trailing: _canvasPreset == item.$1 ? const Icon(Icons.check_circle, color: _studioGold) : null,
+            onTap: () => Navigator.pop(ctx, item.$1),
+          ),
+      ]))));
+    if (value != null && value != _canvasPreset) {
+      _pushUndo();
+      setState(() => _canvasPreset = value);
+      _markDirty();
+    }
   }
 
   void _addLayer() {
@@ -603,9 +668,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/OURS-${DateTime.now().millisecondsSinceEpoch}.png');
       await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_studioText(context, 'تم تصدير اللوحة إلى ملفات التطبيق: ${file.path}', 'PNG exported to app files: ${file.path}'))),
-      );
+      await Share.shareXFiles([XFile(file.path)], text: _studioText(context, 'لوحة من مرسمنا', 'Artwork from OURS Studio'));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
@@ -724,6 +787,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
                   child: Container(width: 43, height: 43, decoration: BoxDecoration(color: _tool == tool.$1 ? _studioGold.withValues(alpha: .18) : Colors.transparent,
                     borderRadius: BorderRadius.circular(12), border: Border.all(color: _tool == tool.$1 ? _studioGold : Colors.transparent)),
                     child: Icon(tool.$2, color: _tool == tool.$1 ? _studioGold : _studioLavender, size: 21))))).toList()))),
+            IconButton(onPressed: _chooseCanvasPreset, icon: const Icon(Icons.aspect_ratio_rounded, color: _studioLavender)),
             IconButton(onPressed: _chooseBackground, icon: const Icon(Icons.wallpaper_rounded, color: _studioLavender)),
             IconButton(onPressed: () => setState(() => _showGrid = !_showGrid),
               icon: Icon(Icons.grid_4x4_rounded, color: _showGrid ? _studioGold : _studioLavender)),
@@ -770,7 +834,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
         ),
         Expanded(child: Stack(children: [
           Positioned.fill(child: Center(child: RepaintBoundary(key: _repaintKey,
-            child: AspectRatio(aspectRatio: 3 / 4, child: LayoutBuilder(builder: (context, constraints) {
+            child: AspectRatio(aspectRatio: _canvasAspectRatio, child: LayoutBuilder(builder: (context, constraints) {
               _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
               return Container(color: _background, child: InteractiveViewer(
                 transformationController: _transform, minScale: .65, maxScale: 5,
@@ -812,6 +876,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       border: Border.all(color: _studioGold.withValues(alpha: .35)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 18)]),
     child: Column(children: [
       Row(children: [Expanded(child: Text(_studioText(context, 'الطبقات', 'Layers'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
+        IconButton(onPressed: _duplicateLayer, icon: const Icon(Icons.content_copy_rounded, color: _studioLavender, size: 17)),
         IconButton(onPressed: _addLayer, icon: const Icon(Icons.add_circle_rounded, color: _studioGold, size: 21)),
         IconButton(onPressed: () => setState(() => _showLayers = false), icon: const Icon(Icons.close_rounded, color: _studioLavender, size: 18)),
       ]),
@@ -828,8 +893,8 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
               IconButton(onPressed: () { setState(() => layer['visible'] = !(layer['visible'] == true)); _markDirty(); },
                 icon: Icon(layer['visible'] == true ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: _studioLavender, size: 16)),
               Expanded(child: InkWell(onTap: () => setState(() => _activeLayer = i),
-                child: Text(layer['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: selected ? _studioGold : Colors.white, fontSize: 10, fontWeight: FontWeight.w700)))),
+                child: GestureDetector(onLongPress: () => _renameLayer(i), child: Text(layer['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: selected ? _studioGold : Colors.white, fontSize: 10, fontWeight: FontWeight.w700))))),
               const Icon(Icons.drag_handle_rounded, color: Colors.white38, size: 17),
             ]),
           );
@@ -838,7 +903,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       Row(children: [
         Expanded(child: TextButton.icon(onPressed: _deleteLayer, icon: const Icon(Icons.delete_outline_rounded, size: 16),
           label: Text(_studioText(context, 'حذف', 'Delete'), style: const TextStyle(fontSize: 10)))),
-        Expanded(child: TextButton.icon(onPressed: () { final layer = _layers[_activeLayer]; double value = ((layer['opacity'] as num?)?.toDouble() ?? 1.0); showDialog(context: context, builder: (ctx) => AlertDialog(
+        Expanded(child: TextButton.icon(onPressed: () { final layer = _layers[_activeLayer]; double value = ((layer['opacity'] as num?)?.toDouble() ?? 1.0); _pushUndo(); showDialog(context: context, builder: (ctx) => AlertDialog(
           backgroundColor: _studioPanel, title: Text(_studioText(context, 'شفافية الطبقة', 'Layer opacity')),
           content: StatefulBuilder(builder: (ctx, setDialog) => Slider(value: value, min: .05, max: 1, onChanged: (v) { setDialog(() { value = v; }); layer['opacity'] = v; setState(() {}); })),
           actions: [TextButton(onPressed: () { Navigator.pop(ctx); _markDirty(); }, child: Text(_studioText(context, 'تم', 'Done')))])); },
