@@ -1267,7 +1267,7 @@ class _WatchState extends State<_WatchView> {
       final shouldPlay = current['is_playing'] == true;
       try {
         await webController!.runJavaScript(
-          "(() => { const v = document.querySelector('video'); if (v) { v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
+          "(() => { const v = document.querySelector('video'); if (v) { if (Math.abs(v.currentTime - $seconds) > 1.8) v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
         );
       } catch (_) {}
       return;
@@ -1318,9 +1318,11 @@ class _WatchState extends State<_WatchView> {
     if (webViewMode && webController != null) {
       final seconds = deltaMs / 1000.0;
       try {
-        await webController!.runJavaScript(
-          "(() => { const v = document.querySelector('video'); if (v) v.currentTime = Math.max(0, v.currentTime + $seconds); })();",
+        final raw = await webController!.runJavaScriptReturningResult(
+          "(() => { const v = document.querySelector('video'); if (!v) return -1; v.currentTime = Math.max(0, v.currentTime + $seconds); return Math.round(v.currentTime * 1000); })()",
         );
+        final positionMs = int.tryParse(raw.toString().replaceAll('"', '')) ?? -1;
+        if (positionMs >= 0) await _updateSession(positionMs: positionMs);
       } catch (_) {}
       return;
     }
