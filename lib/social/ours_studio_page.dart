@@ -40,7 +40,13 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
   RealtimeChannel? _channel;
 
   String get _cacheKey =>
-      'ours_studio_artworks_${_db.auth.currentUser!.id}_${widget.spaceId}';
+      'ours_studio_artworks_${_db.auth.currentUser!.id}_${widget.spaceId}_$_scope';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isArabic = Localizations.localeOf(context).languageCode == 'ar';
+  }
 
   @override
   void initState() {
@@ -84,7 +90,17 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
         if (mounted && !OursOfflineService.hasNetworkInterface.value) {
-          setState(() { _artworks = cached; _loading = false; });
+          final pending = prefs.getStringList('ours_studio_pending_${_db.auth.currentUser!.id}') ?? [];
+          final merged = <String, Map<String, dynamic>>{
+            for (final row in cached) row['id'].toString(): row,
+          };
+          for (final encoded in pending) {
+            try {
+              final row = Map<String, dynamic>.from(jsonDecode(encoded) as Map);
+              if (row['space_id'] == widget.spaceId && row['scope'] == _scope) merged[row['id'].toString()] = row;
+            } catch (_) {}
+          }
+          setState(() { _artworks = merged.values.toList(); _loading = false; });
           return;
         }
         if (mounted && _artworks.isEmpty) setState(() => _artworks = cached);
@@ -378,6 +394,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   bool _saving = false;
   bool _dirty = false;
   bool _showLayers = false;
+  bool _isArabic = true;
   Offset? _shapeStart;
   List<Offset> _activePoints = [];
   Size _canvasSize = const Size(1200, 1600);
@@ -398,13 +415,13 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     _showGrid = doc['grid'] == true;
     final rawLayers = doc['layers'] as List?;
     _layers = rawLayers == null || rawLayers.isEmpty
-      ? [_newLayer(_studioTextStatic('طبقة 1', 'Layer 1'))]
+      ? [_newLayer('Layer 1')]
       : rawLayers.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     _activeLayer = (_layers.length - 1).clamp(0, 99).toInt();
     _restoreLocal();
   }
 
-  String _studioTextStatic(String ar, String en) => Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+  String _studioTextStatic(String ar, String en) => _isArabic ? ar : en;
 
   Map<String, dynamic> _newLayer(String name) => {
     'id': DateTime.now().microsecondsSinceEpoch.toString(),
@@ -481,7 +498,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   void _moveLayer(int from, int to) {
     if (to < 0 || to >= _layers.length) return;
     _pushUndo();
-    setState(() { final item = _layers.removeAt(from); _layers.insert(to, item); _activeLayer = to; });
+    setState(() { final adjusted = to > from ? to - 1 : to; final item = _layers.removeAt(from); _layers.insert(adjusted, item); _activeLayer = adjusted; });
     _markDirty();
   }
 
@@ -857,6 +874,7 @@ class _OursLayerPainter extends CustomPainter {
       final layer = layers[i];
       if (layer['visible'] != true) continue;
       final layerOpacity = (layer['opacity'] as num?)?.toDouble() ?? 1;
+      canvas.saveLayer(Offset.zero & size, Paint()..color = Colors.white.withValues(alpha: layerOpacity));
       for (final raw in (layer['strokes'] as List? ?? [])) {
         final stroke = Map<String, dynamic>.from(raw as Map);
         final pts = (stroke['points'] as List? ?? []).map((p) => Offset(
@@ -873,6 +891,7 @@ class _OursLayerPainter extends CustomPainter {
           activeColor, activeSize, activeOpacity * layerOpacity,
           activeTool, activeBrush);
       }
+      canvas.restore();
     }
   }
 
