@@ -13,6 +13,108 @@ const _mp = Color(0xFF29213D);
 const _mg = Color(0xFFD9BC86);
 const _ml = Color(0xFFB9A2D5);
 
+class OursMusicPlayback {
+  OursMusicPlayback._();
+  static final AudioPlayer player = AudioPlayer();
+  static final ValueNotifier<Map<String, dynamic>?> currentTrack = ValueNotifier(null);
+  static final ValueNotifier<bool> isPlaying = ValueNotifier(false);
+
+  static Future<void> toggle() async {
+    if (player.state == PlayerState.playing) {
+      await player.pause();
+    } else if (player.state == PlayerState.paused) {
+      await player.resume();
+    }
+    isPlaying.value = player.state == PlayerState.playing;
+  }
+
+  static Future<void> stop() async {
+    await player.stop();
+    isPlaying.value = false;
+    currentTrack.value = null;
+  }
+}
+
+class OursMusicMiniBar extends StatelessWidget {
+  final VoidCallback onOpen;
+  const OursMusicMiniBar({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: OursMusicPlayback.currentTrack,
+      builder: (context, track, _) {
+        if (track == null) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft, end: Alignment.centerRight,
+              colors: [Color(0xFF302541), Color(0xFF172B39), Color(0xFF29213D)],
+            ),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: const Color(0xFFD9BC86).withValues(alpha: .34)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 14, offset: const Offset(0, 4))],
+          ),
+          child: InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(17),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 7, 8),
+              child: Row(children: [
+                Container(
+                  width: 39, height: 39,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF8969B4), Color(0xFF286174)]),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(ar ? 'يعمل الآن' : 'NOW PLAYING',
+                      style: const TextStyle(color: Color(0xFFD9BC86), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    const SizedBox(height: 2),
+                    Text(track['name']?.toString() ?? '',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                    Text((track['artist']?.toString().trim().isNotEmpty ?? false)
+                        ? track['artist'].toString()
+                        : (ar ? 'موسيقى OURS' : 'OURS MUSIC'),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFB9A2D5), fontSize: 9)),
+                  ],
+                )),
+                ValueListenableBuilder<bool>(
+                  valueListenable: OursMusicPlayback.isPlaying,
+                  builder: (context, playing, _) => IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: OursMusicPlayback.toggle,
+                    icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      color: const Color(0xFFD9BC86), size: 25),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: ar ? 'إيقاف المشغل' : 'Stop player',
+                  onPressed: OursMusicPlayback.stop,
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFFB9A2D5), size: 18),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+
 class OursMusicPage extends StatefulWidget {
   const OursMusicPage({super.key});
   @override
@@ -20,7 +122,7 @@ class OursMusicPage extends StatefulWidget {
 }
 
 class _OursMusicPageState extends State<OursMusicPage> {
-  final AudioPlayer player = AudioPlayer();
+  AudioPlayer get player => OursMusicPlayback.player;
   final TextEditingController search = TextEditingController();
   final List<Map<String, dynamic>> tracks = [];
   final List<Map<String, dynamic>> playlists = [];
@@ -42,12 +144,14 @@ class _OursMusicPageState extends State<OursMusicPage> {
     super.initState();
     _restore();
     player.onPositionChanged.listen((value) {
+      OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
       if (mounted) setState(() => position = value);
     });
     player.onDurationChanged.listen((value) {
       if (mounted) setState(() => duration = value);
     });
     player.onPlayerStateChanged.listen((_) {
+      OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
       if (mounted) setState(() {});
     });
     player.onPlayerComplete.listen((_) {
@@ -162,10 +266,12 @@ class _OursMusicPageState extends State<OursMusicPage> {
       await player.stop();
       setState(() {
         current = index;
+        OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(tracks[index]);
         position = Duration.zero;
         duration = Duration.zero;
       });
       await player.play(DeviceFileSource(tracks[index]['path'].toString()));
+      OursMusicPlayback.isPlaying.value = true;
     } catch (error) {
       _notice(t('تعذر تشغيل المقطع: $error', 'Could not play track: $error'));
     } finally {
@@ -319,7 +425,11 @@ class _OursMusicPageState extends State<OursMusicPage> {
 
   Future<void> _removeTrack(int index) async {
     final track = tracks[index];
-    if (index == current) await player.stop();
+    if (index == current) {
+      await player.stop();
+      OursMusicPlayback.currentTrack.value = null;
+      OursMusicPlayback.isPlaying.value = false;
+    }
     final file = File(track['path'].toString());
     try {
       if (await file.exists()) await file.delete();
@@ -374,7 +484,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
   @override
   void dispose() {
     search.dispose();
-    player.dispose();
     super.dispose();
   }
 
