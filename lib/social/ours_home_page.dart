@@ -1161,14 +1161,31 @@ class _WatchState extends State<_WatchView> {
         videoId = segments[1];
       }
       if (videoId != null && videoId.isNotEmpty) {
-        return Uri.https('www.youtube.com', '/embed/$videoId', {
+        return Uri.https('www.youtube.com', '/embed/' + videoId, {
           'playsinline': '1',
           'enablejsapi': '1',
         });
       }
     }
     if (host.endsWith('vimeo.com')) {
-      final id = segments.where((part) => RegExp(r'^\\d+
+      String? videoId;
+      for (final part in segments) {
+        if (part.isNotEmpty && part.codeUnits.every((unit) => unit >= 48 && unit <= 57)) {
+          videoId = part;
+          break;
+        }
+      }
+      if (videoId != null) return Uri.https('player.vimeo.com', '/video/' + videoId);
+    }
+    if (host.endsWith('dailymotion.com')) {
+      final index = segments.indexOf('video');
+      if (index >= 0 && index + 1 < segments.length) {
+        final videoId = segments[index + 1].split('_').first;
+        return Uri.https('www.dailymotion.com', '/embed/video/' + videoId);
+      }
+    }
+    return uri;
+  }
   Future<void> _ensurePlayer(Map<String, dynamic> current) async {
     final source = current['source_url']?.toString() ?? '';
     final uri = Uri.tryParse(source);
