@@ -1438,6 +1438,9 @@ class _WatchState extends State<_WatchView> {
           builder: (_) => _OursWatchFullscreen(
             title: session?['title']?.toString() ?? '',
             webController: webController,
+            initialIsPlaying: _isPlaying,
+            onPlaybackChanged: (playing) => _updateSession(isPlaying: playing),
+            onSeekEnd: (positionMs) => _updateSession(positionMs: positionMs),
           ),
         ));
       } finally {
@@ -1453,6 +1456,9 @@ class _WatchState extends State<_WatchView> {
         builder: (_) => _OursWatchFullscreen(
           title: session?['title']?.toString() ?? '',
           videoController: controller,
+          initialIsPlaying: _isPlaying,
+          onPlaybackChanged: (playing) => _updateSession(isPlaying: playing),
+          onSeekEnd: (positionMs) => _updateSession(positionMs: positionMs),
         ),
       ));
     } finally {
@@ -1726,10 +1732,16 @@ class _OursWatchFullscreen extends StatefulWidget {
   final String title;
   final VideoPlayerController? videoController;
   final WebViewController? webController;
+  final bool initialIsPlaying;
+  final Future<void> Function(bool playing)? onPlaybackChanged;
+  final Future<void> Function(int positionMs)? onSeekEnd;
   const _OursWatchFullscreen({
     required this.title,
     this.videoController,
     this.webController,
+    this.initialIsPlaying = false,
+    this.onPlaybackChanged,
+    this.onSeekEnd,
   });
 
   @override
@@ -1742,17 +1754,16 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
   @override
   void initState() {
     super.initState();
+    _webPlaying = widget.initialIsPlaying;
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
   }
 
   Future<void> _toggleWebPlayback() async {
-    final controller = widget.webController;
-    if (controller == null) return;
+    if (widget.webController == null) return;
+    final next = !_webPlaying;
     try {
-      final result = await controller.runJavaScriptReturningResult(
-        "(() => { const v = document.querySelector('video'); if (!v) return 'unknown'; if (v.paused) { v.play(); return 'playing'; } v.pause(); return 'paused'; })()",
-      );
-      if (mounted) setState(() => _webPlaying = result.toString().contains('playing'));
+      await widget.onPlaybackChanged?.call(next);
+      if (mounted) setState(() => _webPlaying = next);
     } catch (_) {}
   }
 
@@ -1788,20 +1799,35 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
                         Center(
                           child: IconButton.filled(
                             iconSize: 48,
-                            onPressed: () => value.isPlaying ? video.pause() : video.play(),
+                            onPressed: () {
+                              final next = !value.isPlaying;
+                              if (widget.onPlaybackChanged != null) {
+                                unawaited(widget.onPlaybackChanged!(next));
+                              } else {
+                                unawaited(next ? video.play() : video.pause());
+                              }
+                            },
                             icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
                           ),
                         ),
                         Positioned(
-                          left: 18, right: 18, bottom: 12,
-                          child: VideoProgressIndicator(
-                            video,
-                            allowScrubbing: true,
-                            colors: const VideoProgressColors(
-                              playedColor: _g,
-                              bufferedColor: Colors.white38,
-                              backgroundColor: Colors.white24,
-                            ),
+                          left: 12, right: 12, bottom: 2,
+                          child: ValueListenableBuilder<VideoPlayerValue>(
+                            valueListenable: video,
+                            builder: (context, current, _) {
+                              final duration = current.duration.inMilliseconds;
+                              if (duration <= 0) return const LinearProgressIndicator(color: _g);
+                              final position = current.position.inMilliseconds.clamp(0, duration).toDouble();
+                              return Slider(
+                                min: 0,
+                                max: duration.toDouble(),
+                                value: position,
+                                activeColor: _g,
+                                inactiveColor: Colors.white38,
+                                onChanged: (next) => video.seekTo(Duration(milliseconds: next.round())),
+                                onChangeEnd: (next) => widget.onSeekEnd?.call(next.round()),
+                              );
+                            },
                           ),
                         ),
                       ],
