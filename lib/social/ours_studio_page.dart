@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -65,6 +66,18 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
     if (!silent && mounted) setState(() { _loading = true; _error = null; });
     try {
       final prefs = await SharedPreferences.getInstance();
+      final pendingKey = 'ours_studio_pending_${_db.auth.currentUser!.id}';
+      if (OursOfflineService.hasNetworkInterface.value) {
+        final pending = prefs.getStringList(pendingKey) ?? [];
+        final remaining = <String>[];
+        for (final encoded in pending) {
+          try {
+            await _db.from('ours_studio_artworks').upsert(Map<String, dynamic>.from(jsonDecode(encoded) as Map));
+          } catch (_) { remaining.add(encoded); }
+        }
+        if (remaining.isEmpty) { await prefs.remove(pendingKey); }
+        else { await prefs.setStringList(pendingKey, remaining); }
+      }
       final raw = prefs.getString(_cacheKey);
       if (raw != null) {
         final cached = (jsonDecode(raw) as List)
@@ -353,6 +366,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   final List<Map<String, dynamic>> _redo = [];
   late List<Map<String, dynamic>> _layers;
   String? _id;
+  String? _ownerId;
   int _activeLayer = 0;
   String _tool = 'brush';
   String _brush = 'smooth';
@@ -376,6 +390,8 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     super.initState();
     final item = widget.artwork;
     _id = item?['id']?.toString();
+    _ownerId = item?['owner_id']?.toString();
+    _dirty = item == null;
     _title.text = (item?['title'] ?? '').toString();
     final doc = Map<String, dynamic>.from(item?['document'] as Map? ?? {});
     _background = Color((doc['background'] as num?)?.toInt() ?? 0xFFFAFAF7);
@@ -384,11 +400,11 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     _layers = rawLayers == null || rawLayers.isEmpty
       ? [_newLayer(_studioTextStatic('طبقة 1', 'Layer 1'))]
       : rawLayers.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    _activeLayer = (_layers.length - 1).clamp(0, 99);
+    _activeLayer = (_layers.length - 1).clamp(0, 99).toInt();
     _restoreLocal();
   }
 
-  String _studioTextStatic(String ar, String en) => OursStudioEditorPageText.isArabic ? ar : en;
+  String _studioTextStatic(String ar, String en) => Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
 
   Map<String, dynamic> _newLayer(String name) => {
     'id': DateTime.now().microsecondsSinceEpoch.toString(),
@@ -432,7 +448,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       _background = Color((doc['background'] as num?)?.toInt() ?? _background.toARGB32());
       _showGrid = doc['grid'] == true;
       _layers = (doc['layers'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _activeLayer = _activeLayer.clamp(0, _layers.length - 1);
+      _activeLayer = _activeLayer.clamp(0, _layers.length - 1).toInt();
     });
     _markDirty();
   }
@@ -458,7 +474,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   void _deleteLayer() {
     if (_layers.length <= 1) return;
     _pushUndo();
-    setState(() { _layers.removeAt(_activeLayer); _activeLayer = (_activeLayer - 1).clamp(0, _layers.length - 1); });
+    setState(() { _layers.removeAt(_activeLayer); _activeLayer = (_activeLayer - 1).clamp(0, _layers.length - 1).toInt(); });
     _markDirty();
   }
 
@@ -510,7 +526,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     final id = _id ?? _newUuid();
     final now = DateTime.now().toUtc().toIso8601String();
     final row = <String, dynamic>{
-      'id': id, 'space_id': widget.spaceId, 'owner_id': _db.auth.currentUser!.id,
+      'id': id, 'space_id': widget.spaceId, 'owner_id': _ownerId ?? _db.auth.currentUser!.id,
       'scope': widget.scope, 'title': _title.text.trim().isEmpty ? _studioTextStatic('رسم بدون عنوان', 'Untitled artwork') : _title.text.trim(),
       'document': document, 'updated_at': now,
     };
@@ -526,8 +542,9 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
         await prefs.setStringList('ours_studio_pending_${_db.auth.currentUser!.id}', pending);
       }
       _id = id;
+      _ownerId ??= _db.auth.currentUser!.id;
       _dirty = false;
-      widget.onSaved?.call();
+      if (!silent) widget.onSaved?.call();
       if (mounted && !silent) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_studioText(context, 'تم حفظ العمل', 'Artwork saved'))),
       );
@@ -538,6 +555,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       pending.add(jsonEncode(row));
       await prefs.setStringList('ours_studio_pending_${_db.auth.currentUser!.id}', pending);
       _id = id;
+      _ownerId ??= _db.auth.currentUser!.id;
       _dirty = false;
       if (mounted && !silent) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_studioText(context, 'حُفظ العمل محليًا وسيُزامن عند عودة الاتصال', 'Saved locally; it will sync when you are back online'))),
@@ -562,7 +580,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       final boundary = _repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 2);
-      final data = await image.toByteData(format: ImageByteFormat.png);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (data == null) return;
       final dir = await getApplicationDocumentsDirectory();
@@ -633,9 +651,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       Expanded(child: Slider(min: 0, max: max, value: value.clamp(0, max), onChanged: change)),
     ]);
 
-  Future<void> _showLayerPanel() async {
-    setState(() => _showLayers = !_showLayers);
-  }
+  void _showLayerPanel() => setState(() => _showLayers = !_showLayers);
 
   @override
   void dispose() {
@@ -741,7 +757,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
               _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
               return Container(color: _background, child: InteractiveViewer(
                 transformationController: _transform, minScale: .65, maxScale: 5,
-                panEnabled: true, scaleEnabled: true, boundaryMargin: const EdgeInsets.all(160),
+                panEnabled: false, scaleEnabled: true, boundaryMargin: const EdgeInsets.all(160),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (d) { if (_tool == 'brush' || _tool == 'marker' || _tool == 'eraser') setState(() => _activePoints = [_toCanvas(d.localPosition)]); else setState(() { _shapeStart = _toCanvas(d.localPosition); _activePoints = [_shapeStart!]; }); },
@@ -749,7 +765,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
                   onPanEnd: (_) => _addStroke(_activePoints),
                   child: CustomPaint(
                     painter: _OursLayerPainter(layers: _layers, background: _background, grid: _showGrid,
-                      activeLayer: _activeLayer, active: _activePoints, activeColor: _color, activeSize: _size, activeOpacity: _opacity, activeTool: _tool, activeBrush: _brush),
+                      activeLayer: _activeLayer, active: _activePoints, activeColor: _color, activeSize: _size, activeOpacity: _opacity, activeTool: _tool == 'eraser' ? 'erase' : _tool, activeBrush: _brush),
                     child: const SizedBox.expand(),
                   ),
                 ),
@@ -805,9 +821,9 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       Row(children: [
         Expanded(child: TextButton.icon(onPressed: _deleteLayer, icon: const Icon(Icons.delete_outline_rounded, size: 16),
           label: Text(_studioText(context, 'حذف', 'Delete'), style: const TextStyle(fontSize: 10)))),
-        Expanded(child: TextButton.icon(onPressed: () { final layer = _layers[_activeLayer]; final value = ((layer['opacity'] as num?)?.toDouble() ?? 1.0); showDialog(context: context, builder: (ctx) => AlertDialog(
+        Expanded(child: TextButton.icon(onPressed: () { final layer = _layers[_activeLayer]; double value = ((layer['opacity'] as num?)?.toDouble() ?? 1.0); showDialog(context: context, builder: (ctx) => AlertDialog(
           backgroundColor: _studioPanel, title: Text(_studioText(context, 'شفافية الطبقة', 'Layer opacity')),
-          content: StatefulBuilder(builder: (ctx, setDialog) => Slider(value: value, min: .05, max: 1, onChanged: (v) { setDialog(() {}); layer['opacity'] = v; setState(() {}); })),
+          content: StatefulBuilder(builder: (ctx, setDialog) => Slider(value: value, min: .05, max: 1, onChanged: (v) { setDialog(() { value = v; }); layer['opacity'] = v; setState(() {}); })),
           actions: [TextButton(onPressed: () { Navigator.pop(ctx); _markDirty(); }, child: Text(_studioText(context, 'تم', 'Done')))])); },
           icon: const Icon(Icons.opacity_rounded, size: 16), label: Text(_studioText(context, 'شفافية', 'Opacity'), style: const TextStyle(fontSize: 10)))),
       ]),
@@ -917,6 +933,3 @@ class _StudioThumbnailPainter extends CustomPainter {
   bool shouldRepaint(covariant _StudioThumbnailPainter old) => old.document != document;
 }
 
-class OursStudioPageText {
-  static bool get isArabic => true;
-}
