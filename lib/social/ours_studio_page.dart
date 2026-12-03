@@ -405,6 +405,9 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   List<Offset> _activePoints = [];
   Size _canvasSize = const Size(1200, 1600);
   Timer? _saveTimer;
+  RealtimeChannel? _artworkChannel;
+  String? _lastSavedUpdatedAt;
+  Map<String, dynamic>? _pendingRemoteDocument;
 
   String get _localKey => 'ours_studio_document_${_db.auth.currentUser!.id}_${widget.spaceId}_${_id ?? 'new'}';
 
@@ -432,6 +435,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       : rawLayers.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     _activeLayer = (_layers.length - 1).clamp(0, 99).toInt();
     _restoreLocal();
+    _listenSharedArtwork();
   }
 
   String _studioTextStatic(String ar, String en) => _isArabic ? ar : en;
@@ -570,6 +574,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     if (points.isEmpty) return;
     _pushUndo();
     final stroke = <String, dynamic>{
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
       'points': points.map((p) => {'x': p.dx, 'y': p.dy}).toList(),
       'color': _color.toARGB32(), 'size': _size, 'opacity': _opacity,
       'mode': _tool == 'eraser' ? 'erase' : _tool == 'marker' ? 'marker' : _tool,
@@ -600,12 +605,98 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
     return [Offset(left,top), Offset(right,top), Offset(right,bottom), Offset(left,bottom), Offset(left,top)];
   }
 
+  void _listenSharedArtwork() {
+    if (widget.scope != 'shared' || _id == null || _artworkChannel != null) return;
+    _artworkChannel = _db
+        .channel('ours-studio-document-live-$_id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'ours_studio_artworks',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: _id),
+          callback: (payload) {
+            final row = Map<String, dynamic>.from(payload.newRecord);
+            final updatedAt = row['updated_at']?.toString();
+            if (!mounted || updatedAt == _lastSavedUpdatedAt) return;
+            final remote = Map<String, dynamic>.from(row['document'] as Map? ?? {});
+            if (_dirty) {
+              _pendingRemoteDocument = remote;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(_studioText(context,
+                  'وصلت تعديلات من الطرف الآخر؛ سيتم دمج خطوطكما عند الحفظ',
+                  'Your partner made changes; both sets of strokes will merge on save'))),
+              );
+              return;
+            }
+            _applyArtworkDocument(remote, row['title']?.toString());
+            _lastSavedUpdatedAt = updatedAt;
+          },
+        )
+      ..subscribe();
+  }
+
+  void _applyArtworkDocument(Map<String, dynamic> document, [String? title]) {
+    final layers = (document['layers'] as List?)
+        ?.map((e) => Map<String, dynamic>.from(e as Map))
+        .toList() ?? [];
+    setState(() {
+      if (title != null) _title.text = title;
+      _background = Color((document['background'] as num?)?.toInt() ?? _background.toARGB32());
+      _showGrid = document['grid'] == true;
+      _canvasPreset = (document['canvasPreset'] ?? 'portrait').toString();
+      _layers = layers.isEmpty ? [_newLayer('Layer 1')] : layers;
+      _activeLayer = (_layers.length - 1).clamp(0, _layers.length - 1).toInt();
+      _activePoints = [];
+      _dirty = false;
+      _undo.clear();
+      _redo.clear();
+    });
+  }
+
+  Map<String, dynamic> _mergeSharedDocuments(
+    Map<String, dynamic> remote,
+    Map<String, dynamic> local,
+  ) {
+    final remoteLayers = (remote['layers'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final localLayers = (local['layers'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final merged = <Map<String, dynamic>>[];
+    for (final remoteLayer in remoteLayers) {
+      final localIndex = localLayers.indexWhere((layer) => layer['id'].toString() == remoteLayer['id'].toString());
+      if (localIndex < 0) {
+        merged.add(remoteLayer);
+        continue;
+      }
+      final localLayer = localLayers[localIndex];
+      final strokes = <String, Map<String, dynamic>>{};
+      for (final raw in (remoteLayer['strokes'] as List? ?? [])) {
+        final stroke = Map<String, dynamic>.from(raw as Map);
+        strokes[stroke['id']?.toString() ?? jsonEncode(stroke)] = stroke;
+      }
+      for (final raw in (localLayer['strokes'] as List? ?? [])) {
+        final stroke = Map<String, dynamic>.from(raw as Map);
+        strokes[stroke['id']?.toString() ?? jsonEncode(stroke)] = stroke;
+      }
+      merged.add({...remoteLayer, ...localLayer, 'strokes': strokes.values.toList()});
+      localLayers.removeAt(localIndex);
+    }
+    merged.addAll(localLayers);
+    return {...remote, ...local, 'layers': merged};
+  }
+
   Future<void> _save({bool silent = false}) async {
     if (_saving || (!_dirty && _id != null)) return;
     _saving = true;
-    final document = _snapshot();
+    var document = _snapshot();
+    if (widget.scope == 'shared' && _pendingRemoteDocument != null) {
+      document = _mergeSharedDocuments(_pendingRemoteDocument!, document);
+      _pendingRemoteDocument = null;
+      _applyArtworkDocument(document, _title.text);
+    }
     final id = _id ?? _newUuid();
     final now = DateTime.now().toUtc().toIso8601String();
+    _lastSavedUpdatedAt = now;
     final row = <String, dynamic>{
       'id': id, 'space_id': widget.spaceId, 'owner_id': _ownerId ?? _db.auth.currentUser!.id,
       'scope': widget.scope, 'title': _title.text.trim().isEmpty ? _studioTextStatic('رسم بدون عنوان', 'Untitled artwork') : _title.text.trim(),
@@ -625,6 +716,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
       _id = id;
       _ownerId ??= _db.auth.currentUser!.id;
       _dirty = false;
+      _listenSharedArtwork();
       if (!silent) widget.onSaved?.call();
       if (mounted && !silent) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_studioText(context, 'تم حفظ العمل', 'Artwork saved'))),
@@ -736,6 +828,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   void dispose() {
     _saveTimer?.cancel();
     if (_dirty) unawaited(_save(silent: true));
+    if (_artworkChannel != null) _db.removeChannel(_artworkChannel!);
     _title.dispose();
     _transform.dispose();
     super.dispose();
