@@ -1297,7 +1297,6 @@ class _WatchState extends State<_WatchView> {
     if (title.text.trim().isEmpty ||
         uri == null ||
         !uri.hasAuthority ||
-        !['http', 'https'].contains(uri.scheme) ||
         !['http', 'https'].contains(uri.scheme)) {
       _message(_t(context, 'أدخل اسمًا ورابطًا صالحًا لأي صفحة ويب أو فيديو.', 'Enter a title and a valid webpage or video link.'));
       return;
