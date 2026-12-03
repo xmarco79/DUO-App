@@ -348,6 +348,7 @@ class _OursEntryGateState extends State<OursEntryGate> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut && mounted) {
+        unawaited(OursMusicPlayback.stop());
         setState(() {
           showLogin = false;
         });
