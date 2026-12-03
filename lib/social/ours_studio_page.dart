@@ -727,7 +727,7 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
 
   Widget _colorSlider(String label, double value, double max, ValueChanged<double> change) =>
     Row(children: [SizedBox(width: 78, child: Text(label, style: const TextStyle(color: _studioLavender, fontSize: 10))),
-      Expanded(child: Slider(min: 0, max: max, value: value.clamp(0, max), onChanged: change)),
+      Expanded(child: Slider(min: 0, max: max, value: value.clamp(0, max).toDouble(), onChanged: change)),
     ]);
 
   void _showLayerPanel() => setState(() => _showLayers = !_showLayers);
@@ -1085,7 +1085,7 @@ class _StudioThumbnailPainter extends CustomPainter {
           (p['x'] as num).toDouble() * size.width, (p['y'] as num).toDouble() * size.height)).toList();
         if (points.isEmpty) continue;
         final paint = Paint()..color = Color((stroke['color'] as num?)?.toInt() ?? _studioPurple.toARGB32()).withValues(alpha: .9)
-          ..strokeWidth = math.max(1, ((stroke['size'] as num?)?.toDouble() ?? 4) * size.width / 1200)
+          ..strokeWidth = math.max(1, ((stroke['size'] as num?)?.toDouble() ?? 4) * size.width / 1200).toDouble()
           ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..style = PaintingStyle.stroke;
         if (points.length == 1) { canvas.drawCircle(points.first, paint.strokeWidth / 2, paint..style = PaintingStyle.fill); continue; }
         final path = Path()..moveTo(points.first.dx, points.first.dy);
