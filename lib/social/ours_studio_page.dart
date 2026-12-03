@@ -948,12 +948,12 @@ class _OursLayerPainter extends CustomPainter {
         )).toList();
         _drawStroke(canvas, pts, Color((stroke['color'] as num?)?.toInt() ?? _studioPurple.toARGB32()),
           (stroke['size'] as num?)?.toDouble() ?? 5,
-          ((stroke['opacity'] as num?)?.toDouble() ?? 1) * layerOpacity,
+          ((stroke['opacity'] as num?)?.toDouble() ?? 1),
           (stroke['mode'] ?? 'brush').toString(), (stroke['brush'] ?? 'smooth').toString());
       }
       if (i == activeLayer && active.isNotEmpty) {
         _drawStroke(canvas, active.map((p) => Offset(p.dx * size.width, p.dy * size.height)).toList(),
-          activeColor, activeSize, activeOpacity * layerOpacity,
+          activeColor, activeSize, activeOpacity,
           activeTool, activeBrush);
       }
       canvas.restore();
