@@ -82,6 +82,23 @@ String _oursMessageTimestamp(DateTime date,bool arabic){
  return '${_oursDate(day,arabic,withYear:false)} $time';
 }
 
+Widget _oursTimeGapPill(String label,_ChatSkin skin,{double vertical=10})=>Padding(
+ padding:EdgeInsets.symmetric(vertical:vertical),
+ child:Center(child:Container(
+  padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+  decoration:BoxDecoration(
+   color:skin.partner.withValues(alpha:.76),
+   borderRadius:BorderRadius.circular(16),
+   border:Border.all(color:skin.accent.withValues(alpha:.14)),
+  ),
+  child:Text(label,style:TextStyle(
+   color:skin.accent.withValues(alpha:.92),
+   fontSize:10,
+   fontWeight:FontWeight.w700,
+  )),
+ )),
+);
+
 String _oursDate(DateTime date,bool arabic,{bool withYear=true}){
  const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
  if(arabic)return '${date.day} ${months[date.month-1]}${withYear?' ${date.year}':''}';
@@ -1952,28 +1969,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       if(type=='wallpaper_event'){final eventBody=(m['body']??'').toString().split('|');final changed=eventBody.length>1?eventBody[1]:t('أحد الطرفين','One of you');final removed=(m['body']??'').toString().startsWith('WALLPAPER_REMOVED');return Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.78),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.2))),child:Text(removed?t('أزال $changed الخلفية المشتركة',' $changed removed the shared wallpaper'):t('غيّر $changed الخلفية المشتركة',' $changed changed the shared wallpaper'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)))));}
       return Column(mainAxisSize:MainAxisSize.min,children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:13,vertical:6),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.82),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.18))),child:Text(_dateLabel(createdAt),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))))),
-       if (showTimeGap)
-        Padding(
-         padding: const EdgeInsets.symmetric(vertical: 10),
-         child: Center(
-          child: Container(
-           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-           decoration: BoxDecoration(
-            color: skin.partner.withValues(alpha: .76),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: skin.accent.withValues(alpha: .14)),
-           ),
-           child: Text(
-            _time(createdAt),
-            style: TextStyle(
-             color: skin.accent.withValues(alpha: .92),
-             fontSize: 10,
-             fontWeight: FontWeight.w700,
-            ),
-           ),
-          ),
-         ),
-        ),
+       if(showTimeGap)_oursTimeGapPill(_time(createdAt),skin),
        if(m['edited_at']!=null||pinnedMessageIds.contains(m['id'].toString()))Padding(padding:const EdgeInsets.only(bottom:3),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Row(mainAxisSize:MainAxisSize.min,children:[if(pinnedMessageIds.contains(m['id'].toString()))Icon(Icons.push_pin_rounded,size:10,color:skin.accent),if(pinnedMessageIds.contains(m['id'].toString()))const SizedBox(width:3),if(pinnedMessageIds.contains(m['id'].toString()))Text(t('مثبّتة','Pinned'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),if(pinnedMessageIds.contains(m['id'].toString())&&m['edited_at']!=null)const SizedBox(width:5),if(m['edited_at']!=null)Text(t('تم التعديل','Edited'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:9,fontWeight:FontWeight.w600))]))),
        Builder(builder:(messageContext)=>GestureDetector(
         onLongPress:()=>_showReactionPicker(messageContext,m,mine,type,path),
@@ -2301,7 +2297,7 @@ class _OursAiPageState extends State<OursAiPage>{
      final aiReplySwipeSign=mine?(Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0):(Directionality.of(c)==ui.TextDirection.rtl?-1.0:1.0);
      return Column(children:[
       if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_dateLabel(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
-      if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_time(m['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
+      if(showTimeGap)_oursTimeGapPill(_time(m['created_at']),skin,vertical:8),
       Align(
        alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
        child: Column(
@@ -2917,7 +2913,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       final selfReplySwipeSign=Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0;
       return Column(children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_selfDate(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
-       if(showTimeGap)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_selfTime(row['created_at']),style:TextStyle(color:skin.accent.withValues(alpha:.82),fontSize:10,fontWeight:FontWeight.w700))),
+       if(showTimeGap)_oursTimeGapPill(_selfTime(row['created_at']),skin,vertical:8),
        Align(
         alignment: AlignmentDirectional.centerEnd,
         child: Column(
@@ -3256,7 +3252,7 @@ class _ChatDetailsPageState extends State<_ChatDetailsPage>{
 class _ChatDetailTile extends StatelessWidget{
  final IconData icon;final String title,subtitle;final Color accent;final VoidCallback onTap;
  const _ChatDetailTile({required this.icon,required this.title,required this.subtitle,required this.accent,required this.onTap});
- @override Widget build(BuildContext c)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(constraints:const BoxConstraints(minHeight:76),margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(17),border:Border.all(color:accent.withValues(alpha:.15))),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:accent,size:21)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,style:TextStyle(color:accent.withValues(alpha:.8),fontSize:11))])),Icon(Icons.chevron_right_rounded,color:accent.withValues(alpha:.6))])));}
+ @override Widget build(BuildContext c)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(height:84,margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(17),border:Border.all(color:accent.withValues(alpha:.15))),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:accent,size:21)),const SizedBox(width:11),Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:accent.withValues(alpha:.8),fontSize:11))])),Icon(Icons.chevron_right_rounded,color:accent.withValues(alpha:.6))])));}
 
 
 
