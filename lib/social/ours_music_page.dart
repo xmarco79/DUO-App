@@ -39,6 +39,9 @@ class OursMusicMiniBar extends StatelessWidget {
   final VoidCallback? onOpen;
   const OursMusicMiniBar({super.key, this.onOpen});
 
+  String _time(Duration value) =>
+      '${value.inMinutes.remainder(60).toString().padLeft(2, '0')}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
@@ -47,73 +50,100 @@ class OursMusicMiniBar extends StatelessWidget {
       builder: (context, track, _) {
         if (track == null) return const SizedBox.shrink();
         return Container(
-          margin: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+          margin: const EdgeInsets.fromLTRB(10, 5, 10, 5),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft, end: Alignment.centerRight,
-              colors: [Color(0xFF302541), Color(0xFF172B39), Color(0xFF29213D)],
-            ),
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: const Color(0xFFD9BC86).withValues(alpha: .34)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 14, offset: const Offset(0, 4))],
+            color: const Color(0xFF211B30),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: _mg.withValues(alpha: .24)),
           ),
-          child: InkWell(
-            onTap: onOpen,
-            borderRadius: BorderRadius.circular(17),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 7, 8),
-              child: Row(children: [
-                Container(
-                  width: 39, height: 39,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF8969B4), Color(0xFF286174)]),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 22),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(ar ? 'يعمل الآن' : 'NOW PLAYING',
-                      style: const TextStyle(color: Color(0xFFD9BC86), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                    const SizedBox(height: 2),
-                    Text(track['name']?.toString() ?? '',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-                    Text((track['artist']?.toString().trim().isNotEmpty ?? false)
-                        ? track['artist'].toString()
-                        : (ar ? 'موسيقى OURS' : 'OURS MUSIC'),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFFB9A2D5), fontSize: 9)),
-                  ],
-                )),
-                ValueListenableBuilder<bool>(
-                  valueListenable: OursMusicPlayback.isPlaying,
-                  builder: (context, playing, _) => IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: OursMusicPlayback.toggle,
-                    icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      color: const Color(0xFFD9BC86), size: 25),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: ar ? 'إيقاف المشغل' : 'Stop player',
-                  onPressed: OursMusicPlayback.stop,
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFFB9A2D5), size: 18),
-                ),
-              ]),
-            ),
+          child: StreamBuilder<Duration>(
+            stream: OursMusicPlayback.player.onDurationChanged,
+            initialData: Duration.zero,
+            builder: (context, durationSnap) {
+              final duration = durationSnap.data ?? Duration.zero;
+              return StreamBuilder<Duration>(
+                stream: OursMusicPlayback.player.onPositionChanged,
+                initialData: Duration.zero,
+                builder: (context, positionSnap) {
+                  final position = positionSnap.data ?? Duration.zero;
+                  final total = duration.inMilliseconds;
+                  final progress = total <= 0 ? 0.0 : (position.inMilliseconds / total).clamp(0.0, 1.0);
+                  final remaining = total <= 0 ? Duration.zero : duration - position;
+                  return Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 5, 1),
+                      child: Row(children: [
+                        Container(
+                          width: 31, height: 31,
+                          decoration: BoxDecoration(
+                            color: _ml.withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: const Icon(Icons.music_note_rounded, color: _mg, size: 18),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(track['name']?.toString() ?? '',
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                            Text((track['artist']?.toString().trim().isNotEmpty ?? false)
+                                ? track['artist'].toString()
+                                : (ar ? 'موسيقى OURS' : 'OURS Music'),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: _ml, fontSize: 9)),
+                          ],
+                        )),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: OursMusicPlayback.isPlaying,
+                          builder: (context, playing, _) => IconButton(
+                            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: OursMusicPlayback.toggle,
+                            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: _mg, size: 21),
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          tooltip: ar ? 'إيقاف الموسيقى' : 'Stop music',
+                          onPressed: OursMusicPlayback.stop,
+                          icon: const Icon(Icons.close_rounded, color: _ml, size: 16),
+                        ),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 5),
+                      child: Row(children: [
+                        Expanded(child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            minHeight: 3,
+                            value: progress,
+                            backgroundColor: _ml.withValues(alpha: .15),
+                            valueColor: const AlwaysStoppedAnimation<Color>(_mg),
+                          ),
+                        )),
+                        const SizedBox(width: 8),
+                        Text('-${_time(remaining)}',
+                          style: const TextStyle(color: _ml, fontSize: 8, fontFeatures: [])),
+                      ]),
+                    ),
+                  ]);
+                },
+              );
+            },
           ),
         );
       },
     );
   }
 }
-
-
 
 class OursMusicPage extends StatefulWidget {
   const OursMusicPage({super.key});
