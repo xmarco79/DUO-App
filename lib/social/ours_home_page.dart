@@ -1059,8 +1059,12 @@ class _WatchState extends State<_WatchView> {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.active && widget.active && session != null) {
       _ensurePlayer(session!);
-    } else if (oldWidget.active && !widget.active && player?.value.isPlaying == true) {
-      player!.pause();
+    } else if (oldWidget.active && !widget.active) {
+      if (webViewMode && webController != null) {
+        webController!.runJavaScript("document.querySelector('video')?.pause();");
+      } else if (player?.value.isPlaying == true) {
+        player!.pause();
+      }
     }
   }
 
@@ -1125,6 +1129,8 @@ class _WatchState extends State<_WatchView> {
       if (result == null) {
         await prefs.remove(_watchCacheKey);
         loadedSource = null;
+        webController = null;
+        webViewMode = false;
         final old = player;
         player = null;
         if (old != null) await old.dispose();
@@ -1151,7 +1157,10 @@ class _WatchState extends State<_WatchView> {
       return;
     }
     if (!_isDirectVideoUrl(uri)) {
-      if (loadedSource == source && webController != null) return;
+      if (loadedSource == source && webController != null) {
+        await _applyRemoteState(current);
+        return;
+      }
       final oldPlayer = player;
       player = null;
       if (oldPlayer != null) await oldPlayer.dispose();
@@ -1490,7 +1499,7 @@ class _WatchState extends State<_WatchView> {
                       ),
                       IconButton.filled(
                         tooltip: _isPlaying ? _t(context, 'إيقاف مؤقت', 'Pause') : _t(context, 'تشغيل', 'Play'),
-                        onPressed: busy || player?.value.isInitialized != true ? null : () => _updateSession(isPlaying: !_isPlaying),
+                        onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
                         icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
                       ),
                       IconButton(
