@@ -12,6 +12,7 @@ import 'ours_direct_chat_page.dart';
 import 'ours_profile_page.dart';
 import 'ours_music_page.dart';
 import 'ours_watch_chat_panel.dart';
+import 'ours_studio_page.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../notifications/ours_notifications.dart';
 
@@ -125,7 +126,7 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
    body:loading?const Center(child:CircularProgressIndicator(color:_g)):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(_t(context,'تعذر تجهيز مساحتنا','Could not load space')),Text(error!,style:const TextStyle(color:_l)),TextButton(onPressed:()=>setState(() { loading=true; error=null; _load(); }),child:Text(_t(context,'إعادة المحاولة','Retry')))])):
    IndexedStack(index:tab,children:[
     _SpaceView(partnerName:_partnerLabel,username:partnerName??'zoi',avatarUrl:partnerAvatarUrl,unreadMessages:unreadMessages,onChat:_openChat,onPartnerProfile:partnerId==null?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OursProfilePage(userId:partnerId!))),onEditAlias:_editPartnerAlias,onSelf:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OursSelfChatPage())),onAi:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OursAiPage(spaceId:spaceId!)))),
-    _StudioView(spaceId:spaceId!),
+    OursStudioHomePage(spaceId:spaceId!),
     _WatchView(spaceId:spaceId!,active:tab==2),
     const OursMusicPage(),
     const _ReportView(),
