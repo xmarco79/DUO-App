@@ -43,12 +43,6 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
       'ours_studio_artworks_${_db.auth.currentUser!.id}_${widget.spaceId}_$_scope';
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _isArabic = Localizations.localeOf(context).languageCode == 'ar';
-  }
-
-  @override
   void initState() {
     super.initState();
     _load();
@@ -401,6 +395,12 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   Timer? _saveTimer;
 
   String get _localKey => 'ours_studio_document_${_db.auth.currentUser!.id}_${widget.spaceId}_${_id ?? 'new'}';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isArabic = Localizations.localeOf(context).languageCode == 'ar';
+  }
 
   @override
   void initState() {
