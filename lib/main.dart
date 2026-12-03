@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'social/ours_home_page.dart';
+import 'social/ours_music_page.dart';
 import 'chat/ours_message_reactions.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:path_provider/path_provider.dart';
@@ -191,6 +192,7 @@ class OursApp extends StatelessWidget {
               bottom: false,
               child: Column(
                 children: [
+                  const OursMusicMiniBar(),
                   if (!hasNetwork)
                     Container(
                       width: double.infinity,
