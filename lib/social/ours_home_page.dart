@@ -1403,8 +1403,8 @@ class _WatchState extends State<_WatchView> {
       setState(() => busy = true);
       final bytes = await picked.readAsBytes();
       if (bytes.isEmpty) throw Exception(_t(context, 'ملف الفيديو فارغ أو غير قابل للقراءة.', 'The selected video is empty or unreadable.'));
-      if (bytes.length > 100 * 1024 * 1024) {
-        throw Exception(_t(context, 'الحد الأقصى لفيديو المشاهدة هو 100 ميجابايت.', 'The maximum video size is 100 MB.'));
+      if (bytes.length > 25 * 1024 * 1024) {
+        throw Exception(_t(context, 'الحد الأقصى الحالي لفيديو المشاهدة هو 25 ميجابايت.', 'The current watch-video limit is 25 MB.'));
       }
       final extension = picked.name.contains('.')
           ? picked.name.split('.').last.toLowerCase()
