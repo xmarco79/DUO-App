@@ -9,6 +9,8 @@ import '../core/ours_offline_service.dart';
 import 'ours_direct_chat_page.dart';
 import 'ours_profile_page.dart';
 import 'ours_music_page.dart';
+import 'ours_watch_chat_panel.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../notifications/ours_notifications.dart';
 
 const _p=Color(0xFF29213D), _l=Color(0xFFB9A2D5), _g=Color(0xFFD9BC86), _gold=_g, _navy=Color(0xFF10101C), _lavender=_l;
@@ -564,27 +566,201 @@ class _StudioState extends State<_StudioView> {
   }
 
   Widget _studioLobby(BuildContext context) {
-    final presets=<(String,String,Color,bool)>[
-      ('midnight','ليل بنفسجي',const Color(0xFF171522),true),
-      ('paper','ورق عاجي',const Color(0xFFF2EBDD),true),
-      ('grid','شبكة هادئة',const Color(0xFF202838),true),
-      ('canvas','لوحة فاتحة',const Color(0xFFFAFAF7),false),
+    final presets = <(String, String, Color, bool, IconData)>[
+      ('midnight', 'ليل بنفسجي', const Color(0xFF171522), true, Icons.nights_stay_rounded),
+      ('paper', 'ورق عاجي', const Color(0xFFF2EBDD), true, Icons.article_outlined),
+      ('grid', 'شبكة هندسية', const Color(0xFF202838), true, Icons.grid_4x4_rounded),
+      ('canvas', 'لوحة نقية', const Color(0xFFFAFAF7), false, Icons.crop_square_rounded),
     ];
-    return ListView(padding:const EdgeInsets.all(18),children:[
-      Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF34294B),Color(0xFF171725),Color(0xFF18343A)]),borderRadius:BorderRadius.circular(24),border:Border.all(color:_gold.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Icon(Icons.draw_rounded,color:_gold,size:34),const SizedBox(height:14),
-        Text(_t(context,'مرسم OURS','OURS Studio'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),
-        const SizedBox(height:6),Text(_t(context,'اختر نوع المرسم وأجواء اللوحة قبل البدء، ثم استخدم أدوات الرسم والتظليل والممحاة والتراجع والتكبير.','Choose your studio and canvas mood before drawing, then use brushes, marker, eraser, undo and zoom.'),style:const TextStyle(color:_lavender,height:1.6)),
-      ])),
-      const SizedBox(height:20),Text(_t(context,'اختر مساحة العمل','Choose your workspace'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:16)),
-      const SizedBox(height:10),GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:2.15,crossAxisSpacing:9,mainAxisSpacing:9,children:[_StudioChoice(icon:Icons.person_outline_rounded,title:_t(context,'مرسمي الخاص','Personal studio'),subtitle:_t(context,'لوحاتك وحدك','Only you'),selected:scope=='personal',onTap:()=>setState(()=>scope='personal')),_StudioChoice(icon:Icons.people_alt_outlined,title:_t(context,'مرسمنا المشترك','Shared studio'),subtitle:_t(context,'ارسم مع الطرف الآخر','Draw together'),selected:scope=='shared',onTap:()=>setState(()=>scope='shared'))]),
-      const SizedBox(height:18),Text(_t(context,'اختر خلفية البداية','Choose a canvas preset'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
-      const SizedBox(height:10),GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.65,crossAxisSpacing:10,mainAxisSpacing:10,children:presets.map((p)=>InkWell(onTap:(){setState((){canvasPreset=p.$1;canvasBackground=p.$3;showGrid=p.$4;});},borderRadius:BorderRadius.circular(14),child:Container(decoration:BoxDecoration(color:p.$3,borderRadius:BorderRadius.circular(14),border:Border.all(color:canvasPreset==p.$1?_gold:_lavender.withValues(alpha:.3),width:canvasPreset==p.$1?2:1)),child:Stack(children:[if(p.$4)Positioned.fill(child:CustomPaint(painter:_StudioPreviewGrid())),Align(alignment:Alignment.bottomLeft,child:Padding(padding:const EdgeInsets.all(10),child:Text(p.$2,style:TextStyle(color:p.$1=='paper'||p.$1=='canvas'?const Color(0xFF29213D):Colors.white,fontWeight:FontWeight.bold)))),if(canvasPreset==p.$1)const Positioned(top:7,right:7,child:Icon(Icons.check_circle,color:_gold))])))).toList()),
-      const SizedBox(height:18),Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:_p.withValues(alpha:.65),borderRadius:BorderRadius.circular(16),border:Border.all(color:_l.withValues(alpha:.2))),child:Wrap(spacing:12,runSpacing:10,children:[_StudioFeature(Icons.gesture_rounded,_t(context,'رسم حر','Freehand')),_StudioFeature(Icons.shape_line_rounded,_t(context,'أشكال هندسية','Shapes')),_StudioFeature(Icons.brush_rounded,_t(context,'فرش وتظليل','Brushes')),_StudioFeature(Icons.undo_rounded,_t(context,'تراجع وإعادة','Undo / redo')),_StudioFeature(Icons.zoom_in_rounded,_t(context,'تكبير اللوحة','Canvas zoom'))])),
-      const SizedBox(height:18),FilledButton.icon(onPressed:(){setState(()=>studioOpened=true);_load();},icon:const Icon(Icons.add_rounded),label:Text(_t(context,'إنشاء لوحة وبدء الرسم','Create canvas and start drawing')),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:_navy,padding:const EdgeInsets.symmetric(vertical:15))),
-      const SizedBox(height:8),OutlinedButton.icon(onPressed:(){setState(()=>studioOpened=true);_load();},icon:const Icon(Icons.folder_open_outlined),label:Text(_t(context,'فتح أعمالي المحفوظة','Open saved work'))),
-    ]);
+    Widget section(String title, String subtitle, Widget child) => Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: _p.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: _l.withValues(alpha: .14)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(subtitle, style: const TextStyle(color: _l, fontSize: 10, height: 1.4)),
+        const SizedBox(height: 13),
+        child,
+      ]),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(21),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topRight, end: Alignment.bottomLeft,
+              colors: [Color(0xFF654A87), Color(0xFF29213D), Color(0xFF142F3B)],
+            ),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: _gold.withValues(alpha: .34)),
+            boxShadow: [BoxShadow(color: _gold.withValues(alpha: .08), blurRadius: 24, spreadRadius: 1)],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 48, height: 48,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.palette_rounded, color: _gold, size: 27)),
+              const Spacer(),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)),
+                child: Text(_t(context, 'مساحة إبداعية', 'CREATIVE SPACE'),
+                  style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+            ]),
+            const SizedBox(height: 17),
+            Text(_t(context, 'مرسمنا', 'OURS STUDIO'),
+              style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: .4)),
+            const SizedBox(height: 6),
+            Text(_t(context,
+              'مساحتك للإبداع بحرية؛ أنشئ لوحاتك الخاصة أو شارك الطرف الآخر لوحة تتطور مع كل لمسة.',
+              'A creative space for your ideas. Make personal artwork or share a canvas that grows with every stroke.'),
+              style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.65)),
+            const SizedBox(height: 17),
+            Row(children: [
+              Expanded(child: _studioMetric(Icons.layers_outlined, rows.length.toString(), _t(context, 'أعمال محفوظة', 'Saved strokes'))),
+              const SizedBox(width: 9),
+              Expanded(child: _studioMetric(Icons.people_alt_outlined, '2', _t(context, 'مساحة مشتركة', 'Collaborators'))),
+            ]),
+          ]),
+        ),
+        section(
+          _t(context, 'ابدأ من المساحة المناسبة', 'Choose your creative space'),
+          _t(context, 'يمكنك الانتقال بين أعمالك الخاصة واللوحة المشتركة في أي وقت.', 'Switch between your private work and the shared canvas whenever you like.'),
+          Column(children: [
+            _studioWorkspaceCard(
+              icon: Icons.person_rounded,
+              title: _t(context, 'مرسمي الخاص', 'My private studio'),
+              detail: _t(context, 'مساحة هادئة لأفكارك ورسوماتك الشخصية', 'A quiet space for your own ideas and artwork'),
+              tag: _t(context, 'خاص بك', 'PRIVATE'),
+              selected: scope == 'personal',
+              onTap: () => setState(() => scope = 'personal'),
+            ),
+            const SizedBox(height: 9),
+            _studioWorkspaceCard(
+              icon: Icons.diversity_3_rounded,
+              title: _t(context, 'مرسمنا المشترك', 'Our shared studio'),
+              detail: _t(context, 'ارسموا معًا وشاهدوا التغييرات مباشرة', 'Create together and see changes live'),
+              tag: _t(context, 'مباشر', 'LIVE'),
+              selected: scope == 'shared',
+              onTap: () => setState(() => scope = 'shared'),
+            ),
+          ]),
+        ),
+        section(
+          _t(context, 'اختر أجواء لوحتك', 'Set the canvas mood'),
+          _t(context, 'يمكن تغيير الخلفية أثناء الرسم أيضًا.', 'You can change the canvas background while drawing.'),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: presets.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, mainAxisSpacing: 9, crossAxisSpacing: 9, childAspectRatio: 1.65,
+            ),
+            itemBuilder: (context, index) {
+              final preset = presets[index];
+              final selected = canvasPreset == preset.$1;
+              final dark = preset.$1 != 'paper' && preset.$1 != 'canvas';
+              return InkWell(
+                onTap: () => setState(() {
+                  canvasPreset = preset.$1;
+                  canvasBackground = preset.$3;
+                  showGrid = preset.$4;
+                }),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: preset.$3, borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: selected ? _gold : _l.withValues(alpha: .22), width: selected ? 2 : 1),
+                  ),
+                  child: Stack(children: [
+                    if (preset.$4) Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(15), child: CustomPaint(painter: _StudioPreviewGrid()))),
+                    PositionedDirectional(start: 11, bottom: 10, child: Row(children: [
+                      Icon(preset.$5, size: 15, color: dark ? Colors.white70 : _p),
+                      const SizedBox(width: 6),
+                      Text(preset.$2, style: TextStyle(color: dark ? Colors.white : _p, fontWeight: FontWeight.w800, fontSize: 11)),
+                    ])),
+                    if (selected) const PositionedDirectional(end: 8, top: 8, child: Icon(Icons.check_circle_rounded, color: _gold, size: 19)),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ),
+        section(
+          _t(context, 'أدواتك الإبداعية', 'Your creative toolkit'),
+          _t(context, 'كل ما تحتاجه لصناعة لوحة متكاملة.', 'Everything you need to shape your canvas.'),
+          Wrap(spacing: 8, runSpacing: 9, children: [
+            _StudioFeature(Icons.gesture_rounded, _t(context, 'رسم حر', 'Freehand')),
+            _StudioFeature(Icons.shape_line_rounded, _t(context, 'أشكال وخطوط', 'Shapes & lines')),
+            _StudioFeature(Icons.brush_rounded, _t(context, 'قلم وتظليل', 'Brush & marker')),
+            _StudioFeature(Icons.color_lens_outlined, _t(context, 'ألوان متعددة', 'Color palette')),
+            _StudioFeature(Icons.opacity_rounded, _t(context, 'الشفافية والسُمك', 'Opacity & size')),
+            _StudioFeature(Icons.undo_rounded, _t(context, 'تراجع وإعادة', 'Undo & redo')),
+            _StudioFeature(Icons.zoom_in_rounded, _t(context, 'تكبير اللوحة', 'Canvas zoom')),
+            _StudioFeature(Icons.sync_rounded, _t(context, 'مزامنة مباشرة', 'Live sync')),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(height: 54, child: FilledButton.icon(
+          onPressed: () { setState(() => studioOpened = true); _load(); },
+          icon: const Icon(Icons.draw_rounded),
+          label: Text(_t(context, 'افتح المرسم وابدأ الإبداع', 'Open studio and start creating')),
+          style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _navy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17))),
+        )),
+        const SizedBox(height: 9),
+        OutlinedButton.icon(
+          onPressed: () { setState(() => studioOpened = true); _load(); },
+          icon: const Icon(Icons.folder_open_rounded),
+          label: Text(_t(context, 'متابعة أعمالي المحفوظة', 'Continue my saved work')),
+        ),
+      ],
+    );
   }
+
+  Widget _studioMetric(IconData icon, String value, String label) => Container(
+    padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(14)),
+    child: Row(children: [
+      Icon(icon, color: _gold, size: 17), const SizedBox(width: 8),
+      Text(value, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+      const SizedBox(width: 6),
+      Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _lavender, fontSize: 9))),
+    ]),
+  );
+
+  Widget _studioWorkspaceCard({required IconData icon, required String title, required String detail, required String tag, required bool selected, required VoidCallback onTap}) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(17),
+    child: Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: selected ? _gold.withValues(alpha: .10) : _navy.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: selected ? _gold.withValues(alpha: .65) : _lavender.withValues(alpha: .13)),
+      ),
+      child: Row(children: [
+        Container(width: 43, height: 43, decoration: BoxDecoration(color: _gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
+          child: Icon(icon, color: _gold, size: 22)),
+        const SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(detail, style: const TextStyle(color: _lavender, fontSize: 10, height: 1.35)),
+        ])),
+        const SizedBox(width: 7),
+        Column(children: [
+          Text(tag, style: const TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 5),
+          Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined, color: selected ? _gold : _lavender, size: 18),
+        ]),
+      ]),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -869,6 +1045,8 @@ class _WatchState extends State<_WatchView> {
   bool busy = false;
   RealtimeChannel? channel;
   VideoPlayerController? player;
+  WebViewController? webController;
+  bool webViewMode = false;
   Timer? syncTimer;
   String? loadedSource, playerError;
   bool playerLoading = false;
@@ -967,11 +1145,45 @@ class _WatchState extends State<_WatchView> {
   Future<void> _ensurePlayer(Map<String, dynamic> current) async {
     final source = current['source_url']?.toString() ?? '';
     final uri = Uri.tryParse(source);
-    if (uri == null || !_isDirectVideoUrl(uri)) {
-      playerError = _t(context, 'هذا المصدر لا يوفّر رابط فيديو مباشرًا مدعومًا داخل التطبيق. استخدم رابط MP4 أو HLS مباشرًا.', 'This source does not provide a supported direct video stream. Use a direct MP4 or HLS link.');
+    if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+      playerError = _t(context, 'الرابط غير صالح. استخدم رابط ويب يبدأ بـ https:// أو http://', 'Invalid link. Use a web address beginning with https:// or http://');
       if (mounted) setState(() => playerLoading = false);
       return;
     }
+    if (!_isDirectVideoUrl(uri)) {
+      if (loadedSource == source && webController != null) return;
+      final oldPlayer = player;
+      player = null;
+      if (oldPlayer != null) await oldPlayer.dispose();
+      final controller = WebViewController();
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(const Color(0xFF10101C));
+      await controller.setNavigationDelegate(NavigationDelegate(
+        onWebResourceError: (error) {
+          if (mounted && error.isForMainFrame == true) {
+            setState(() => playerError = _t(context, 'تعذر تحميل صفحة المحتوى داخل المشغل.', 'Could not load this content page in the in-app player.'));
+          }
+        },
+      ));
+      webController = controller;
+      webViewMode = true;
+      loadedSource = source;
+      playerError = null;
+      if (mounted) setState(() => playerLoading = true);
+      try {
+        await controller.loadRequest(uri);
+        if (mounted) setState(() => playerLoading = false);
+        await _applyRemoteState(current);
+      } catch (_) {
+        if (mounted) setState(() {
+          playerLoading = false;
+          playerError = _t(context, 'تعذر فتح الرابط داخل OURS.', 'Could not open this link inside OURS.');
+        });
+      }
+      return;
+    }
+    webViewMode = false;
+    webController = null;
     if (loadedSource == source && player?.value.isInitialized == true) {
       await _applyRemoteState(current);
       return;
@@ -1002,9 +1214,19 @@ class _WatchState extends State<_WatchView> {
   }
 
   Future<void> _applyRemoteState(Map<String, dynamic> current) async {
+    final target = Duration(milliseconds: (current['position_ms'] as num?)?.toInt() ?? 0);
+    if (webViewMode && webController != null) {
+      final seconds = target.inMilliseconds / 1000.0;
+      final shouldPlay = current['is_playing'] == true;
+      try {
+        await webController!.runJavaScript(
+          "(() => { const v = document.querySelector('video'); if (v) { v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
+        );
+      } catch (_) {}
+      return;
+    }
     final controller = player;
     if (controller == null || !controller.value.isInitialized) return;
-    final target = Duration(milliseconds: (current['position_ms'] as num?)?.toInt() ?? 0);
     final actual = controller.value.position;
     if ((actual - target).inMilliseconds.abs() > 1800) {
       await controller.seekTo(target);
@@ -1018,11 +1240,23 @@ class _WatchState extends State<_WatchView> {
 
   Future<void> _syncPlaybackPosition() async {
     final current = session;
+    if (!widget.active || current == null || current['is_playing'] != true ||
+        current['created_by']?.toString() != db.auth.currentUser?.id) return;
+    if (webViewMode && webController != null) {
+      try {
+        final raw = await webController!.runJavaScriptReturningResult(
+          "(document.querySelector('video')?.currentTime ?? 0)",
+        );
+        final seconds = double.tryParse(raw.toString().replaceAll('"', '')) ?? 0;
+        await db.from('ours_watch_sessions').update({
+          'position_ms': (seconds * 1000).round(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', current['id']).eq('status', 'active');
+      } catch (_) {}
+      return;
+    }
     final controller = player;
-    if (!widget.active || current == null || controller == null || !controller.value.isInitialized ||
-        current['is_playing'] != true ||
-        current['created_by']?.toString() != db.auth.currentUser?.id ||
-        !controller.value.isPlaying) return;
+    if (controller == null || !controller.value.isInitialized || !controller.value.isPlaying) return;
     try {
       await db.from('ours_watch_sessions').update({
         'position_ms': controller.value.position.inMilliseconds,
@@ -1034,6 +1268,15 @@ class _WatchState extends State<_WatchView> {
   }
 
   Future<void> _seekBy(int deltaMs) async {
+    if (webViewMode && webController != null) {
+      final seconds = deltaMs / 1000.0;
+      try {
+        await webController!.runJavaScript(
+          "(() => { const v = document.querySelector('video'); if (v) v.currentTime = Math.max(0, v.currentTime + $seconds); })();",
+        );
+      } catch (_) {}
+      return;
+    }
     final controller = player;
     if (controller == null || !controller.value.isInitialized) return;
     final target = (controller.value.position.inMilliseconds + deltaMs).clamp(0, controller.value.duration.inMilliseconds);
@@ -1046,8 +1289,8 @@ class _WatchState extends State<_WatchView> {
         uri == null ||
         !uri.hasAuthority ||
         !['http', 'https'].contains(uri.scheme) ||
-        !_isDirectVideoUrl(uri)) {
-      _message(_t(context, 'أدخل اسمًا ورابط فيديو مباشرًا بصيغة MP4 أو HLS أو WebM.', 'Enter a title and a direct MP4, HLS or WebM video URL.'));
+        !['http', 'https'].contains(uri.scheme)) {
+      _message(_t(context, 'أدخل اسمًا ورابطًا صالحًا لأي صفحة ويب أو فيديو.', 'Enter a title and a valid webpage or video link.'));
       return;
     }
 
@@ -1112,6 +1355,8 @@ class _WatchState extends State<_WatchView> {
           final old = player;
           player = null;
           loadedSource = null;
+          webController = null;
+          webViewMode = false;
           if (old != null) await old.dispose();
         } else {
           await _applyRemoteState(Map<String, dynamic>.from(updated));
@@ -1160,7 +1405,7 @@ class _WatchState extends State<_WatchView> {
             controller: url,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
-              labelText: _t(context, 'رابط فيديو مباشر (MP4 / HLS / WebM)', 'Direct video URL (MP4 / HLS / WebM)'),
+              labelText: _t(context, 'رابط المحتوى (فيديو أو صفحة ويب)', 'Content link (video or webpage)'),
             ),
           ),
           const SizedBox(height: 12),
@@ -1199,6 +1444,14 @@ class _WatchState extends State<_WatchView> {
                         const SizedBox(height: 10),
                         Text(playerError!, textAlign: TextAlign.center, style: const TextStyle(color: _l, height: 1.5)),
                       ]),
+                    )
+                  else if (webViewMode && webController != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: WebViewWidget(controller: webController!),
+                      ),
                     )
                   else if (player?.value.isInitialized == true)
                     ClipRRect(
@@ -1252,6 +1505,10 @@ class _WatchState extends State<_WatchView> {
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
                   )),
                   const SizedBox(height: 8),
+                  OursWatchChatPanel(
+                    sessionId: current['id'].toString(),
+                    spaceId: widget.spaceId,
+                  ),
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -1268,8 +1525,8 @@ class _WatchState extends State<_WatchView> {
           Text(
             _t(
               context,
-              'الفيديو يعمل داخل OURS مباشرة عند استخدام رابط ملف فيديو مباشر مدعوم. تتزامن أوامر التشغيل والإيقاف والتقديم وموضع المشاهدة بين الحسابين؛ الروابط التي تفتح صفحات منصات خارجية غير مدعومة كمشغل مضمّن.',
-              'Video plays directly inside OURS when using a supported direct video stream. Play, pause, seek and playback position sync between both accounts; external platform webpages are not supported as embedded streams.',
+              'تُشغّل روابط الفيديو المباشرة بمشغل OURS، وتُفتح بقية روابط http/https داخل متصفح مدمج. تتزامن حالة وموضع فيديو HTML5 عندما يتيح المصدر عنصر فيديو قياسيًا.',
+              'Direct video streams play with OURS controls. Other http/https links open inside the built-in web player; HTML5 video playback position and session state are synchronized when the source exposes a standard video element.',
             ),
             style: const TextStyle(color: _l, fontSize: 11, height: 1.6),
           ),
