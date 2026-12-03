@@ -65,8 +65,8 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
 
   Future<void> _load({bool silent = false}) async {
     if (!silent && mounted) setState(() { _loading = true; _error = null; });
+    final prefs = await SharedPreferences.getInstance();
     try {
-      final prefs = await SharedPreferences.getInstance();
       final pendingKey = 'ours_studio_pending_${_db.auth.currentUser!.id}';
       if (OursOfflineService.hasNetworkInterface.value) {
         final pending = prefs.getStringList(pendingKey) ?? [];
@@ -104,7 +104,6 @@ class _OursStudioHomePageState extends State<OursStudioHomePage> {
 
     if (!OursOfflineService.hasNetworkInterface.value) {
       try {
-        final prefs = await SharedPreferences.getInstance();
         final pending = prefs.getStringList('ours_studio_pending_${_db.auth.currentUser!.id}') ?? [];
         final local = <String, Map<String, dynamic>>{
           for (final row in _artworks) row['id'].toString(): row,
@@ -745,7 +744,6 @@ class _OursStudioEditorPageState extends State<OursStudioEditorPage> {
   @override
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final darkCanvas = _background.computeLuminance() < .35;
     final toolItems = <(String, IconData, String, String)>[
       ('brush', Icons.brush_rounded, 'فرشاة', 'Brush'),
       ('marker', Icons.brush_outlined, 'قلم تظليل', 'Marker'),
