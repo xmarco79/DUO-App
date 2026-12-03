@@ -36,8 +36,8 @@ class OursMusicPlayback {
 }
 
 class OursMusicMiniBar extends StatelessWidget {
-  final VoidCallback onOpen;
-  const OursMusicMiniBar({super.key, required this.onOpen});
+  final VoidCallback? onOpen;
+  const OursMusicMiniBar({super.key, this.onOpen});
 
   @override
   Widget build(BuildContext context) {
