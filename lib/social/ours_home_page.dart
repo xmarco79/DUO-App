@@ -1051,6 +1051,7 @@ class _WatchState extends State<_WatchView> {
   Timer? syncTimer;
   String? loadedSource, playerError;
   bool playerLoading = false;
+  bool fullscreenOpen = false;
 
   int get _positionMs => (session?['position_ms'] as num?)?.toInt() ?? 0;
   bool get _isPlaying => session?['is_playing'] == true;
@@ -1188,7 +1189,8 @@ class _WatchState extends State<_WatchView> {
     return uri;
   }
   Future<void> _ensurePlayer(Map<String, dynamic> current) async {
-    var source = current['source_url']?.toString() ?? '';
+    final sourceKey = current['source_url']?.toString() ?? '';
+    var source = sourceKey;
     if (source.startsWith('ours-storage://')) {
       final storagePath = source.substring('ours-storage://'.length);
       try {
@@ -1208,7 +1210,7 @@ class _WatchState extends State<_WatchView> {
       return;
     }
     if (!_isDirectVideoUrl(uri)) {
-      if (loadedSource == source && webController != null) {
+      if (loadedSource == sourceKey && webController != null) {
         await _applyRemoteState(current);
         return;
       }
@@ -1227,7 +1229,7 @@ class _WatchState extends State<_WatchView> {
       ));
       webController = controller;
       webViewMode = true;
-      loadedSource = source;
+      loadedSource = sourceKey;
       playerError = null;
       if (mounted) setState(() => playerLoading = true);
       try {
@@ -1244,13 +1246,13 @@ class _WatchState extends State<_WatchView> {
     }
     webViewMode = false;
     webController = null;
-    if (loadedSource == source && player?.value.isInitialized == true) {
+    if (loadedSource == sourceKey && player?.value.isInitialized == true) {
       await _applyRemoteState(current);
       return;
     }
     final old = player;
     player = null;
-    loadedSource = source;
+    loadedSource = sourceKey;
     playerError = null;
     if (mounted) setState(() => playerLoading = true);
     if (old != null) await old.dispose();
@@ -1429,22 +1431,32 @@ class _WatchState extends State<_WatchView> {
 
   Future<void> _openFullscreen() async {
     if (webViewMode && webController != null) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => _OursWatchFullscreen(
-          title: session?['title']?.toString() ?? '',
-          webController: webController,
-        ),
-      ));
+      setState(() => fullscreenOpen = true);
+      try {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _OursWatchFullscreen(
+            title: session?['title']?.toString() ?? '',
+            webController: webController,
+          ),
+        ));
+      } finally {
+        if (mounted) setState(() => fullscreenOpen = false);
+      }
       return;
     }
     final controller = player;
     if (controller == null || !controller.value.isInitialized) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _OursWatchFullscreen(
-        title: session?['title']?.toString() ?? '',
-        videoController: controller,
-      ),
-    ));
+    setState(() => fullscreenOpen = true);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _OursWatchFullscreen(
+          title: session?['title']?.toString() ?? '',
+          videoController: controller,
+        ),
+      ));
+    } finally {
+      if (mounted) setState(() => fullscreenOpen = false);
+    }
   }
 
   Future<void> _updateSession({
@@ -1515,11 +1527,6 @@ class _WatchState extends State<_WatchView> {
         ),
         if (current == null) ...[
           const SizedBox(height: 16),
-          TextField(
-            controller: title,
-            decoration: InputDecoration(labelText: _t(context, 'اسم المحتوى', 'Title')),
-          ),
-          const SizedBox(height: 10),
           TextField(
             controller: title,
             textInputAction: TextInputAction.next,
@@ -1597,7 +1604,9 @@ class _WatchState extends State<_WatchView> {
                         borderRadius: BorderRadius.circular(18),
                         child: AspectRatio(
                           aspectRatio: 16 / 9,
-                          child: WebViewWidget(controller: webController!),
+                          child: fullscreenOpen
+                              ? const ColoredBox(color: Colors.black)
+                              : WebViewWidget(controller: webController!),
                         ),
                       ),
                       Padding(
@@ -1614,7 +1623,7 @@ class _WatchState extends State<_WatchView> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: Column(children: [
-                          AspectRatio(aspectRatio: player!.value.aspectRatio, child: VideoPlayer(player!)),
+                          AspectRatio(aspectRatio: player!.value.aspectRatio, child: fullscreenOpen ? const ColoredBox(color: Colors.black) : VideoPlayer(player!)),
                         ValueListenableBuilder<VideoPlayerValue>(
                           valueListenable: player!,
                           builder: (context, value, _) {
@@ -1732,7 +1741,7 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
   }
 
   Future<void> _toggleWebPlayback() async {
@@ -1748,7 +1757,7 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
 
   @override
   void dispose() {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
   }
 
