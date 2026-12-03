@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1187,7 +1188,19 @@ class _WatchState extends State<_WatchView> {
     return uri;
   }
   Future<void> _ensurePlayer(Map<String, dynamic> current) async {
-    final source = current['source_url']?.toString() ?? '';
+    var source = current['source_url']?.toString() ?? '';
+    if (source.startsWith('ours-storage://')) {
+      final storagePath = source.substring('ours-storage://'.length);
+      try {
+        source = await db.storage.from('duo-private').createSignedUrl(storagePath, 60 * 60 * 24);
+      } catch (_) {
+        if (mounted) setState(() {
+          playerLoading = false;
+          playerError = _t(context, 'تعذر الوصول إلى الفيديو المحفوظ. تحقق من صلاحيات التخزين.', 'Could not access the stored video. Check storage permissions.');
+        });
+        return;
+      }
+    }
     final uri = Uri.tryParse(source);
     if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
       playerError = _t(context, 'الرابط غير صالح. استخدم رابط ويب يبدأ بـ https:// أو http://', 'Invalid link. Use a web address beginning with https:// or http://');
@@ -1332,37 +1345,27 @@ class _WatchState extends State<_WatchView> {
     await _updateSession(positionMs: target);
   }
 
-  Future<void> _start() async {
-    final uri = Uri.tryParse(url.text.trim());
-    if (title.text.trim().isEmpty ||
-        uri == null ||
-        !uri.hasAuthority ||
-        !['http', 'https'].contains(uri.scheme)) {
-      _message(_t(context, 'أدخل اسمًا ورابطًا صالحًا لأي صفحة ويب أو فيديو.', 'Enter a title and a valid webpage or video link.'));
+  Future<void> _createSession(String sourceUrl) async {
+    if (title.text.trim().isEmpty) {
+      _message(_t(context, 'اكتب اسمًا للمحتوى أولًا.', 'Enter a title for this content first.'));
       return;
     }
-
     setState(() => busy = true);
     try {
-      await db
-          .from('ours_watch_sessions')
+      await db.from('ours_watch_sessions')
           .update({'status': 'ended', 'is_playing': false})
-          .eq('space_id', widget.spaceId)
-          .eq('status', 'active');
-      final created = await db
-          .from('ours_watch_sessions')
-          .insert({
-            'space_id': widget.spaceId,
-            'created_by': db.auth.currentUser!.id,
-            'title': title.text.trim(),
-            'source_url': uri.toString(),
-            'status': 'active',
-            'position_ms': 0,
-            'is_playing': false,
-          })
-          .select()
-          .single();
-      if (mounted) setState(() => session = Map<String, dynamic>.from(created));
+          .eq('space_id', widget.spaceId).eq('status', 'active');
+      final created = await db.from('ours_watch_sessions').insert({
+        'space_id': widget.spaceId,
+        'created_by': db.auth.currentUser!.id,
+        'title': title.text.trim(),
+        'source_url': sourceUrl,
+        'status': 'active',
+        'position_ms': 0,
+        'is_playing': false,
+      }).select().single();
+      if (!mounted) return;
+      setState(() => session = Map<String, dynamic>.from(created));
       await _ensurePlayer(Map<String, dynamic>.from(created));
     } catch (error) {
       await _load();
@@ -1374,6 +1377,74 @@ class _WatchState extends State<_WatchView> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> _start() async {
+    final raw = url.text.trim();
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasAuthority ||
+        !['http', 'https'].contains(uri.scheme)) {
+      _message(_t(context, 'أدخل رابطًا صحيحًا يبدأ بـ https:// أو http://', 'Enter a valid https:// or http:// link.'));
+      return;
+    }
+    await _createSession(uri.toString());
+  }
+
+  Future<void> _pickGalleryVideo() async {
+    if (busy) return;
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(hours: 2),
+      );
+      if (picked == null || !mounted) return;
+      setState(() => busy = true);
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) throw Exception(_t(context, 'ملف الفيديو فارغ أو غير قابل للقراءة.', 'The selected video is empty or unreadable.'));
+      if (bytes.length > 100 * 1024 * 1024) {
+        throw Exception(_t(context, 'الحد الأقصى لفيديو المشاهدة هو 100 ميجابايت.', 'The maximum video size is 100 MB.'));
+      }
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : 'mp4';
+      const mimeTypes = {
+        'mp4': 'video/mp4', 'm4v': 'video/x-m4v',
+        'mov': 'video/quicktime', 'webm': 'video/webm',
+      };
+      final contentType = mimeTypes[extension] ?? 'video/mp4';
+      final path = '${widget.spaceId}/watch/${db.auth.currentUser!.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      await db.storage.from('duo-private').uploadBinary(
+        path, bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      title.text = picked.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+      url.clear();
+      await _createSession('ours-storage://$path');
+    } catch (error) {
+      if (mounted) _message(_t(context, 'تعذر تجهيز الفيديو: ', 'Could not prepare video: ') + error.toString());
+    } finally {
+      if (mounted && busy) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _openFullscreen() async {
+    if (webViewMode && webController != null) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _OursWatchFullscreen(
+          title: session?['title']?.toString() ?? '',
+          webController: webController,
+        ),
+      ));
+      return;
+    }
+    final controller = player;
+    if (controller == null || !controller.value.isInitialized) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _OursWatchFullscreen(
+        title: session?['title']?.toString() ?? '',
+        videoController: controller,
+      ),
+    ));
   }
 
   Future<void> _updateSession({
@@ -1450,16 +1521,43 @@ class _WatchState extends State<_WatchView> {
           ),
           const SizedBox(height: 10),
           TextField(
-            controller: url,
-            keyboardType: TextInputType.url,
+            controller: title,
+            textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-              labelText: _t(context, 'رابط المحتوى (فيديو أو صفحة ويب)', 'Content link (video or webpage)'),
+              labelText: _t(context, 'اسم المشاهدة', 'Watch title'),
+              prefixIcon: const Icon(Icons.movie_creation_outlined, color: _g),
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: busy ? null : _start,
-            child: Text(_t(context, 'بدء جلسة', 'Start session')),
+          TextField(
+            controller: url,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: _t(context, 'رابط فيديو أو منصة', 'Video or platform link'),
+              prefixIcon: const Icon(Icons.link_rounded, color: _g),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: busy ? null : _start,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(_t(context, 'ابدأ بالرابط', 'Start from link')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : _pickGalleryVideo,
+                icon: const Icon(Icons.video_library_outlined),
+                label: Text(_t(context, 'من المعرض', 'From gallery')),
+              ),
+            ),
+          ]),
+          if (busy) const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: LinearProgressIndicator(color: _g),
           ),
         ] else ...[
           const SizedBox(height: 16),
@@ -1494,18 +1592,29 @@ class _WatchState extends State<_WatchView> {
                       ]),
                     )
                   else if (webViewMode && webController != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: WebViewWidget(controller: webController!),
+                    Stack(alignment: Alignment.bottomRight, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: WebViewWidget(controller: webController!),
+                        ),
                       ),
-                    )
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: IconButton.filled(
+                          onPressed: _openFullscreen,
+                          tooltip: _t(context, 'ملء الشاشة', 'Fullscreen'),
+                          icon: const Icon(Icons.fullscreen_rounded),
+                        ),
+                      ),
+                    ])
                   else if (player?.value.isInitialized == true)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Column(children: [
-                        AspectRatio(aspectRatio: player!.value.aspectRatio, child: VideoPlayer(player!)),
+                    Stack(alignment: Alignment.bottomRight, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Column(children: [
+                          AspectRatio(aspectRatio: player!.value.aspectRatio, child: VideoPlayer(player!)),
                         ValueListenableBuilder<VideoPlayerValue>(
                           valueListenable: player!,
                           builder: (context, value, _) {
@@ -1523,8 +1632,17 @@ class _WatchState extends State<_WatchView> {
                             );
                           },
                         ),
-                      ]),
-                    )
+                        ]),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: IconButton.filled(
+                          onPressed: _openFullscreen,
+                          tooltip: _t(context, 'ملء الشاشة', 'Fullscreen'),
+                          icon: const Icon(Icons.fullscreen_rounded),
+                        ),
+                      ),
+                    ])
                   else
                     const AspectRatio(aspectRatio: 16 / 9, child: Center(child: Icon(Icons.play_circle_outline, color: _g, size: 56))),
                   const SizedBox(height: 10),
@@ -1591,6 +1709,131 @@ class _WatchState extends State<_WatchView> {
     player?.dispose();
     if (channel != null) db.removeChannel(channel!);
     super.dispose();
+  }
+}
+
+class _OursWatchFullscreen extends StatefulWidget {
+  final String title;
+  final VideoPlayerController? videoController;
+  final WebViewController? webController;
+  const _OursWatchFullscreen({
+    required this.title,
+    this.videoController,
+    this.webController,
+  });
+
+  @override
+  State<_OursWatchFullscreen> createState() => _OursWatchFullscreenState();
+}
+
+class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
+  bool _webPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  Future<void> _toggleWebPlayback() async {
+    final controller = widget.webController;
+    if (controller == null) return;
+    try {
+      final result = await controller.runJavaScriptReturningResult(
+        "(() => { const v = document.querySelector('video'); if (!v) return 'unknown'; if (v.paused) { v.play(); return 'playing'; } v.pause(); return 'paused'; })()",
+      );
+      if (mounted) setState(() => _webPlaying = result.toString().contains('playing'));
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = widget.videoController;
+    final web = widget.webController;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (video != null)
+            Center(
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: video,
+                builder: (context, value, _) {
+                  if (!value.isInitialized) {
+                    return const CircularProgressIndicator(color: _g);
+                  }
+                  return AspectRatio(
+                    aspectRatio: value.aspectRatio,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        VideoPlayer(video),
+                        Center(
+                          child: IconButton.filled(
+                            iconSize: 48,
+                            onPressed: () => value.isPlaying ? video.pause() : video.play(),
+                            icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                          ),
+                        ),
+                        Positioned(
+                          left: 18, right: 18, bottom: 12,
+                          child: VideoProgressIndicator(
+                            video,
+                            allowScrubbing: true,
+                            colors: const VideoProgressColors(
+                              playedColor: _g,
+                              bufferedColor: Colors.white38,
+                              backgroundColor: Colors.white24,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            )
+          else if (web != null)
+            Positioned.fill(child: WebViewWidget(controller: web))
+          else
+            const Center(child: Icon(Icons.video_library_outlined, color: _g, size: 52)),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 10,
+            left: 12,
+            right: 12,
+            child: Row(children: [
+              IconButton.filledTonal(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: _t(context, 'إغلاق ملء الشاشة', 'Exit fullscreen'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (web != null)
+                IconButton.filledTonal(
+                  onPressed: _toggleWebPlayback,
+                  icon: Icon(_webPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                  tooltip: _t(context, 'تشغيل أو إيقاف', 'Play or pause'),
+                ),
+            ]),
+          ),
+        ],
+      ),
+    );
   }
 }
 
