@@ -2096,8 +2096,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
-          else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
+          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
             ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
              ?Container(
@@ -2110,7 +2110,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                onTap:m['local_pending']==true?null:()=>_consumeTemporaryMedia(m['id'].toString()),
                borderRadius:BorderRadius.circular(16),
                child:ConstrainedBox(
-                constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                 child:ClipRRect(
                  borderRadius:BorderRadius.circular(16),
                  child:Stack(children:[
@@ -2130,7 +2130,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                ),
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
-               ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
+               ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
                 if(m['mime_type']?.toString().startsWith('video/')==true)
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
@@ -2143,11 +2143,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
-           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent)))
+           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent)))
           else if(isVideoMessage)FutureBuilder<String>(future:_signed(path),builder:(c,s){
-           if(s.hasError)return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Container(width:210,height:118,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill_rounded,color:skin.accent,size:38),const SizedBox(height:5),Text(t('تشغيل الفيديو','Play video'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))]))));
-           if(!s.hasData)return Container(width:210,height:118,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
-           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:280,maxHeight:360),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent)));
+           if(s.hasError)return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill_rounded,color:skin.accent,size:38),const SizedBox(height:5),Text(t('تشغيل الفيديو','Play video'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))]))));
+           if(!s.hasData)return Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
+           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent)));
           })
           else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
             GestureDetector(
@@ -2155,7 +2155,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              child:ClipRRect(
               borderRadius:BorderRadius.circular(18),
               child:ConstrainedBox(
-               constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+               constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                child:Image.file(
                 File(localImagePath),fit:BoxFit.contain,
                 errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Could not load image'),style:TextStyle(color:skin.accent))),
@@ -2165,19 +2165,19 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
             )
            else if(type=='image')FutureBuilder<String>(future:_signed(path),builder:(c,s){
             if(s.hasError)return Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر تحميل الصورة','Could not load image'),style:TextStyle(color:skin.accent)));
-            if(!s.hasData)return ClipRRect(borderRadius:BorderRadius.circular(18),child:Container(width:190,height:125,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))));
+            if(!s.hasData)return ClipRRect(borderRadius:BorderRadius.circular(18),child:Container(width:160,height:106,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[skin.partner,skin.bg,skin.accent.withValues(alpha:.12)])),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))));
             final url=s.data!;
             return GestureDetector(
              onTap:()=>_openImageActions(url,messageId:m['id'].toString()),
              child:ClipRRect(
               borderRadius:BorderRadius.circular(18),
               child:ConstrainedBox(
-               constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+               constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                child:Image.network(
                 url,fit:BoxFit.contain,
                 loadingBuilder:(context,child,progress){
                  if(progress==null)return child;
-                 return SizedBox(width:190,height:125,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
+                 return SizedBox(width:160,height:106,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
                 },
                 errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Image unavailable'),style:TextStyle(color:skin.accent))),
                ),
@@ -3115,9 +3115,9 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    ? GestureDetector(
                       onTap:()=>_openSelfImage(localPath),
                       child:type=='sticker'
-                       ? Image.file(File(localPath),width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                       ? Image.file(File(localPath),width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                        : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                          constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                          constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                           child:Image.file(File(localPath),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
                          )),
                      )
@@ -3127,33 +3127,33 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                        ? GestureDetector(
                           onTap:()=>_openSelfImage(body),
                           child:type=='sticker'
-                           ? Image.network(s.data!,width:150,height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                           ? Image.network(s.data!,width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                            : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                              constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                              constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                               child:Image.network(s.data!,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
                              )),
                          )
-                       : SizedBox(width:180,height:130,child:Center(child:CircularProgressIndicator(color:skin.accent))),
+                       : SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent))),
                      )
                  else if (type == 'file' && (row['mime_type'] ?? '').toString().startsWith('video/'))
                   hasLocalMedia
                    ? GestureDetector(
                       onTap:()=>_playSelfVideo(localPath),
                       child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                       constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                       constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                        child:_LibraryVideoPreview(url:'',file:File(localPath),accent:skin.accent),
                       )),
                      )
                    : FutureBuilder<String>(
                       future:_signedSelf(body),
                       builder:(c,s)=>s.hasError
-                       ? InkWell(onTap:()=>_playSelfVideo(body),child:Container(width:210,height:118,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))))
+                       ? InkWell(onTap:()=>_playSelfVideo(body),child:Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))))
                        : s.hasData
                         ? GestureDetector(onTap:()=>_playSelfVideo(body),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                           constraints:const BoxConstraints(maxWidth:280,maxHeight:360),
+                           constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
                            child:_LibraryVideoPreview(url:s.data!,accent:skin.accent),
                           )))
-                        : SizedBox(width:190,height:112,child:Center(child:CircularProgressIndicator(color:skin.accent))),
+                        : SizedBox(width:160,height:96,child:Center(child:CircularProgressIndicator(color:skin.accent))),
                      )
                  else if (type == 'file')
                   InkWell(
