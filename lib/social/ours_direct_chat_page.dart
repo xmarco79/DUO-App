@@ -1601,6 +1601,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    origin=anchor.localToGlobal(Offset.zero);
    anchorTop=(origin.dy-safeTop).toDouble();
   }
+  final anchorRect=Rect.fromLTWH(origin.dx,anchorTop,anchor.size.width,anchor.size.height);
   final reactionTop=anchorTop-reactionHeight-6;
   final menuTop=anchorTop+anchor.size.height+6;
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl;
@@ -1620,7 +1621,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
     Positioned.fill(child:IgnorePointer(child:ClipPath(
-     clipper:_MessageFocusHoleClipper(Rect.fromLTWH(origin.dx,anchorTop,anchor.size.width,anchor.size.height)),
+     clipper:_MessageFocusHoleClipper(anchorRect),
      child:BackdropFilter(
       filter:ui.ImageFilter.blur(sigmaX:5.5,sigmaY:5.5),
       child:ColoredBox(color:Colors.black.withValues(alpha:.38)),
