@@ -1348,6 +1348,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<void> _consumeTemporaryMedia(String messageId) async{
   VideoPlayerController? videoController;
+  final mediaReplyController=TextEditingController();
   try{
    final media=messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
    final isVideo=media['mime_type']?.toString().startsWith('video/')==true||media['message_type']=='video';
@@ -1369,14 +1370,26 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     Padding(padding:const EdgeInsets.all(12),child:Text(isVideo?t('فيديو مؤقت','Temporary video'):t('صورة مؤقتة','Temporary photo'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
     Expanded(child:Center(child:isVideo && temporaryVideo != null?AspectRatio(aspectRatio:temporaryVideo.value.aspectRatio,child:VideoPlayer(temporaryVideo)):InteractiveViewer(minScale:.5,maxScale:4,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.medium)))),
     if(isVideo && temporaryVideo != null)Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>temporaryVideo.value.isPlaying?temporaryVideo.pause():temporaryVideo.play(),icon:Icon(temporaryVideo.value.isPlaying?Icons.pause:Icons.play_arrow,color:Colors.white)),IconButton(onPressed:()=>temporaryVideo.seekTo(Duration.zero),icon:const Icon(Icons.replay,color:Colors.white))]),
-    Padding(padding:const EdgeInsets.all(14),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
+    _mediaReplyComposer(
+     controller:mediaReplyController,message:media,
+     onSend:(){
+      final text=mediaReplyController.text.trim();
+      if(text.isEmpty||sending)return;
+      Navigator.pop(ctx);
+      if(!mounted)return;
+      setState(()=>replyTo=Map<String,dynamic>.from(media));
+      input.text=text;
+      _sendText();
+     },
+    ),
+    Padding(padding:const EdgeInsets.fromLTRB(14,5,14,10),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
    ])))));
    final row=await db.from('duo_direct_messages').select('view_count,max_views').eq('id',messageId).maybeSingle();
    final count=(row?['view_count'] as num?)?.toInt()??1,limit=(row?['max_views'] as num?)?.toInt()??1;
    if(count>=limit)await db.storage.from(_bucket).remove([path]);
    if(mounted)await _load();
   }catch(e){_show(t('تعذر فتح الوسائط: $e','Could not open media: $e'));}
-  finally{await videoController?.dispose();}
+  finally{await videoController?.dispose();mediaReplyController.dispose();}
  }
  Future<void> _showAttachments() async{
   final choice=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,22),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
