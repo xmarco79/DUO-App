@@ -1858,52 +1858,24 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(changed){await _persistChatCache();if(mounted)setState((){});}
  }
  Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
-  final type=(message['message_type']??'').toString();
-  final title=type=='video'||(message['mime_type']??'').toString().startsWith('video/')?t('رد على الفيديو','Reply to video'):t('رد على الصورة','Reply to photo');
-  final subtitle=(message['file_name']??message['body']??'').toString().split('/').last;
-  return Container(
-   padding:const EdgeInsets.fromLTRB(12,10,12,12),
-   decoration:BoxDecoration(
-    color:const Color(0xFF171421).withValues(alpha:.98),
-    border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.24))),
-    boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.22),blurRadius:18,offset:const Offset(0,-5))],
-   ),
-   child:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[
-    Row(children:[
-     Container(width:3,height:31,decoration:BoxDecoration(color:skin.accent,borderRadius:BorderRadius.circular(4))),
-     const SizedBox(width:9),
-     Icon(type=='video'||(message['mime_type']??'').toString().startsWith('video/')?Icons.videocam_rounded:Icons.image_rounded,color:skin.accent,size:17),
-     const SizedBox(width:7),
-     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(title,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)),
-      Text(subtitle.isEmpty?title:subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.55),fontSize:10)),
-     ])),
-     Text(t('رد مرتبط بالوسائط','Replying to media'),style:TextStyle(color:skin.accent.withValues(alpha:.68),fontSize:9,fontWeight:FontWeight.w600)),
-    ]),
-    const SizedBox(height:9),
-    Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-     Expanded(child:TextField(
-      controller:controller,minLines:1,maxLines:4,textInputAction:TextInputAction.send,
-      onSubmitted:(_)=>onSend(),style:const TextStyle(color:Colors.white,fontSize:14,height:1.3),
-      decoration:InputDecoration(
-       hintText:t('اكتب ردك هنا…','Write your reply…'),
-       hintStyle:TextStyle(color:Colors.white.withValues(alpha:.42),fontSize:13),
-       filled:true,fillColor:skin.partner.withValues(alpha:.72),
-       contentPadding:const EdgeInsets.symmetric(horizontal:15,vertical:12),
-       border:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.14))),
-       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.14))),
-       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.55),width:1.1)),
-      ),
-     )),
+   final type=(message['message_type']??'').toString();
+   final isVideo=type=='video'||(message['mime_type']??'').toString().startsWith('video/');
+   return Container(
+    padding:const EdgeInsets.fromLTRB(10,8,10,8),
+    decoration:BoxDecoration(color:const Color(0xFF171421).withValues(alpha:.98),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.22)))),
+    child:SafeArea(top:false,child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+     Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(11)),child:Icon(isVideo?Icons.videocam_rounded:Icons.image_rounded,color:skin.accent,size:18)),
      const SizedBox(width:8),
-     SizedBox(width:46,height:46,child:IconButton.filled(
-      onPressed:onSend,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),
-      icon:const Icon(Icons.send_rounded,size:20),tooltip:t('إرسال الرد','Send reply'),
-     )),
-    ]),
-   ])),
-  );
- }
+     Expanded(child:TextField(controller:controller,minLines:1,maxLines:3,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),style:const TextStyle(color:Colors.white,fontSize:14,height:1.3),
+      decoration:InputDecoration(hintText:t('اكتب رسالة حول هذه الوسائط…','Message about this media…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.45),fontSize:12),filled:true,fillColor:skin.partner.withValues(alpha:.78),isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+       border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.16))),
+       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.16))),
+       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.55),width:1.1))))),
+     const SizedBox(width:8),
+     SizedBox(width:42,height:42,child:IconButton.filled(onPressed:onSend,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:19),tooltip:t('إرسال','Send'))),
+    ])),
+   );
+  }
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
   final message=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
