@@ -242,7 +242,7 @@ class _MessageFocusHoleClipper extends CustomClipper<Path> {
  Path getClip(Size size)=>Path()
   ..fillType=PathFillType.evenOdd
   ..addRect(Offset.zero&size)
-  ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(20)));
+  ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(18)));
  @override
  bool shouldReclip(covariant _MessageFocusHoleClipper old)=>old.hole!=hole;
 }
@@ -1588,14 +1588,16 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
   ];
   const reactionHeight=54.0;
-  final menuHeight=36.0+actionItems.length*43.0+12.0;
+  final menuHeight=36.0+actionItems.length*43.0+13.0;
   RenderBox? anchor=anchorContext.findRenderObject() as RenderBox?;
   if(anchor==null||!anchor.hasSize)return;
   Offset origin=anchor.localToGlobal(Offset.zero);
   double anchorTop=(origin.dy-safeTop).toDouble();
   // Only scroll when the anchored controls would otherwise be clipped.
   if(anchorTop<reactionHeight+8||anchorTop+anchor.size.height+6+menuHeight>availableHeight-8){
-   await Scrollable.ensureVisible(anchorContext,alignment:.10,duration:const Duration(milliseconds:120),curve:Curves.easeOut);
+   // Center the selected message in the viewport so the reaction strip and action menu
+   // have room to stay attached directly above and below it.
+   await Scrollable.ensureVisible(anchorContext,alignment:.42,duration:const Duration(milliseconds:160),curve:Curves.easeOutCubic);
    if(!mounted)return;
    anchor=anchorContext.findRenderObject() as RenderBox?;
    if(anchor==null||!anchor.hasSize)return;
@@ -1618,14 +1620,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    context:context,
    barrierDismissible:true,
    barrierLabel:t('إغلاق','Close'),
-   barrierColor:Colors.black.withValues(alpha:.16),
+   // Keep the route barrier transparent so the selected message is never dimmed.
+   barrierColor:Colors.transparent,
    transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
     Positioned.fill(child:IgnorePointer(child:ClipPath(
      clipper:_MessageFocusHoleClipper(anchorRect),
      child:BackdropFilter(
-      filter:ui.ImageFilter.blur(sigmaX:5.5,sigmaY:5.5),
-      child:ColoredBox(color:Colors.black.withValues(alpha:.38)),
+      filter:ui.ImageFilter.blur(sigmaX:3.0,sigmaY:3.0),
+      child:ColoredBox(color:Colors.black.withValues(alpha:.20)),
      ),
     ))),
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
