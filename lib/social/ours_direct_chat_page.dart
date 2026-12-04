@@ -2845,11 +2845,24 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   try{
    final local=File(path);final isLocal=await local.exists();
    final url=isLocal?null:await _signedSelf(path);if(!mounted)return;
-   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
+   final row=rows.firstWhere((r)=>(r['body']??'').toString()==path||(r['local_file_path']??'').toString()==path,orElse:()=>{});
+   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(10,7,10,7),child:Row(children:[
+     IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white)),
+     const Spacer(),
+     IconButton(tooltip:t('حفظ الصورة','Save image'),onPressed:()async{try{final bytes=isLocal?await local.readAsBytes():await _downloadSelfImage(url!);final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.jpg',type:FileType.image,bytes:bytes);if(saved!=null)_notice(t('تم حفظ الصورة','Image saved'));}catch(_){_notice(t('تعذر حفظ الصورة','Could not save image'));}},icon:Icon(Icons.download_rounded,color:skin.accent)),
+     IconButton(tooltip:t('تعديل الصورة','Edit image'),onPressed:()async{try{final bytes=isLocal?await local.readAsBytes():await _downloadSelfImage(url!);if(!ctx.mounted)return;Navigator.pop(ctx);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_notice(t('تعذر فتح أدوات التعديل','Could not open image editor'));}},icon:Icon(Icons.tune_rounded,color:skin.accent)),
+    ])),
     Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:isLocal?Image.file(local,fit:BoxFit.contain):Image.network(url!,fit:BoxFit.contain)))),
-    Padding(padding:const EdgeInsets.all(14),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
-   ])))));
+    Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:skin.partner,border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.18)))),child:SafeArea(top:false,child:Row(children:[
+     Expanded(child:Text(t('صورة محفوظة في مراسلة نفسك','Saved message image'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
+     if(row.isNotEmpty)FilledButton.icon(onPressed:(){Navigator.pop(ctx);if(mounted)setState(()=>replyTo=row);},style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.reply_rounded,size:18),label:Text(t('رد مباشر','Reply'))),
+    ]))),
+   ]))));
   }catch(_){_notice(t('تعذر فتح الصورة','Could not open image'));}
+ }
+ Future<Uint8List> _downloadSelfImage(String url)async{
+  final client=HttpClient();try{final request=await client.getUrl(Uri.parse(url));final response=await request.close();if(response.statusCode<200||response.statusCode>=300)throw Exception('download');final chunks=<int>[];await for(final chunk in response)chunks.addAll(chunk);return Uint8List.fromList(chunks);}finally{client.close();}
  }
  Future<void> _openSelfFile(String path)async{
   try{
