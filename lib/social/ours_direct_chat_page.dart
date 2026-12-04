@@ -2231,6 +2231,23 @@ class _OursAiPageState extends State<OursAiPage>{
   final rows=await db.from('duo_messages').select('body,sender_id').eq('space_id',widget.spaceId).eq('message_type','text').isFilter('deleted_at',null).order('created_at',ascending:false).limit(20);
   return List<Map<String,dynamic>>.from(rows).reversed.map((r)=>{'sender':r['sender_id']==db.auth.currentUser!.id?(ar?'أنا':'Me'):(ar?'الشريك':'Partner'),'text':r['body'].toString()}).toList();
  }
+ Future<void> _aiMessageActions(Map<String,String> message)async{
+  final choice=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF211B31),showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   ListTile(leading:Icon(Icons.copy_rounded,color:skin.accent),title:Text(t('نسخ','Copy'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'copy')),
+   ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
+   if(message['role']=='user')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
+   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف لديك','Delete for me'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
+  ])));
+  if(choice=='copy'){await Clipboard.setData(ClipboardData(text:message['content']??''));ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم النسخ','Copied'))));return;}
+  if(choice=='reply'){setState(()=>replyToMessage=Map<String,String>.from(message));return;}
+  if(choice=='delete'){setState(()=>messages.remove(message));await _persist();return;}
+  if(choice=='edit'){
+   final controller=TextEditingController(text:message['content']??'');
+   final edited=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('تعديل الرسالة','Edit message')),content:TextField(controller:controller,maxLines:5,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('حفظ','Save')))]));
+   controller.dispose();if(edited==null||edited.isEmpty)return;
+   setState(()=>message['content']=edited);await _persist();
+  }
+ }
  Future<void> _send({String? preset,String task='chat'}) async{
   final text=(preset??input.text).trim();if(text.isEmpty||sending)return;
   final reply = replyToMessage;
@@ -2331,7 +2348,7 @@ class _OursAiPageState extends State<OursAiPage>{
           clipBehavior: Clip.none,
           children: [
            GestureDetector(
-            onLongPress: () => setState(() => replyToMessage = Map<String, String>.from(m)),
+            onLongPress: () => _aiMessageActions(m),
             onHorizontalDragEnd: (details) {
              final velocity=(details.primaryVelocity??0)*aiReplySwipeSign;
              if(velocity>350)setState(()=>replyToMessage=Map<String,String>.from(m));
