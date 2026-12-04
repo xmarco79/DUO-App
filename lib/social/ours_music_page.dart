@@ -37,7 +37,16 @@ class OursMusicPlayback {
 
 class OursMusicMiniBar extends StatelessWidget {
   final VoidCallback? onOpen;
-  const OursMusicMiniBar({super.key, this.onOpen});
+  final bool compact;
+  final Color? backgroundColor, accentColor, secondaryColor;
+  const OursMusicMiniBar({
+    super.key,
+    this.onOpen,
+    this.compact = false,
+    this.backgroundColor,
+    this.accentColor,
+    this.secondaryColor,
+  });
 
   String _time(Duration value) =>
       '${value.inMinutes.remainder(60).toString().padLeft(2, '0')}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
@@ -45,99 +54,112 @@ class OursMusicMiniBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
+    final accent = accentColor ?? _mg;
+    final secondary = secondaryColor ?? _ml;
+    final surface = backgroundColor ?? const Color(0xFF211B30);
+    final iconSize = compact ? 25.0 : 31.0;
+    final controlSize = compact ? 29.0 : 32.0;
     return ValueListenableBuilder<Map<String, dynamic>?>(
       valueListenable: OursMusicPlayback.currentTrack,
       builder: (context, track, _) {
         if (track == null) return const SizedBox.shrink();
-        return Container(
-          margin: const EdgeInsets.fromLTRB(10, 5, 10, 5),
-          decoration: BoxDecoration(
-            color: const Color(0xFF211B30),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: _mg.withValues(alpha: .24)),
-          ),
-          child: StreamBuilder<Duration>(
-            stream: OursMusicPlayback.player.onDurationChanged,
-            initialData: Duration.zero,
-            builder: (context, durationSnap) {
-              final duration = durationSnap.data ?? Duration.zero;
-              return StreamBuilder<Duration>(
-                stream: OursMusicPlayback.player.onPositionChanged,
-                initialData: Duration.zero,
-                builder: (context, positionSnap) {
-                  final position = positionSnap.data ?? Duration.zero;
-                  final total = duration.inMilliseconds;
-                  final progress = total <= 0 ? 0.0 : (position.inMilliseconds / total).clamp(0.0, 1.0);
-                  final remaining = total <= 0 ? Duration.zero : duration - position;
-                  return Column(mainAxisSize: MainAxisSize.min, children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 5, 1),
-                      child: Row(children: [
-                        Container(
-                          width: 31, height: 31,
-                          decoration: BoxDecoration(
-                            color: _ml.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Icon(Icons.music_note_rounded, color: _mg, size: 18),
+        return InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(compact ? 11 : 13),
+          child: Container(
+            margin: compact
+                ? const EdgeInsets.fromLTRB(12, 2, 12, 4)
+                : const EdgeInsets.fromLTRB(10, 5, 10, 5),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(compact ? 11 : 13),
+              border: Border.all(color: accent.withValues(alpha: .24)),
+            ),
+            child: StreamBuilder<Duration>(
+              stream: OursMusicPlayback.player.onDurationChanged,
+              initialData: Duration.zero,
+              builder: (context, durationSnap) {
+                final duration = durationSnap.data ?? Duration.zero;
+                return StreamBuilder<Duration>(
+                  stream: OursMusicPlayback.player.onPositionChanged,
+                  initialData: Duration.zero,
+                  builder: (context, positionSnap) {
+                    final position = positionSnap.data ?? Duration.zero;
+                    final total = duration.inMilliseconds;
+                    final progress = total <= 0 ? 0.0 : (position.inMilliseconds / total).clamp(0.0, 1.0);
+                    final remaining = total <= 0 ? Duration.zero : duration - position;
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          compact ? 7 : 9, compact ? 3 : 6, compact ? 3 : 5, 0,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(track['name']?.toString() ?? '',
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                            Text((track['artist']?.toString().trim().isNotEmpty ?? false)
-                                ? track['artist'].toString()
-                                : (ar ? 'موسيقى OURS' : 'OURS Music'),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: _ml, fontSize: 9)),
-                          ],
-                        )),
-                        ValueListenableBuilder<bool>(
-                          valueListenable: OursMusicPlayback.isPlaying,
-                          builder: (context, playing, _) => IconButton(
-                            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                        child: Row(children: [
+                          Container(
+                            width: iconSize, height: iconSize,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(compact ? 7 : 9),
+                            ),
+                            child: Icon(Icons.music_note_rounded, color: accent, size: compact ? 15 : 18),
+                          ),
+                          SizedBox(width: compact ? 6 : 8),
+                          Expanded(child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(track['name']?.toString() ?? '',
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white, fontSize: compact ? 10 : 11, fontWeight: FontWeight.w700)),
+                              Text((track['artist']?.toString().trim().isNotEmpty ?? false)
+                                  ? track['artist'].toString()
+                                  : (ar ? 'موسيقى OURS' : 'OURS Music'),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: secondary, fontSize: compact ? 8 : 9)),
+                            ],
+                          )),
+                          ValueListenableBuilder<bool>(
+                            valueListenable: OursMusicPlayback.isPlaying,
+                            builder: (context, playing, _) => IconButton(
+                              constraints: BoxConstraints.tightFor(width: controlSize, height: controlSize),
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: OursMusicPlayback.toggle,
+                              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                color: accent, size: compact ? 19 : 21),
+                            ),
+                          ),
+                          IconButton(
+                            constraints: BoxConstraints.tightFor(width: compact ? 25 : 28, height: controlSize),
                             padding: EdgeInsets.zero,
                             visualDensity: VisualDensity.compact,
-                            onPressed: OursMusicPlayback.toggle,
-                            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: _mg, size: 21),
+                            tooltip: ar ? 'إيقاف الموسيقى' : 'Stop music',
+                            onPressed: OursMusicPlayback.stop,
+                            icon: Icon(Icons.close_rounded, color: secondary, size: compact ? 14 : 16),
                           ),
-                        ),
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 28, height: 32),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          tooltip: ar ? 'إيقاف الموسيقى' : 'Stop music',
-                          onPressed: OursMusicPlayback.stop,
-                          icon: const Icon(Icons.close_rounded, color: _ml, size: 16),
-                        ),
-                      ]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 5),
-                      child: Row(children: [
-                        Expanded(child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            minHeight: 3,
-                            value: progress,
-                            backgroundColor: _ml.withValues(alpha: .15),
-                            valueColor: const AlwaysStoppedAnimation<Color>(_mg),
-                          ),
-                        )),
-                        const SizedBox(width: 8),
-                        Text('-${_time(remaining)}',
-                          style: const TextStyle(color: _ml, fontSize: 8, fontFeatures: [])),
-                      ]),
-                    ),
-                  ]);
-                },
-              );
-            },
+                        ]),
+                      ),
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(compact ? 8 : 10, 0, compact ? 8 : 10, compact ? 3 : 5),
+                        child: Row(children: [
+                          Expanded(child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              minHeight: compact ? 2 : 3,
+                              value: progress,
+                              backgroundColor: secondary.withValues(alpha: .15),
+                              valueColor: AlwaysStoppedAnimation<Color>(accent),
+                            ),
+                          )),
+                          SizedBox(width: compact ? 6 : 8),
+                          Text('-${_time(remaining)}',
+                            style: TextStyle(color: secondary, fontSize: compact ? 7 : 8, fontFeatures: const [])),
+                        ]),
+                      ),
+                    ]);
+                  },
+                );
+              },
+            ),
           ),
         );
       },
