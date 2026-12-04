@@ -2149,7 +2149,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       ]);
      })),
      OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
-     OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
      if(replyTo != null && !recording)
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
        padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
@@ -3128,6 +3127,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
        )
       ]);
      })),
+     OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
      if(replyTo != null && !recording)
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
        padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
