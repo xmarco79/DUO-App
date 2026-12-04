@@ -1803,17 +1803,28 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  }
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
-  await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(
-   backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,
-   child:SizedBox.expand(child:SafeArea(child:Column(children:[
+  final message=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
+  await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog.fullscreen(
+   backgroundColor:const Color(0xFF08070D),
+   child:SafeArea(child:Column(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(10,7,10,7),child:Row(children:[
+     IconButton(tooltip:t('إغلاق','Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white)),
+     const Spacer(),
+     IconButton(tooltip:t('حفظ الصورة','Save image'),onPressed:()async{
+      if(localFile!=null){try{final bytes=await localFile.readAsBytes();final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.jpg',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}catch(_){_show(t('تعذر حفظ الصورة','Could not save image'));}}
+      else{await _saveImageLocally(url);}
+     },icon:Icon(Icons.download_rounded,color:_gold)),
+     IconButton(tooltip:t('تعديل الصورة','Edit image'),onPressed:()async{
+      try{final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url);if(!ctx.mounted)return;Navigator.pop(ctx);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}
+      catch(_){_show(t('تعذر فتح أدوات التعديل','Could not open image editor'));}
+     },icon:Icon(Icons.tune_rounded,color:_gold)),
+    ])),
     Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:localFile!=null?Image.file(localFile,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))):Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white))))))),
-    Container(padding:const EdgeInsets.fromLTRB(10,8,10,12),decoration:BoxDecoration(color:skin.partner,border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.18)))),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-     TextButton.icon(onPressed:()=>Navigator.pop(ctx),icon:Icon(Icons.close,color:skin.accent),label:Text(t('إغلاق','Close'))),
-     if(messageId!=null)TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.my_location_rounded,color:skin.accent),label:Text(t('إظهار في المحادثة','Show in chat'))),
-     TextButton.icon(onPressed:()async{Navigator.pop(ctx);await _saveImageLocally(url);},icon:Icon(Icons.download_rounded,color:skin.accent),label:Text(t('حفظ','Save'))),
-     TextButton.icon(onPressed:()async{Navigator.pop(ctx);try{final bytes=await _downloadImage(url);if(!mounted)return;await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_show(t('تعذر فتح أدوات الرسم','Could not open drawing tools'));}},icon:Icon(Icons.draw_rounded,color:skin.accent),label:Text(t('الرسم','Draw')))
-    ]))
-   ])))
+    Container(padding:const EdgeInsets.fromLTRB(12,9,12,12),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.96),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.18)))),child:SafeArea(top:false,child:Row(children:[
+     Expanded(child:Text(message==null?'':t('صورة من المحادثة','Chat photo'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700,fontSize:12))),
+     if(message!=null)FilledButton.icon(onPressed:(){Navigator.pop(ctx);if(mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));},style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.reply_rounded,size:18),label:Text(t('رد مباشر','Reply'))),
+    ]))),
+   ]))
   ));
  }
  Future<Uint8List> _downloadImage(String url)async{
