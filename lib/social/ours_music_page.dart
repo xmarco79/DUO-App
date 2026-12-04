@@ -51,6 +51,58 @@ class OursMusicPlayback {
   }
 }
 
+class _ScrollingTrackTitle extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  const _ScrollingTrackTitle({required this.text, required this.style});
+
+  @override
+  State<_ScrollingTrackTitle> createState() => _ScrollingTrackTitleState();
+}
+
+class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 7),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: widget.text, style: widget.style),
+        textDirection: Directionality.of(context),
+        maxLines: 1,
+      )..layout();
+      final overflow = painter.width - constraints.maxWidth;
+      if (overflow <= 1 || !constraints.maxWidth.isFinite) {
+        return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: widget.style);
+      }
+      return ClipRect(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => Transform.translate(
+            offset: Offset(-overflow * _controller.value, 0),
+            child: SizedBox(
+              width: painter.width,
+              child: Text(widget.text, maxLines: 1, softWrap: false,
+                  overflow: TextOverflow.visible, style: widget.style),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
 class OursMusicMiniBar extends StatelessWidget {
   final VoidCallback? onOpen;
   final bool compact;
@@ -122,9 +174,10 @@ class OursMusicMiniBar extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(track['name']?.toString() ?? '',
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Colors.white, fontSize: compact ? 9 : 11, fontWeight: FontWeight.w700)),
+                              _ScrollingTrackTitle(
+                                text: track['name']?.toString() ?? '',
+                                style: TextStyle(color: Colors.white, fontSize: compact ? 9 : 11, fontWeight: FontWeight.w700),
+                              ),
                               Text((track['artist']?.toString().trim().isNotEmpty ?? false)
                                   ? track['artist'].toString()
                                   : (ar ? 'موسيقى OURS' : 'OURS Music'),
