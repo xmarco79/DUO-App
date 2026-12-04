@@ -234,6 +234,18 @@ class _ChatAtmospherePainter extends CustomPainter {
  bool shouldRepaint(covariant _ChatAtmospherePainter oldDelegate)=>
   oldDelegate.skin.id!=skin.id;
 }
+class _MessageFocusHoleClipper extends CustomClipper<Path> {
+ final Rect hole;
+ const _MessageFocusHoleClipper(this.hole);
+ @override
+ Path getClip(Size size)=>Path()
+  ..fillType=PathFillType.evenOdd
+  ..addRect(Offset.zero&size)
+  ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(20)));
+ @override
+ bool shouldReclip(covariant _MessageFocusHoleClipper old)=>old.hole!=hole;
+}
+
 class _RoundedMediaMessageClipper extends CustomClipper<Path> {
  const _RoundedMediaMessageClipper();
  @override
@@ -1599,6 +1611,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final menuLeft=placeRight
    ?(origin.dx+anchor.size.width-menuWidth).clamp(8.0,screen.width-menuWidth-8).toDouble()
    :origin.dx.clamp(8.0,screen.width-menuWidth-8).toDouble();
+  if(mounted)setState(()=>highlightedMessageId=messageId);
   await showGeneralDialog<void>(
    context:context,
    barrierDismissible:true,
@@ -1606,6 +1619,13 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    barrierColor:Colors.black.withValues(alpha:.16),
    transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
+    Positioned.fill(child:IgnorePointer(child:ClipPath(
+     clipper:_MessageFocusHoleClipper(Rect.fromLTWH(origin.dx,anchorTop,anchor.size.width,anchor.size.height)),
+     child:BackdropFilter(
+      filter:ui.ImageFilter.blur(sigmaX:5.5,sigmaY:5.5),
+      child:ColoredBox(color:Colors.black.withValues(alpha:.38)),
+     ),
+    ))),
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
     Positioned(left:reactionLeft,top:reactionTop,width:width,child:Material(
      color:Colors.transparent,
@@ -1685,6 +1705,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     )),
    ])),
   );
+  if(mounted&&highlightedMessageId==messageId)setState(()=>highlightedMessageId=null);
  }
 
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
