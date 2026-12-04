@@ -1851,23 +1851,48 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(changed){await _persistChatCache();if(mounted)setState((){});}
  }
  Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
-   final type=(message['message_type']??'').toString();
-   final isVideo=type=='video'||(message['mime_type']??'').toString().startsWith('video/');
-   return Container(
-    padding:const EdgeInsets.fromLTRB(10,8,10,8),
-    decoration:BoxDecoration(color:const Color(0xFF171421).withValues(alpha:.98),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.22)))),
-    child:SafeArea(top:false,child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-     Container(width:34,height:34,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(11)),child:Icon(isVideo?Icons.videocam_rounded:Icons.image_rounded,color:skin.accent,size:18)),
-     const SizedBox(width:8),
-     Expanded(child:TextField(controller:controller,minLines:1,maxLines:3,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),style:const TextStyle(color:Colors.white,fontSize:14,height:1.3),
-      decoration:InputDecoration(hintText:t('اكتب رسالة حول هذه الوسائط…','Message about this media…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.45),fontSize:12),filled:true,fillColor:skin.partner.withValues(alpha:.78),isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
-       border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.16))),
-       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.16))),
-       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.55),width:1.1))))),
-     const SizedBox(width:8),
-     SizedBox(width:42,height:42,child:IconButton.filled(onPressed:onSend,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:19),tooltip:t('إرسال','Send'))),
-    ])),
-   );
+   return SafeArea(top:false,child:Container(
+    margin:const EdgeInsets.fromLTRB(10,5,10,8),
+    padding:const EdgeInsets.fromLTRB(9,10,9,9),
+    decoration:_oursGlassPanelDecoration(skin),
+    child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+     IconButton(
+      constraints:const BoxConstraints.tightFor(width:42,height:42),
+      padding:EdgeInsets.zero,
+      visualDensity:VisualDensity.standard,
+      onPressed:_showAttachments,
+      tooltip:t('إرفاق صورة أو ملف أو ملصق','Attach photo, file or sticker'),
+      icon:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:22),
+     ),
+     Expanded(child:TextField(
+      controller:controller,minLines:1,maxLines:5,
+      textInputAction:TextInputAction.send,
+      textDirection:Directionality.of(context),
+      style:const TextStyle(fontSize:14,height:1.25),
+      textAlignVertical:TextAlignVertical.center,
+      onSubmitted:(_)=>onSend(),
+      decoration:InputDecoration(
+       isDense:true,
+       hintText:t('اكتب رسالة…','Write a message…'),
+       hintStyle:const TextStyle(fontSize:13,height:1.25),
+       filled:true,fillColor:skin.partner.withValues(alpha:.94),
+       border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
+       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
+       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),
+       contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+      ),
+     )),
+     IconButton(
+      constraints:const BoxConstraints.tightFor(width:42,height:42),
+      padding:EdgeInsets.zero,
+      visualDensity:VisualDensity.standard,
+      onPressed:onSend,
+      style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),
+      icon:const Icon(Icons.send_rounded,size:20),
+      tooltip:t('إرسال','Send'),
+     ),
+    ]),
+   ));
   }
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
