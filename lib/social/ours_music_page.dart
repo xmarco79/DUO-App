@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -18,6 +19,17 @@ class OursMusicPlayback {
   static final AudioPlayer player = AudioPlayer();
   static final ValueNotifier<Map<String, dynamic>?> currentTrack = ValueNotifier(null);
   static final ValueNotifier<bool> isPlaying = ValueNotifier(false);
+  static final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
+  static final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
+  static final Timer _clock = Timer.periodic(const Duration(milliseconds: 350), (_) async {
+    if (player.state != PlayerState.playing) return;
+    try {
+      final values = await Future.wait<Duration?>([player.getCurrentPosition(), player.getDuration()]);
+      position.value = values[0] ?? Duration.zero;
+      duration.value = values[1] ?? Duration.zero;
+      isPlaying.value = true;
+    } catch (_) {}
+  });
 
   static Future<void> toggle() async {
     if (player.state == PlayerState.playing) {
@@ -32,6 +44,8 @@ class OursMusicPlayback {
     await player.stop();
     isPlaying.value = false;
     currentTrack.value = null;
+    position.value = Duration.zero;
+    duration.value = Duration.zero;
   }
 }
 
@@ -75,16 +89,14 @@ class OursMusicMiniBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(compact ? 11 : 13),
               border: Border.all(color: accent.withValues(alpha: .24)),
             ),
-            child: StreamBuilder<Duration>(
-              stream: OursMusicPlayback.player.onDurationChanged,
-              initialData: Duration.zero,
-              builder: (context, durationSnap) {
-                final duration = durationSnap.data ?? Duration.zero;
-                return StreamBuilder<Duration>(
-                  stream: OursMusicPlayback.player.onPositionChanged,
-                  initialData: Duration.zero,
-                  builder: (context, positionSnap) {
-                    final position = positionSnap.data ?? Duration.zero;
+            child: ValueListenableBuilder<Duration>(
+              valueListenable: OursMusicPlayback.duration,
+              builder: (context, durationValue, _) {
+                final duration = durationValue;
+                return ValueListenableBuilder<Duration>(
+                  valueListenable: OursMusicPlayback.position,
+                  builder: (context, positionValue, _) {
+                    final position = positionValue;
                     final total = duration.inMilliseconds;
                     final progress = total <= 0 ? 0.0 : (position.inMilliseconds / total).clamp(0.0, 1.0);
                     final remaining = total <= 0 ? Duration.zero : duration - position;
@@ -197,9 +209,11 @@ class _OursMusicPageState extends State<OursMusicPage> {
     _restore();
     player.onPositionChanged.listen((value) {
       OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
+      OursMusicPlayback.position.value = value;
       if (mounted) setState(() => position = value);
     });
     player.onDurationChanged.listen((value) {
+      OursMusicPlayback.duration.value = value;
       if (mounted) setState(() => duration = value);
     });
     player.onPlayerStateChanged.listen((_) {
@@ -321,6 +335,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
         OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(tracks[index]);
         position = Duration.zero;
         duration = Duration.zero;
+        OursMusicPlayback.position.value = Duration.zero;
+        OursMusicPlayback.duration.value = Duration.zero;
       });
       await player.play(DeviceFileSource(tracks[index]['path'].toString()));
       OursMusicPlayback.isPlaying.value = true;
