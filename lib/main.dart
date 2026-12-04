@@ -1178,33 +1178,138 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _showMessageActions(Map<String, dynamic> item, bool isMine) async {
     if (item['deleted_at'] != null) return;
-    final action = await showModalBottomSheet<String>(
+    final action = await showGeneralDialog<String>(
       context: context,
-      backgroundColor: chatTheme.partner,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: Icon(Icons.reply_rounded, color: chatTheme.accent),
-            title: Text(oursText(context, 'الرد على الرسالة', 'Reply')),
-            onTap: () => Navigator.pop(sheetContext, 'reply'),
+      barrierDismissible: true,
+      barrierLabel: 'Message actions',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, _, __) {
+        final preview = _messagePreview(item);
+        final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+        final quickReactions = ['🤔', '😡', '👍', '😭', '😂', '❤️'];
+        Widget actionTile(IconData icon, String label, String value, {Color color = Colors.white}) {
+          return InkWell(
+            onTap: () => Navigator.pop(dialogContext, value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+              child: Row(
+                children: [
+                  Expanded(child: Text(label, textAlign: TextAlign.end,
+                    style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w500))),
+                  const SizedBox(width: 18),
+                  Icon(icon, color: color, size: 29),
+                ],
+              ),
+            ),
+          );
+        }
+        return Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(dialogContext),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                    child: Container(color: Colors.black.withValues(alpha: .34)),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 390),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 17),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF303030),
+                              borderRadius: BorderRadius.circular(42),
+                              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 22, offset: Offset(0, 8))],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (final emoji in quickReactions)
+                                  GestureDetector(
+                                    onTap: () => Navigator.pop(dialogContext, 'react:$emoji'),
+                                    child: Text(emoji, style: const TextStyle(fontSize: 39)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 13),
+                          Align(
+                            alignment: isMine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                            child: Container(
+                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+                              padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 13),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: isMine ? chatTheme.mineGradient : chatTheme.partnerGradient,
+                                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(color: chatTheme.accent.withValues(alpha: .22)),
+                              ),
+                              child: Text(preview, textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.3)),
+                            ),
+                          ),
+                          const SizedBox(height: 13),
+                          Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF252525),
+                              borderRadius: BorderRadius.circular(25),
+                              boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 24, offset: Offset(0, 10))],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                actionTile(Icons.reply_rounded, oursText(context, 'رد', 'Reply'), 'reply'),
+                                actionTile(Icons.copy_all_rounded, oursText(context, 'نسخ', 'Copy'), 'copy'),
+                                if (isMine)
+                                  actionTile(Icons.delete_outline_rounded, oursText(context, 'حذف لدي', 'Delete'), 'delete', color: const Color(0xFFFF625B)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          if (item['message_type'] == 'text')
-            ListTile(
-              leading: Icon(Icons.copy_rounded, color: chatTheme.accent),
-              title: Text(oursText(context, 'نسخ النص', 'Copy text')),
-              onTap: () => Navigator.pop(sheetContext, 'copy'),
-            ),
-          if (isMine)
-            ListTile(
-              leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              title: Text(oursText(context, 'حذف الرسالة', 'Delete message')),
-              onTap: () => Navigator.pop(sheetContext, 'delete'),
-            ),
-        ]),
-      ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child),
     );
     if (!mounted || action == null) return;
+    if (action.startsWith('react:')) {
+      final emoji = action.substring(6);
+      try {
+        final userId = db.auth.currentUser?.id;
+        if (userId != null) {
+          await db.from('duo_message_reactions').insert({
+            'message_id': item['id'].toString(),
+            'space_id': widget.spaceId,
+            'user_id': userId,
+            'emoji': emoji,
+          });
+        }
+      } catch (_) {}
+      return;
+    }
     if (action == 'reply') _replyToMessage(item);
     if (action == 'copy') await _copyMessage(item['body']?.toString() ?? '');
     if (action == 'delete') await _deleteMessage(item);
