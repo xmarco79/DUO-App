@@ -2872,13 +2872,25 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   }catch(_){_notice(t('تعذر فتح الملف','Could not open file'));}
  }
  Future<void> _noteActions(Map<String,dynamic> row)async{
-  final choice=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-   ListTile(leading:Icon(Icons.reply,color:skin.accent),title:Text(t('رد','Reply')),onTap:()=>Navigator.pop(ctx,'reply')),
-   ListTile(leading:Icon(Icons.push_pin_outlined,color:skin.accent),title:Text(t('تثبيت / إلغاء التثبيت','Pin / unpin')),onTap:()=>Navigator.pop(ctx,'pin')),
-   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف الرسالة','Delete note')),onTap:()=>Navigator.pop(ctx,'delete'))
+  final body=(row['body']??'').toString(),type=(row['message_type']??'text').toString();
+  final choice=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF211B31),showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   ListTile(leading:Icon(Icons.copy_rounded,color:skin.accent),title:Text(t('نسخ','Copy'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'copy')),
+   ListTile(leading:Icon(Icons.push_pin_rounded,color:skin.accent),title:Text(row['pinned']==true?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'pin')),
+   ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
+   if(type=='text')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
+   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف لديك','Delete for me'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
   ])));
+  if(choice=='copy'){await Clipboard.setData(ClipboardData(text:body));_notice(t('تم النسخ','Copied'));return;}
   if(choice=='reply'){setState(()=>replyTo=row);return;}
-  if(choice=='pin')await _togglePin(row);if(choice=='delete')await _delete(row);
+  if(choice=='pin')await _togglePin(row);
+  if(choice=='delete')await _delete(row);
+  if(choice=='edit'){
+   final controller=TextEditingController(text:body);
+   final edited=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('تعديل الرسالة','Edit message')),content:TextField(controller:controller,maxLines:5,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('حفظ','Save')))]));
+   controller.dispose();if(edited==null||edited.isEmpty)return;
+   try{await db.from('ours_self_messages').update({'body':edited}).eq('id',row['id']);if(mounted)setState(()=>row['body']=edited);await _persistSelfCache();}
+   catch(_){_notice(t('تعذر تعديل الرسالة','Could not edit message'));}
+  }
  }
  Future<void> _togglePin(Map<String,dynamic> row)async{
   try{final value=!(row['pinned']==true);await db.from('ours_self_messages').update({'pinned':value}).eq('id',row['id']);if(mounted)setState(()=>row['pinned']=value);}
