@@ -569,7 +569,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  RealtimeChannel? channel,liveChannel;AudioRecorder? recorder;String? recordingPath;
  Timer? typingTimer,recordingTimer;bool typingSent=false,partnerOnline=false,partnerTyping=false;DateTime? partnerLastSeen,recordingStartedAt;Duration recordingElapsed=Duration.zero;String? highlightedMessageId, _draggingReplyMessageId;
  double _replyDragOffset=0;
- bool loading=true,sending=false,recording=false,uploading=false,downloading=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
+ bool loading=true,sending=false,recording=false,uploading=false,downloading=false;bool _messageActionFocusActive=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
  Timer? _outboxTimer;bool _syncingPendingMedia=false;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
  String _messageFontFamily='System';
  RealtimeChannel? wallpaperChannel;
@@ -1634,7 +1634,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    origin=anchor.localToGlobal(Offset.zero);
    anchorTop=(origin.dy-safeTop).toDouble();
   }
-  final anchorRect=Rect.fromLTWH(origin.dx,anchorTop,anchor.size.width,anchor.size.height);
   final reactionTop=anchorTop-reactionHeight-6;
   final menuTop=anchorTop+anchor.size.height+6;
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl;
@@ -1645,7 +1644,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final menuLeft=placeRight
    ?(origin.dx+anchor.size.width-menuWidth).clamp(8.0,screen.width-menuWidth-8).toDouble()
    :origin.dx.clamp(8.0,screen.width-menuWidth-8).toDouble();
-  if(mounted)setState(()=>highlightedMessageId=messageId);
+  if(mounted)setState((){highlightedMessageId=messageId;_messageActionFocusActive=true;});
   await showGeneralDialog<void>(
    context:context,
    barrierDismissible:true,
@@ -1654,13 +1653,6 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    barrierColor:Colors.transparent,
    transitionDuration:const Duration(milliseconds:140),
    pageBuilder:(dialogContext,animation,secondary)=>SafeArea(child:Stack(clipBehavior:Clip.hardEdge,children:[
-    Positioned.fill(child:IgnorePointer(child:ClipPath(
-     clipper:_MessageFocusHoleClipper(anchorRect),
-     child:BackdropFilter(
-      filter:ui.ImageFilter.blur(sigmaX:3.0,sigmaY:3.0),
-      child:ColoredBox(color:Colors.black.withValues(alpha:.20)),
-     ),
-    ))),
     Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>Navigator.pop(dialogContext))),
     Positioned(left:reactionLeft,top:reactionTop,width:width,child:Material(
      color:Colors.transparent,
@@ -1741,6 +1733,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    ])),
   );
   if(mounted&&highlightedMessageId==messageId)setState(()=>highlightedMessageId=null);
+  if(mounted)setState(()=>_messageActionFocusActive=false);
  }
 
  Future<void> _messageActions(BuildContext anchorContext,Map<String,dynamic> message,bool mine,String type,String body,{String? presetChoice}) async{
@@ -2063,7 +2056,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
       final showTimeGap=createdAt!=null&&previousAt!=null&&!showDate&&createdAt.difference(previousAt)>const Duration(minutes:5);
       if(type=='wallpaper_event'){final eventBody=(m['body']??'').toString().split('|');final changed=eventBody.length>1?eventBody[1]:t('أحد الطرفين','One of you');final removed=(m['body']??'').toString().startsWith('WALLPAPER_REMOVED');return Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.78),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.2))),child:Text(removed?t('أزال $changed الخلفية المشتركة',' $changed removed the shared wallpaper'):t('غيّر $changed الخلفية المشتركة',' $changed changed the shared wallpaper'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)))));}
-      return Column(mainAxisSize:MainAxisSize.min,children:[
+      return AnimatedOpacity(
+       opacity:_messageActionFocusActive&&highlightedMessageId!=m['id'].toString()? .16:1.0,
+       duration:const Duration(milliseconds:150),
+       curve:Curves.easeOut,
+       child:Column(mainAxisSize:MainAxisSize.min,children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:13,vertical:6),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.82),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.18))),child:Text(_dateLabel(createdAt),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))))),
        if(showTimeGap)_oursTimeGapPill(_time(createdAt),skin),
        if(m['edited_at']!=null||pinnedMessageIds.contains(m['id'].toString()))Padding(padding:const EdgeInsets.only(bottom:3),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Row(mainAxisSize:MainAxisSize.min,children:[if(pinnedMessageIds.contains(m['id'].toString()))Icon(Icons.push_pin_rounded,size:10,color:skin.accent),if(pinnedMessageIds.contains(m['id'].toString()))const SizedBox(width:3),if(pinnedMessageIds.contains(m['id'].toString()))Text(t('مثبّتة','Pinned'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),if(pinnedMessageIds.contains(m['id'].toString())&&m['edited_at']!=null)const SizedBox(width:5),if(m['edited_at']!=null)Text(t('تم التعديل','Edited'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:9,fontWeight:FontWeight.w600))]))),
@@ -2208,7 +2205,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       )),
       if((messageReactions[m['id'].toString()]??const <Map<String,dynamic>>[]).isNotEmpty)
        Padding(padding:const EdgeInsetsDirectional.only(top:1,bottom:4),child:Align(alignment:mine?AlignmentDirectional.centerEnd:AlignmentDirectional.centerStart,child:Padding(padding:EdgeInsetsDirectional.only(start:mine?0:10,end:mine?10:0),child:_reactionBadges(m['id'].toString())))),
-      ]);
+       ]),
+      );
      })),
      OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
      if(replyTo != null && !recording)
