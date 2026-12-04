@@ -31,6 +31,8 @@ class OursMusicPlayback {
     } catch (_) {}
   });
 
+  static void ensureClock() { _clock; }
+
   static Future<void> toggle() async {
     if (player.state == PlayerState.playing) {
       await player.pause();
@@ -67,6 +69,7 @@ class OursMusicMiniBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    OursMusicPlayback.ensureClock();
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     final accent = accentColor ?? _mg;
     final secondary = secondaryColor ?? _ml;
