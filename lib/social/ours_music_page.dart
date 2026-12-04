@@ -58,7 +58,7 @@ class OursMusicMiniBar extends StatelessWidget {
   const OursMusicMiniBar({
     super.key,
     this.onOpen,
-    this.compact = false,
+    this.compact = true,
     this.backgroundColor,
     this.accentColor,
     this.secondaryColor,
@@ -74,18 +74,18 @@ class OursMusicMiniBar extends StatelessWidget {
     final accent = accentColor ?? _mg;
     final secondary = secondaryColor ?? _ml;
     final surface = backgroundColor ?? const Color(0xFF211B30);
-    final iconSize = compact ? 25.0 : 31.0;
-    final controlSize = compact ? 29.0 : 32.0;
+    final iconSize = compact ? 21.0 : 31.0;
+    final controlSize = compact ? 25.0 : 32.0;
     return ValueListenableBuilder<Map<String, dynamic>?>(
       valueListenable: OursMusicPlayback.currentTrack,
       builder: (context, track, _) {
         if (track == null) return const SizedBox.shrink();
         return InkWell(
           onTap: onOpen,
-          borderRadius: BorderRadius.circular(compact ? 11 : 13),
+          borderRadius: BorderRadius.circular(compact ? 9 : 13),
           child: Container(
             margin: compact
-                ? const EdgeInsets.fromLTRB(12, 2, 12, 4)
+                ? const EdgeInsets.fromLTRB(10, 1, 10, 2)
                 : const EdgeInsets.fromLTRB(10, 5, 10, 5),
             decoration: BoxDecoration(
               color: surface,
@@ -106,7 +106,7 @@ class OursMusicMiniBar extends StatelessWidget {
                     return Column(mainAxisSize: MainAxisSize.min, children: [
                       Padding(
                         padding: EdgeInsetsDirectional.fromSTEB(
-                          compact ? 7 : 9, compact ? 3 : 6, compact ? 3 : 5, 0,
+                          compact ? 5 : 9, compact ? 1 : 6, compact ? 2 : 5, 0,
                         ),
                         child: Row(children: [
                           Container(
@@ -115,21 +115,21 @@ class OursMusicMiniBar extends StatelessWidget {
                               color: accent.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(compact ? 7 : 9),
                             ),
-                            child: Icon(Icons.music_note_rounded, color: accent, size: compact ? 15 : 18),
+                            child: Icon(Icons.music_note_rounded, color: accent, size: compact ? 13 : 18),
                           ),
-                          SizedBox(width: compact ? 6 : 8),
+                          SizedBox(width: compact ? 5 : 8),
                           Expanded(child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(track['name']?.toString() ?? '',
                                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Colors.white, fontSize: compact ? 10 : 11, fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: Colors.white, fontSize: compact ? 9 : 11, fontWeight: FontWeight.w700)),
                               Text((track['artist']?.toString().trim().isNotEmpty ?? false)
                                   ? track['artist'].toString()
                                   : (ar ? 'موسيقى OURS' : 'OURS Music'),
                                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: secondary, fontSize: compact ? 8 : 9)),
+                                style: TextStyle(color: secondary, fontSize: compact ? 7 : 9)),
                             ],
                           )),
                           ValueListenableBuilder<bool>(
@@ -140,21 +140,21 @@ class OursMusicMiniBar extends StatelessWidget {
                               visualDensity: VisualDensity.compact,
                               onPressed: OursMusicPlayback.toggle,
                               icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                color: accent, size: compact ? 19 : 21),
+                                color: accent, size: compact ? 17 : 21),
                             ),
                           ),
                           IconButton(
-                            constraints: BoxConstraints.tightFor(width: compact ? 25 : 28, height: controlSize),
+                            constraints: BoxConstraints.tightFor(width: compact ? 22 : 28, height: controlSize),
                             padding: EdgeInsets.zero,
                             visualDensity: VisualDensity.compact,
                             tooltip: ar ? 'إيقاف الموسيقى' : 'Stop music',
                             onPressed: OursMusicPlayback.stop,
-                            icon: Icon(Icons.close_rounded, color: secondary, size: compact ? 14 : 16),
+                            icon: Icon(Icons.close_rounded, color: secondary, size: compact ? 13 : 16),
                           ),
                         ]),
                       ),
                       Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(compact ? 8 : 10, 0, compact ? 8 : 10, compact ? 3 : 5),
+                        padding: EdgeInsetsDirectional.fromSTEB(compact ? 6 : 10, 0, compact ? 6 : 10, compact ? 2 : 5),
                         child: Row(children: [
                           Expanded(child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
