@@ -1307,7 +1307,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
          const Spacer(),
          PopupMenuButton<double>(initialValue:1.0,color:const Color(0xFF282333),onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:_gold,fontWeight:FontWeight.w800))))
         ]),
-        if(messageId!=null)Padding(padding:const EdgeInsets.only(top:4),child:TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:17),label:Text(t('العودة إلى الرسالة','Back to message'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700))))
+        if(messageId!=null)Padding(padding:const EdgeInsets.only(top:4),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:17),label:Text(t('العودة إلى الرسالة','Back to message'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:(){final message=messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});Navigator.pop(ctx);if(message.isNotEmpty&&mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));},icon:Icon(Icons.reply_rounded,color:skin.accent,size:17),label:Text(t('رد مباشر','Reply'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)))]))
        ])))
       ])
      ])));
