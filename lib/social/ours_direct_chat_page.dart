@@ -1271,6 +1271,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<void> _playVideo(String path,{String? messageId,File? localFile}) async {
   VideoPlayerController? controller;
+  final mediaReplyController=TextEditingController();
+  final mediaMessage=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
   try {
    if(localFile==null&&(path.isEmpty||path=='[viewed]'))throw Exception('Video is unavailable');
    if(localFile!=null){controller=VideoPlayerController.file(localFile);}
@@ -1320,14 +1322,29 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
          const Spacer(),
          PopupMenuButton<double>(initialValue:1.0,color:const Color(0xFF282333),onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:_gold,fontWeight:FontWeight.w800))))
         ]),
-        if(messageId!=null)Padding(padding:const EdgeInsets.only(top:4),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:17),label:Text(t('العودة إلى الرسالة','Back to message'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:(){final message=messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});Navigator.pop(ctx);if(message.isNotEmpty&&mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));},icon:Icon(Icons.reply_rounded,color:skin.accent,size:17),label:Text(t('رد مباشر','Reply'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)))]))
+        if(messageId!=null&&mediaMessage!=null&&mediaMessage.isNotEmpty)Padding(
+         padding:const EdgeInsets.only(top:8),
+         child:_mediaReplyComposer(
+          controller:mediaReplyController,message:mediaMessage,
+          onSend:(){
+           final text=mediaReplyController.text.trim();
+           if(text.isEmpty||sending)return;
+           Navigator.pop(ctx);
+           if(!mounted)return;
+           setState(()=>replyTo=Map<String,dynamic>.from(mediaMessage));
+           input.text=text;
+           _sendText();
+          },
+         ),
+        ),
+        if(messageId!=null)TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:16),label:Text(t('العودة إلى الرسالة','Back to message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)))
        ])))
       ])
      ])));
     });
    });}finally{player.removeListener(refreshPlayer);}
   }catch(e){_show(t('تعذر تشغيل الفيديو. تحقق من الاتصال.','Could not play video. Check your connection.'));}
-  finally{await controller?.dispose();}
+  finally{await controller?.dispose();mediaReplyController.dispose();}
  }
  Future<void> _consumeTemporaryMedia(String messageId) async{
   VideoPlayerController? videoController;
@@ -1827,9 +1844,57 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   }
   if(changed){await _persistChatCache();if(mounted)setState((){});}
  }
+ Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
+  final type=(message['message_type']??'').toString();
+  final title=type=='video'||(message['mime_type']??'').toString().startsWith('video/')?t('رد على الفيديو','Reply to video'):t('رد على الصورة','Reply to photo');
+  final subtitle=(message['file_name']??message['body']??'').toString().split('/').last;
+  return Container(
+   padding:const EdgeInsets.fromLTRB(12,10,12,12),
+   decoration:BoxDecoration(
+    color:const Color(0xFF171421).withValues(alpha:.98),
+    border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.24))),
+    boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.22),blurRadius:18,offset:const Offset(0,-5))],
+   ),
+   child:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Row(children:[
+     Container(width:3,height:31,decoration:BoxDecoration(color:skin.accent,borderRadius:BorderRadius.circular(4))),
+     const SizedBox(width:9),
+     Icon(type=='video'||(message['mime_type']??'').toString().startsWith('video/')?Icons.videocam_rounded:Icons.image_rounded,color:skin.accent,size:17),
+     const SizedBox(width:7),
+     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(title,style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)),
+      Text(subtitle.isEmpty?title:subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.55),fontSize:10)),
+     ])),
+     Text(t('رد مرتبط بالوسائط','Replying to media'),style:TextStyle(color:skin.accent.withValues(alpha:.68),fontSize:9,fontWeight:FontWeight.w600)),
+    ]),
+    const SizedBox(height:9),
+    Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+     Expanded(child:TextField(
+      controller:controller,minLines:1,maxLines:4,textInputAction:TextInputAction.send,
+      onSubmitted:(_)=>onSend(),style:const TextStyle(color:Colors.white,fontSize:14,height:1.3),
+      decoration:InputDecoration(
+       hintText:t('اكتب ردك هنا…','Write your reply…'),
+       hintStyle:TextStyle(color:Colors.white.withValues(alpha:.42),fontSize:13),
+       filled:true,fillColor:skin.partner.withValues(alpha:.72),
+       contentPadding:const EdgeInsets.symmetric(horizontal:15,vertical:12),
+       border:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.14))),
+       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.14))),
+       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(23),borderSide:BorderSide(color:skin.accent.withValues(alpha:.55),width:1.1)),
+      ),
+     )),
+     const SizedBox(width:8),
+     SizedBox(width:46,height:46,child:IconButton.filled(
+      onPressed:onSend,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),
+      icon:const Icon(Icons.send_rounded,size:20),tooltip:t('إرسال الرد','Send reply'),
+     )),
+    ]),
+   ])),
+  );
+ }
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
   final message=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
+  final mediaReplyController=TextEditingController();
   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog.fullscreen(
    backgroundColor:const Color(0xFF08070D),
    child:SafeArea(child:Column(children:[
@@ -1846,12 +1911,21 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      },icon:Icon(Icons.tune_rounded,color:_gold)),
     ])),
     Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:localFile!=null?Image.file(localFile,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))):Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white))))))),
-    Container(padding:const EdgeInsets.fromLTRB(12,9,12,12),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.96),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.18)))),child:SafeArea(top:false,child:Row(children:[
-     Expanded(child:Text(message==null?'':t('صورة من المحادثة','Chat photo'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700,fontSize:12))),
-     if(message!=null)FilledButton.icon(onPressed:(){Navigator.pop(ctx);if(mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));},style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.reply_rounded,size:18),label:Text(t('رد مباشر','Reply'))),
-    ]))),
+    if(message!=null&&message.isNotEmpty)_mediaReplyComposer(
+     controller:mediaReplyController,message:message,
+     onSend:(){
+      final text=mediaReplyController.text.trim();
+      if(text.isEmpty||sending)return;
+      Navigator.pop(ctx);
+      if(!mounted)return;
+      setState(()=>replyTo=Map<String,dynamic>.from(message));
+      input.text=text;
+      _sendText();
+     },
+    ),
    ]))
   ));
+  mediaReplyController.dispose();
  }
  Future<Uint8List> _downloadImage(String url)async{
   final client=HttpClient();try{final request=await client.getUrl(Uri.parse(url));final response=await request.close();if(response.statusCode<200||response.statusCode>=300)throw Exception('download');final chunks=<int>[];await for(final chunk in response)chunks.addAll(chunk);return Uint8List.fromList(chunks);}finally{client.close();}
