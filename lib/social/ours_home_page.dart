@@ -131,7 +131,7 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
     const OursMusicPage(),
     const _ReportView(),
    ]),
-   bottomNavigationBar:NavigationBar(backgroundColor:_p,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:List.generate(5,(i)=>NavigationDestination(icon:Icon(icons[i]),label:labels[i]))));
+   bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[OursMusicMiniBar(onOpen:()=>setState(()=>tab=3)),NavigationBar(backgroundColor:_p,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:List.generate(5,(i)=>NavigationDestination(icon:Icon(icons[i]),label:labels[i])))]));
  }
 }
 class _SpaceView extends StatelessWidget{
