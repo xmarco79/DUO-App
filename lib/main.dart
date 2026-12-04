@@ -1186,7 +1186,6 @@ class _ChatPageState extends State<ChatPage> {
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (dialogContext, _, __) {
         final preview = _messagePreview(item);
-        final isArabic = Localizations.localeOf(context).languageCode == 'ar';
         final quickReactions = ['🤔', '😡', '👍', '😭', '😂', '❤️'];
         Widget actionTile(IconData icon, String label, String value, {Color color = Colors.white}) {
           return InkWell(
