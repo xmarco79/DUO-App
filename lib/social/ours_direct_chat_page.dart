@@ -3093,16 +3093,16 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
  Future<void> _send()async{
   final text=input.text.trim();if(text.isEmpty||sending)return;
-  final id=_newSelfMessageId(),created=DateTime.now().toUtc().toIso8601String(),replyId=replyTo?['id']?.toString();
+  final id=_newSelfMessageId(),created=DateTime.now().toUtc().toIso8601String(),replyId=null;
   final row=<String,dynamic>{'id':id,'user_id':uid,'body':text,'message_type':'text','reply_to':replyId,'created_at':created,'local_pending':true};
   setState((){sending=true;rows.add(row);});_bottom();
   try{
    await db.from('ours_self_messages').upsert({...row}..remove('local_pending'),onConflict:'id',ignoreDuplicates:true).timeout(const Duration(seconds:8));
    if(mounted)setState(()=>rows[rows.indexWhere((r)=>r['id'].toString()==id)]={...row}..remove('local_pending'));
-   input.clear();if(mounted)setState(()=>replyTo=null);await _persistSelfCache();_bottom();
+   input.clear();await _persistSelfCache();_bottom();
   }catch(_){
    await _queueSelfText(text,replyId,id:id,createdAt:created);
-   input.clear();if(mounted)setState(()=>replyTo=null);
+   input.clear();
    _notice(t('حُفظت الرسالة على هذا الجهاز وستُرسل عند عودة الاتصال','Message saved on this device and will send when connection returns'));
   }finally{if(mounted)setState(()=>sending=false);}
  }
@@ -3127,7 +3127,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    await db.storage.from('ours-direct-media').upload(remotePath,file,fileOptions:FileOptions(contentType:mime,upsert:true,cacheControl:'3600'));
    final payload=<String,dynamic>{
     'id':id,'user_id':uid,'body':remotePath,'message_type':type,
-    'file_name':name,'file_size':size,'mime_type':mime,'reply_to':replyTo?['id'],
+    'file_name':name,'file_size':size,'mime_type':mime,'reply_to':null,
     'created_at':created,
    };
    await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
@@ -3135,11 +3135,11 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    if(mounted){
     final index=rows.indexWhere((r)=>r['id'].toString()==id);
     if(index<0)setState(()=>rows.add(localRow));else setState(()=>rows[index]=localRow);
-    setState(()=>replyTo=null);
+    
    }
    await _persistSelfCache();_bottom();
   }catch(_){
-   try{await _queueSelfMedia(bytes,name,type,mime,replyId:replyTo?['id']?.toString(),messageId:id,createdAt:created);if(mounted)setState(()=>replyTo=null);}
+   try{await _queueSelfMedia(bytes,name,type,mime,replyId:null,messageId:id,createdAt:created);}
    catch(queueError){_notice(t('تعذر رفع الملف أو حفظه محليًا: $queueError','Could not upload or save the file locally: $queueError'));}
   }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
@@ -3161,7 +3161,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    await db.storage.from('ours-direct-media').uploadBinary(remotePath,bytes,fileOptions:FileOptions(contentType:mime,upsert:true,cacheControl:'3600'));
    final payload=<String,dynamic>{
     'id':id,'user_id':uid,'body':remotePath,'message_type':type,
-    'file_name':name,'file_size':bytes.length,'mime_type':mime,'reply_to':replyTo?['id'],
+    'file_name':name,'file_size':bytes.length,'mime_type':mime,'reply_to':null,
     'created_at':created,
    };
    await db.from('ours_self_messages').upsert(payload,onConflict:'id',ignoreDuplicates:true);
@@ -3169,11 +3169,11 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
    if(mounted){
     final index=rows.indexWhere((r)=>r['id'].toString()==id);
     if(index<0)setState(()=>rows.add(localRow));else setState(()=>rows[index]=localRow);
-    setState(()=>replyTo=null);
+    
    }
    await _persistSelfCache();_bottom();
   }catch(_){
-   try{await _queueSelfMedia(bytes,name,type,mime,replyId:replyTo?['id']?.toString(),messageId:id,createdAt:created);if(mounted)setState(()=>replyTo=null);}
+   try{await _queueSelfMedia(bytes,name,type,mime,replyId:null,messageId:id,createdAt:created);}
    catch(queueError){_notice(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
   }finally{if(mounted&&showUploading)setState(()=>uploading=false);}
  }
