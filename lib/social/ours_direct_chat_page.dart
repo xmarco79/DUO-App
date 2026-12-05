@@ -1851,48 +1851,65 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(changed){await _persistChatCache();if(mounted)setState((){});}
  }
  Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
-   return SafeArea(top:false,child:Container(
+   return StatefulBuilder(builder:(composerContext,refreshComposer)=>SafeArea(top:false,child:Container(
     margin:const EdgeInsets.fromLTRB(10,5,10,8),
     padding:const EdgeInsets.fromLTRB(9,10,9,9),
     decoration:_oursGlassPanelDecoration(skin),
     child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-     IconButton(
-      constraints:const BoxConstraints.tightFor(width:42,height:42),
+     if(recording)IconButton(
+      constraints:const BoxConstraints.tightFor(width:38,height:42),
       padding:EdgeInsets.zero,
-      visualDensity:VisualDensity.standard,
-      onPressed:_showAttachments,
-      tooltip:t('إرفاق صورة أو ملف أو ملصق','Attach photo, file or sticker'),
-      icon:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:22),
+      onPressed:()async{await _cancelRecording();refreshComposer((){});},
+      tooltip:t('إلغاء التسجيل','Cancel recording'),
+      icon:Icon(Icons.close_rounded,color:skin.accent,size:20),
      ),
-     Expanded(child:TextField(
-      controller:controller,minLines:1,maxLines:5,
-      textInputAction:TextInputAction.send,
-      textDirection:Directionality.of(context),
-      style:const TextStyle(fontSize:14,height:1.25),
-      textAlignVertical:TextAlignVertical.center,
-      onSubmitted:(_)=>onSend(),
-      decoration:InputDecoration(
-       isDense:true,
-       hintText:t('اكتب رسالة…','Write a message…'),
-       hintStyle:const TextStyle(fontSize:13,height:1.25),
-       filled:true,fillColor:skin.partner.withValues(alpha:.94),
-       border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
-       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
-       focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),
-       contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
-      ),
-     )),
+     Expanded(child:recording
+      ?Container(
+       padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+       decoration:BoxDecoration(color:skin.partner.withValues(alpha:.94),borderRadius:BorderRadius.circular(21),border:Border.all(color:skin.accent.withValues(alpha:.18))),
+       child:Row(children:[
+        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:20),
+        const SizedBox(width:8),
+        Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
+        Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:13,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])),
+       ]),
+      )
+      :TextField(
+       controller:controller,minLines:1,maxLines:5,
+       textInputAction:TextInputAction.send,
+       textDirection:Directionality.of(context),
+       style:const TextStyle(fontSize:14,height:1.25),
+       textAlignVertical:TextAlignVertical.center,
+       onSubmitted:(_)=>onSend(),
+       decoration:InputDecoration(
+        isDense:true,
+        hintText:t('اكتب رسالة…','Write a message…'),
+        hintStyle:const TextStyle(fontSize:13,height:1.25),
+        filled:true,fillColor:skin.partner.withValues(alpha:.94),
+        border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
+        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
+        focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),
+        contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+       ),
+      )),
+     if(!recording)IconButton(
+      constraints:const BoxConstraints.tightFor(width:40,height:42),
+      padding:EdgeInsets.zero,
+      onPressed:sending?null:()async{await _startRecording();refreshComposer((){});},
+      tooltip:t('تسجيل صوتي','Record audio'),
+      icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:21),
+     ),
      IconButton(
       constraints:const BoxConstraints.tightFor(width:42,height:42),
       padding:EdgeInsets.zero,
       visualDensity:VisualDensity.standard,
-      onPressed:onSend,
+      onPressed:sending?null:recording?()async{await _sendRecording();refreshComposer((){});}:onSend,
       style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),
       icon:const Icon(Icons.send_rounded,size:20),
       tooltip:t('إرسال','Send'),
      ),
     ]),
-   ));
+   )));
   }
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
