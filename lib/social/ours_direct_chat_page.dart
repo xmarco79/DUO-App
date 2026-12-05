@@ -3316,12 +3316,10 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   final choice=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF211B31),showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
    ListTile(leading:Icon(Icons.copy_rounded,color:skin.accent),title:Text(t('نسخ','Copy'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'copy')),
    ListTile(leading:Icon(Icons.push_pin_rounded,color:skin.accent),title:Text(row['pinned']==true?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'pin')),
-   ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
    if(type=='text')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
-   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف لديك','Delete for me'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
+   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف','Delete'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
   ])));
   if(choice=='copy'){await Clipboard.setData(ClipboardData(text:body));_notice(t('تم النسخ','Copied'));return;}
-  if(choice=='reply'){setState(()=>replyTo=row);return;}
   if(choice=='pin')await _togglePin(row);
   if(choice=='delete')await _delete(row);
   if(choice=='edit'){
@@ -3526,20 +3524,6 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       ]);
      })),
      OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
-     if(replyTo != null && !recording)
-      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
-       padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
-       child:Row(children:[
-        Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
-        const SizedBox(width:7),
-        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-         Text(t('الرد على رسالة','Replying to message'),style:TextStyle(color:skin.accent,fontSize:9,fontWeight:FontWeight.w800)),
-         const SizedBox(height:1),
-         Text((replyTo!['file_name'] ?? (replyTo!['message_type'] == 'image' ? t('صورة', 'Photo') : replyTo!['message_type'] == 'audio' ? t('رسالة صوتية', 'Voice message') : replyTo!['message_type'] == 'sticker' ? t('ملصق', 'Sticker') : replyTo!['body'] ?? '')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.9),fontSize:11,height:1.15)),
-        ])),
-        IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
-       ]),
-      )),
     SafeArea(
      top: false,
      child: Container(
