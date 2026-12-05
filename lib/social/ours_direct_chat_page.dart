@@ -2135,7 +2135,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                onTap:m['local_pending']==true?null:()=>_consumeTemporaryMedia(m['id'].toString()),
                borderRadius:BorderRadius.circular(16),
                child:ConstrainedBox(
-                constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+                constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                 child:ClipRRect(
                  borderRadius:BorderRadius.circular(16),
                  child:Stack(children:[
@@ -2155,7 +2155,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                ),
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
-               ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
+               ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
                 if(m['mime_type']?.toString().startsWith('video/')==true)
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
@@ -2168,11 +2168,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
-           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent)))
+           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent)))
           else if(isVideoMessage)FutureBuilder<String>(future:_signed(path),builder:(c,s){
            if(s.hasError)return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill_rounded,color:skin.accent,size:38),const SizedBox(height:5),Text(t('تشغيل الفيديو','Play video'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))]))));
            if(!s.hasData)return Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
-           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:230,maxHeight:300),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent)));
+           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent)));
           })
           else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
             GestureDetector(
@@ -2180,7 +2180,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              child:ClipRRect(
               borderRadius:BorderRadius.circular(18),
               child:ConstrainedBox(
-               constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+               constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                child:Image.file(
                 File(localImagePath),fit:BoxFit.contain,
                 errorBuilder:(_,__,___)=>Padding(padding:const EdgeInsets.all(18),child:Text(t('تعذر عرض الصورة','Could not load image'),style:TextStyle(color:skin.accent))),
@@ -2197,7 +2197,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
              child:ClipRRect(
               borderRadius:BorderRadius.circular(18),
               child:ConstrainedBox(
-               constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+               constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                child:Image.network(
                 url,fit:BoxFit.contain,
                 loadingBuilder:(context,child,progress){
@@ -2346,6 +2346,302 @@ class _OursAiPageState extends State<OursAiPage>{
    ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
    if(message['role']=='user')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
    ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف لديك','Delete for me'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
+  ])));
+  if(choice=='copy'){await Clipboard.setData(ClipboardData(text:message['content']??''));ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم النسخ','Copied'))));return;}
+  if(choice=='reply'){setState(()=>replyToMessage=Map<String,String>.from(message));return;}
+  if(choice=='delete'){setState(()=>messages.remove(message));await _persist();return;}
+  if(choice=='edit'){
+   final controller=TextEditingController(text:message['content']??'');
+   final edited=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('تعديل الرسالة','Edit message')),content:TextField(controller:controller,maxLines:5,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('حفظ','Save')))]));
+   controller.dispose();if(edited==null||edited.isEmpty)return;
+   setState(()=>message['content']=edited);await _persist();
+  }
+ }
+ Future<void> _send({String? preset,String task='chat'}) async{
+  final text=(preset??input.text).trim();if(text.isEmpty||sending)return;
+  final reply = replyToMessage;
+  setState(() {
+   sending = true;
+   messages.add({
+    'role': 'user',
+    'content': text,
+    'created_at': DateTime.now().toIso8601String(),
+    if (reply != null) 'reply_to': reply['content'] ?? '',
+    if (reply != null) 'reply_role': reply['role'] ?? 'assistant',
+   });
+   replyToMessage = null;
+  });
+  input.clear();_persist();_bottom();
+  try{
+   final ctx=includeContext?await _context():<Map<String,String>>[];
+   final history=(messages.length>12?messages.sublist(messages.length-12):messages).map((m)=>({
+    'role':m['role']??'user',
+    'content':((m['reply_to']?.isNotEmpty==true)?'Replying to: ${m['reply_to']}\\n\\n':'')+(m['content']??'')
+   })).toList();
+   final r=await db.functions.invoke('ours-ai',body:{'space_id':widget.spaceId,'task':task,'messages':history,'context':ctx});
+   final data=r.data is Map?Map<String,dynamic>.from(r.data):<String,dynamic>{};
+   if(r.status!=200){final e=data['error']?.toString()??'';if(e=='GEMINI_SETUP_REQUIRED')throw Exception(t('مفتاح الذكاء الاصطناعي غير مضبوط على الخادم.','AI provider key is not configured on the server.'));
+    if(e=='AI_LIMIT_REACHED')throw Exception(t('وصلنا لحد الاستخدام الحالي، حاول لاحقًا.','Usage limit reached. Try later.'));if(r.status==403)throw Exception(t('لا تملك صلاحية هذه المحادثة.','Conversation access denied.'));throw Exception(t('تعذر الاتصال بمساعد OURS.','Could not reach OURS AI.'));
+   }
+   final answer=data['answer']?.toString()??'';if(answer.isEmpty)throw Exception('Empty response');
+   if(mounted){messages.add({'role':'assistant','content':answer,'created_at':DateTime.now().toIso8601String()});await _persist();}_bottom();
+  }catch(e){
+   if(mounted){final raw=e.toString().toLowerCase();final friendly=raw.contains('socket')||raw.contains('network')||raw.contains('connection')||raw.contains('timeout')?t('تعذر الاتصال بمساعد OURS. تحقق من الإنترنت وحاول مجددًا.','Could not reach OURS AI. Check your connection and retry.'):raw.contains('limit')?t('وصلنا إلى حد الاستخدام الحالي. حاول لاحقًا.','Usage limit reached. Please try later.'):t('تعذر إكمال الطلب الآن. حاول مرة أخرى.','Could not complete the request. Please retry.');messages.add({'role':'assistant','content':friendly,'created_at':DateTime.now().toIso8601String()});await _persist();}_bottom();
+  }finally{if(mounted)setState(()=>sending=false);}
+ }
+ void _bottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(scroll.hasClients)scroll.animateTo(scroll.position.maxScrollExtent,duration:const Duration(milliseconds:220),curve:Curves.easeOut);});
+ String _time(String? value){final date=DateTime.tryParse(value??'')?.toLocal();return date==null?'':_oursMessageTimestamp(date,ar);}
+ String _dateLabel(DateTime date){final today=DateUtils.dateOnly(DateTime.now()),day=DateUtils.dateOnly(date);if(day==today)return t('اليوم','Today');if(day==today.subtract(const Duration(days:1)))return t('أمس','Yesterday');return _oursDate(day,ar);}
+ void _jumpToMessage(int index){if(!scroll.hasClients)return;scroll.animateTo((index*155.0).clamp(0.0,scroll.position.maxScrollExtent),duration:const Duration(milliseconds:320),curve:Curves.easeOutCubic);}
+ Future<void> _search()async{
+  final controller=TextEditingController();
+  final query=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('البحث في محادثة AI','Search AI chat')),content:TextField(controller:controller,autofocus:true,decoration:InputDecoration(hintText:t('اكتب كلمة للبحث','Search for a word'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('بحث','Search')))]));
+  controller.dispose();if(query==null||query.isEmpty)return;
+  final found=<int>[];for(var i=0;i<messages.length;i++){if((messages[i]['content']??'').toLowerCase().contains(query.toLowerCase()))found.add(i);}
+  if(!mounted)return;
+  await showModalBottomSheet<void>(context:context,backgroundColor:skin.bg,isScrollControlled:true,builder:(ctx)=>SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.6,child:ListView(children:found.reversed.map((i)=>ListTile(title:Text(messages[i]['content']??'',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white)),subtitle:Text(_time(messages[i]['created_at']),style:TextStyle(color:skin.accent)),onTap:(){Navigator.pop(ctx);_jumpToMessage(i);})).toList()))));
+ }
+
+ Future<void> _restore() async{try{final p=await SharedPreferences.getInstance();final raw=p.getString('ours_ai_history_'+db.auth.currentUser!.id);if(raw!=null){final decoded=(jsonDecode(raw) as List).map((e)=>Map<String,String>.from(e)).toList();if(mounted)setState(()=>messages.addAll(decoded));}}catch(_){} }
+ Future<void> _persist() async{try{final p=await SharedPreferences.getInstance();await p.setString('ours_ai_history_'+db.auth.currentUser!.id,jsonEncode(messages.take(100).toList()));}catch(_){} }
+ @override void dispose(){input.dispose();scroll.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,5,10,8),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))),elevation:0,scrolledUnderElevation:0,toolbarHeight:76,centerTitle:false,titleSpacing:0,surfaceTintColor:Colors.transparent,leadingWidth:48,leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),title:Row(mainAxisSize:MainAxisSize.min,children:[Container(width:40,height:40,decoration:BoxDecoration(color:skin.partner,border:Border.all(color:skin.accent.withValues(alpha:.35)),shape:BoxShape.circle),child:Icon(Icons.auto_awesome_rounded,color:skin.accent,size:20)),const SizedBox(width:9),Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('OURS AI',style:TextStyle(color:skin.accent,letterSpacing:1.3,fontWeight:FontWeight.w800,fontSize:14)),Text(t('مساعدك الذكي','Your private assistant'),style:TextStyle(color:skin.accent.withValues(alpha:.75),fontSize:10))])]),actions:[
+  _oursHeaderCircleButton(icon:Icons.search,accent:skin.accent,onPressed:_search),
+  _oursHeaderCircleButton(icon:Icons.palette_outlined,accent:skin.accent,onPressed:_chooseTheme),
+  _oursHeaderCircleButton(icon:Icons.wallpaper_outlined,accent:skin.accent,onPressed:_chooseWallpaper)
+ ]),
+  body:Stack(children:[
+   if(wallpaperPath==null)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_ChatAtmospherePainter(skin)))),
+   if(wallpaperPath!=null)Positioned.fill(child:IgnorePointer(child:ClipRect(child:Transform.translate(offset:Offset(wallpaperOffsetX,wallpaperOffsetY),child:Transform.rotate(angle:wallpaperRotation,child:Transform.scale(scale:wallpaperZoom,child:Opacity(opacity:(.55+wallpaperOpacity).clamp(.55,1.0),child:Image.file(File(wallpaperPath!),fit:BoxFit.cover,errorBuilder:(_,__,___)=>CustomPaint(painter:_ChatAtmospherePainter(skin)))))))))),
+   if(wallpaperPath!=null)Positioned.fill(child:IgnorePointer(child:ColoredBox(color:skin.bg.withValues(alpha:wallpaperDim)))),
+    Positioned.fill(child:IgnorePointer(child:_oursAtmosphereDepth(skin))),
+   SafeArea(child:Column(children:[
+    Container(margin:const EdgeInsets.fromLTRB(12,8,12,4),padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(15)),child:Row(children:[Icon(Icons.lock_outline_rounded,color:skin.accent,size:19),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('سياق المحادثة','Chat context'),style:const TextStyle(fontWeight:FontWeight.w700,fontSize:12,color:Colors.white)),Text(t('اختياري · مغلق افتراضيًا','Optional · off by default'),style:TextStyle(color:skin.accent,fontSize:10))])),Switch(value:includeContext,onChanged:(v)=>setState(()=>includeContext=v),activeColor:skin.accent)])),
+    SizedBox(height:40,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(mainAxisSize:MainAxisSize.min,children:[
+     ActionChip(label:Text(t('أفكار لنا','Ideas for us')),onPressed:sending?null:()=>_send(preset:t('اقترح أنشطة مناسبة لشخصين.','Suggest activities for two people.'),task:'ideas')),
+     ActionChip(label:Text(t('تلخيص المحادثة','Summarize chat')),onPressed:sending||!includeContext?null:()=>_send(preset:t('لخّص آخر محادثاتنا.','Summarize our recent chat.'),task:'summary')),
+     ActionChip(label:Text(t('خطط وأهداف','Plans')),onPressed:sending?null:()=>_send(preset:t('ساعدني أضع خطة عملية لأهدافي مع خطوات صغيرة قابلة للتنفيذ.','Help me create a practical plan with small actionable steps.'),task:'organize')),
+     ActionChip(label:Text(t('مساعدة دراسية','Study help')),onPressed:sending?null:()=>_send(preset:t('ساعدني أذاكر موضوعًا بطريقة مبسطة مع أسئلة تدريبية.','Help me study a topic simply with practice questions.'),task:'study')),
+     ActionChip(label:Text(t('أفكار إبداعية','Brainstorm')),onPressed:sending?null:()=>_send(preset:t('اعطني أفكارًا إبداعية ومختلفة لمشاريع وأنشطة ممتعة.','Give me creative and unusual project and activity ideas.'),task:'brainstorm')),
+     ActionChip(label:Text(t('فضفضة وكتابة','Journal')),onPressed:sending?null:()=>_send(preset:t('ساعدني أرتب أفكاري وأكتب ما أشعر به بطريقة واضحة.','Help me organize my thoughts and journal clearly.'),task:'journal'))
+    ]))),
+    Padding(padding:const EdgeInsets.all(10),child:Text(t('قد تتم معالجة سؤالك عبر مزوّد ذكاء اصطناعي خارجي. لا تفعّل سياق المحادثة إلا إذا رغبت بإرسال الرسائل الأخيرة.','Your prompt may be processed by an external AI provider. Enable chat context only if you want recent messages shared.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10))),
+    Divider(color:skin.accent.withValues(alpha:.2)),
+    Expanded(child:ListView.builder(controller:scroll,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(c,i){
+     final m=messages[i],mine=m['role']=='user',date=DateTime.tryParse(m['created_at']??'')?.toLocal(),previous=i>0?DateTime.tryParse(messages[i-1]['created_at']??'')?.toLocal():null;
+     final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
+     final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous)>const Duration(minutes:5);
+     final aiReplySwipeSign=mine?(Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0):(Directionality.of(c)==ui.TextDirection.rtl?-1.0:1.0);
+     return Column(children:[
+      if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_dateLabel(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
+      if(showTimeGap)_oursTimeGapPill(_time(m['created_at']),skin,vertical:8),
+      Align(
+       alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+         if (m['reply_to']?.isNotEmpty == true)
+          Container(
+           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+           margin: const EdgeInsets.only(bottom: 5),
+           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+           decoration: BoxDecoration(color: skin.partner.withValues(alpha: .82), borderRadius: BorderRadius.circular(13), border: Border.all(color: skin.accent.withValues(alpha: .30), width: .8)),
+           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(t('الرسالة الأصلية', 'Original message'), style: TextStyle(color: skin.accent, fontSize: 9, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(m['reply_to']!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .86), fontSize: 11)),
+           ]),
+          ),
+         Stack(
+          clipBehavior: Clip.none,
+          children: [
+           GestureDetector(
+            onLongPress: () => _aiMessageActions(m),
+            onHorizontalDragEnd: (details) {
+             final velocity=(details.primaryVelocity??0)*aiReplySwipeSign;
+             if(velocity>350)setState(()=>replyToMessage=Map<String,String>.from(m));
+            },
+            child: _OursUnifiedMessageSurface(
+             skin: skin,
+             isMine: mine,
+             child: Text(m['content'] ?? '', textAlign: TextAlign.start, textDirection: _oursMessageTextDirection((m['content'] ?? '').toString(), Directionality.of(context)), style: const TextStyle(height: 1.32, fontSize: 14.5, color: Colors.white)),
+            ),
+           ),
+           if (sending && mine && i == messages.length - 1)
+            PositionedDirectional(start:-16,top:0,bottom:0,child:Center(child:SizedBox(width:11,height:11,child:CircularProgressIndicator(strokeWidth:1.6,color:skin.accent)))),
+          ],
+         ),
+        ],
+       ),
+      )
+     ]);
+    })),
+    
+    SafeArea(top:false,child:Container(
+     margin:const EdgeInsets.fromLTRB(10,5,10,8),
+     padding:const EdgeInsets.fromLTRB(9,10,9,9),
+     decoration:_oursGlassPanelDecoration(skin),
+     child:Column(mainAxisSize:MainAxisSize.min,children:[
+      OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
+      if(replyToMessage!=null)
+       Padding(padding:const EdgeInsets.fromLTRB(4,0,4,5),child:Row(children:[
+        Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
+        const SizedBox(width:7),
+        Expanded(child:Container(padding:const EdgeInsetsDirectional.fromSTEB(9,3,3,3),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.72),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
+         Expanded(child:Text(replyToMessage!['content']??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:skin.accent,fontSize:11,height:1.15))),
+         IconButton(constraints:const BoxConstraints.tightFor(width:26,height:26),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyToMessage=null),icon:Icon(Icons.close,color:skin.accent,size:14)),
+        ])))
+       ])),
+      Row(children:[
+      Expanded(child:TextField(controller:input,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(isDense:true,hintText:t('اسأل OURS AI…','Ask OURS AI…'),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
+      const SizedBox(width:5),IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),onPressed:sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:sending?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_rounded))
+      ])
+     ])))
+   ]))
+  ]));
+}
+
+class _DirectAudioBubble extends StatefulWidget{
+ final String path;final _ChatSkin skin;final Future<String> Function(String) signed;final Future<File?> Function(String) cache;final bool ar;
+ const _DirectAudioBubble({required this.path,required this.skin,required this.signed,required this.cache,required this.ar});
+ @override State<_DirectAudioBubble> createState()=>_DirectAudioBubbleState();
+}
+class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
+ final player=AudioPlayer();bool loading=false,sourceReady=false;Duration totalDuration=Duration.zero;String? cachedSourcePath;
+ String _time(Duration d)=>'${d.inMinutes.toString().padLeft(2,'0')}:${(d.inSeconds%60).toString().padLeft(2,'0')}';
+ @override void initState(){super.initState();player.onDurationChanged.listen((duration){if(mounted&&duration>Duration.zero)setState(()=>totalDuration=duration);});_prepareSource();}
+ Future<bool> _prepareSource() async{
+  try{
+   final cached=await widget.cache(widget.path);
+   if(cached!=null){
+    cachedSourcePath=cached.path;
+    await player.setSource(DeviceFileSource(cached.path));
+   }else{
+    final url=await widget.signed(widget.path);
+    await player.setSource(UrlSource(url));
+   }
+   var duration=await player.getDuration();
+   if(duration==null||duration==Duration.zero){await Future<void>.delayed(const Duration(milliseconds:250));duration=await player.getDuration();}
+   if(mounted&&duration!=null&&duration>Duration.zero)setState(()=>totalDuration=duration!);
+   sourceReady=true;return true;
+  }catch(_){sourceReady=false;return false;}
+ }
+ Future<void> _toggle() async{
+  if(player.state==PlayerState.playing){await player.pause();return;}
+  if(loading)return;
+  setState(()=>loading=true);
+  try{
+   if(!sourceReady)await _prepareSource();
+   if(player.state==PlayerState.paused){
+    await player.resume();
+   }else{
+    // Starting from stopped/completed must call play with a fresh source;
+    // resume() only resumes a paused player and can silently do nothing otherwise.
+    await player.stop();
+    if(cachedSourcePath!=null){
+     await player.play(DeviceFileSource(cachedSourcePath!));
+    }else{
+     final freshUrl=await widget.signed(widget.path);
+     await player.play(UrlSource(freshUrl));
+    }
+    sourceReady=true;
+   }
+  }catch(_){sourceReady=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.ar?'تعذر تشغيل الصوت، تحقق من الاتصال':'Audio could not play')));}
+  finally{if(mounted)setState(()=>loading=false);}
+ }
+ @override void didUpdateWidget(covariant _DirectAudioBubble oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.path!=widget.path){sourceReady=false;cachedSourcePath=null;totalDuration=Duration.zero;unawaited(() async {await player.stop();await _prepareSource();}());}}
+ @override void dispose(){player.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>StreamBuilder<PlayerState>(
+  stream:player.onPlayerStateChanged,initialData:player.state,builder:(c,state){
+   final playing=state.data==PlayerState.playing;
+   return SizedBox(width:194,child:Row(mainAxisSize:MainAxisSize.min,children:[
+    StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,d){
+     final streamedDuration=d.data??Duration.zero;
+     final duration=streamedDuration>Duration.zero?streamedDuration:totalDuration;
+     return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,p){
+      final position=p.data??Duration.zero;
+      return Text(_time(playing?position:duration),style:TextStyle(color:widget.skin.accent,fontSize:9,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()]));
+     });
+    }),
+    const SizedBox(width:7),
+    Expanded(child:StreamBuilder<Duration>(stream:player.onDurationChanged,initialData:Duration.zero,builder:(c,d){
+     final streamedDuration=d.data??Duration.zero;
+     final duration=streamedDuration>Duration.zero?streamedDuration:totalDuration;
+     return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,p){
+      final position=p.data??Duration.zero;
+      final progress=duration.inMilliseconds==0?0.0:(position.inMilliseconds/duration.inMilliseconds).clamp(0.0,1.0);
+      return LayoutBuilder(builder:(ctx,limits)=>GestureDetector(behavior:HitTestBehavior.opaque,onTapDown:(e){final x=(e.localPosition.dx/limits.maxWidth).clamp(0.0,1.0);if(duration>Duration.zero)player.seek(Duration(milliseconds:(duration.inMilliseconds*x).round()));},child:SizedBox(height:20,width:limits.maxWidth,child:CustomPaint(painter:_VoiceWavePainter(widget.skin.accent,progress)))));
+     });
+    })),
+    const SizedBox(width:7),
+    Material(color:widget.skin.accent.withValues(alpha:.14),shape:CircleBorder(side:BorderSide(color:widget.skin.accent.withValues(alpha:.30),width:.8)),child:InkWell(customBorder:const CircleBorder(),onTap:loading?null:_toggle,child:SizedBox(width:31,height:31,child:Center(child:loading?SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:1.7,color:widget.skin.accent)):Icon(playing?Icons.pause_rounded:Icons.play_arrow_rounded,color:widget.skin.accent,size:19))))),
+   ]));
+  },
+ );
+}
+
+class _VoiceWavePainter extends CustomPainter{
+ final Color accent;final double progress;const _VoiceWavePainter(this.accent,this.progress);
+ @override void paint(Canvas canvas,Size size){
+  const count=30;const gap=1.65;
+  final barWidth=(size.width-gap*(count-1))/count;
+  for(var i=0;i<count;i++){
+   final value=(math.sin(i*.67).abs()*.48+math.cos(i*.23).abs()*.38+(i%7)*.025).clamp(.16,.94);
+   final h=size.height*value;
+   final rect=Rect.fromLTWH(i*(barWidth+gap),(size.height-h)/2,barWidth,h);
+   canvas.drawRRect(
+    RRect.fromRectAndRadius(rect, Radius.circular(barWidth)),
+    Paint()..color = (i / count < progress ? accent : accent.withValues(alpha: .30)),
+   );
+  }
+ }
+ @override bool shouldRepaint(covariant _VoiceWavePainter old)=>old.progress!=progress||old.accent!=accent;
+}
+
+class OursAiPage extends StatefulWidget{
+ final String spaceId;const OursAiPage({super.key,required this.spaceId});
+ @override State<OursAiPage> createState()=>_OursAiPageState();
+}
+class _OursAiPageState extends State<OursAiPage>{
+ final db=Supabase.instance.client,input=TextEditingController(),scroll=ScrollController();
+ final messages=<Map<String,String>>[];
+ Map<String,String>? replyToMessage;
+ bool sending=false,includeContext=false;String? wallpaperPath;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
+ bool get ar=>Localizations.localeOf(context).languageCode=='ar';String t(String a,String e)=>ar?a:e;
+ @override void initState(){super.initState();_restore();_loadAppearance();}
+ Future<void> _loadAppearance()async{
+  final p=await SharedPreferences.getInstance(),id=_normalizeOursSkinId(p.getString('ours_ai_skin')??'ours');
+  final found=_skins.where((x)=>x.id==id);
+  if(mounted)setState((){skin=found.isEmpty?_skins.first:found.first;wallpaperPath=p.getString('ours_ai_wallpaper');wallpaperOpacity=p.getDouble('ours_ai_wallpaper_opacity')??.22;wallpaperZoom=p.getDouble('ours_ai_wallpaper_zoom')??1;wallpaperRotation=p.getDouble('ours_ai_wallpaper_rotation')??0;wallpaperDim=p.getDouble('ours_ai_wallpaper_dim')??.55;wallpaperOffsetX=p.getDouble('ours_ai_wallpaper_offset_x')??0;wallpaperOffsetY=p.getDouble('ours_ai_wallpaper_offset_y')??0;});
+ }
+ Future<void> _chooseTheme()async{
+  final selected=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF100D1B),showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(14,8,14,18),child:Column(mainAxisSize:MainAxisSize.min,children:[
+   Row(children:[Icon(Icons.palette_rounded,color:skin.accent,size:24),const SizedBox(width:9),Expanded(child:Text(t('أجواء OURS','OURS atmospheres'),style:TextStyle(color:skin.accent,fontSize:19,fontWeight:FontWeight.w900))),Text(t('اختر مزاجك','Choose your mood'),style:const TextStyle(color:_lavender,fontSize:10))]),
+   const SizedBox(height:12),Container(width:double.infinity,padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:skin.bg,borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.mine,skin.partner,skin.accent.withValues(alpha:.5)]),borderRadius:BorderRadius.circular(14)),child:Icon(Icons.chat_bubble_rounded,color:skin.accent)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('معاينة الثيم الحالي','Current theme preview'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),Text(ar?skin.ar:skin.en,style:const TextStyle(color:Colors.white,fontSize:12))]))])),
+   const SizedBox(height:10),Flexible(child:GridView.builder(shrinkWrap:true,physics:const BouncingScrollPhysics(),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.55),itemCount:_skins.length,itemBuilder:(ctx,i){final x=_skins[i];final active=x.id==skin.id;return InkWell(onTap:()=>Navigator.pop(ctx,x.id),borderRadius:BorderRadius.circular(18),child:Container(clipBehavior:Clip.antiAlias,padding:const EdgeInsets.all(10),decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:active?x.accent:Colors.white.withValues(alpha:.14),width:active?2:1)),child:Stack(children:[Positioned.fill(child:CustomPaint(painter:_ChatAtmospherePainter(x))),Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.12),Colors.transparent,Colors.black.withValues(alpha:.42)])))),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:9,height:9,decoration:BoxDecoration(color:x.accent,shape:BoxShape.circle)),const Spacer(),if(active)Icon(Icons.check_circle_rounded,color:x.accent,size:17)]),const Spacer(),Row(children:[Container(width:23,height:12,decoration:BoxDecoration(color:x.mine,borderRadius:BorderRadius.circular(8))),const SizedBox(width:4),Container(width:20,height:12,decoration:BoxDecoration(color:x.partner,borderRadius:BorderRadius.circular(8))),const Spacer(),Icon(Icons.auto_awesome_rounded,color:x.accent,size:15)]),const SizedBox(height:5),Text(ar?x.ar:x.en,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:11))])])));})),const SizedBox(height:6),Text(t('ألوان وخلفيات مصممة لكل مزاج','A distinct palette and atmosphere for every mood'),style:const TextStyle(color:_lavender,fontSize:10))
+  ]))));
+  if(selected==null)return;final p=await SharedPreferences.getInstance();await p.setString('ours_ai_skin',selected);
+  if(mounted)setState(()=>skin=_skins.firstWhere((x)=>x.id==selected,orElse:()=>_skins.first));
+ }
+ Future<void> _chooseWallpaper()async{
+  final result=await _openOursWallpaperStudio(context:context,skin:skin,t:t,currentPath:wallpaperPath,preferenceKey:'ours_ai_wallpaper',filePrefix:'ours_ai',currentOpacity:wallpaperOpacity,currentZoom:wallpaperZoom,currentRotation:wallpaperRotation,currentDim:wallpaperDim,currentOffsetX:wallpaperOffsetX,currentOffsetY:wallpaperOffsetY,previewMessages:[{'sender_id':db.auth.currentUser!.id,'message_type':'text','body':t('مرحبًا، كيف أقدر أساعدك؟','Hello, how can I help?')},{'sender_id':'ours-ai','message_type':'text','body':t('هذه معاينة لمحادثة OURS AI','Preview of OURS AI chat')}],currentUserId:db.auth.currentUser!.id,partnerName:'OURS AI');
+  if(result==null)return;
+  if(mounted)setState((){
+   wallpaperPath=result['path'] as String?;
+   wallpaperOpacity=(result['opacity'] as num).toDouble();wallpaperZoom=(result['zoom'] as num).toDouble();wallpaperRotation=(result['rotation'] as num).toDouble();wallpaperDim=(result['dim'] as num).toDouble();wallpaperOffsetX=(result['offset_x'] as num).toDouble();wallpaperOffsetY=(result['offset_y'] as num).toDouble();
+  });
+ }
+ Future<List<Map<String,String>>> _context() async{
+  final rows=await db.from('duo_messages').select('body,sender_id').eq('space_id',widget.spaceId).eq('message_type','text').isFilter('deleted_at',null).order('created_at',ascending:false).limit(20);
+  return List<Map<String,dynamic>>.from(rows).reversed.map((r)=>{'sender':r['sender_id']==db.auth.currentUser!.id?(ar?'أنا':'Me'):(ar?'الشريك':'Partner'),'text':r['body'].toString()}).toList();
+ }
+ Future<void> _aiMessageActions(Map<String,String> message)async{
+  final choice=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF211B31),showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   ListTile(leading:Icon(Icons.copy_rounded,color:skin.accent),title:Text(t('نسخ','Copy'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'copy')),
+   ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
+   if(message['role']=='user')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
+   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف','Delete'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
   ])));
   if(choice=='copy'){await Clipboard.setData(ClipboardData(text:message['content']??''));ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم النسخ','Copied'))));return;}
   if(choice=='reply'){setState(()=>replyToMessage=Map<String,String>.from(message));return;}
@@ -3142,7 +3438,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                       child:type=='sticker'
                        ? Image.file(File(localPath),width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                        : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                          constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+                          constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                           child:Image.file(File(localPath),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
                          )),
                      )
@@ -3154,7 +3450,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                           child:type=='sticker'
                            ? Image.network(s.data!,width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                            : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                              constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+                              constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                               child:Image.network(s.data!,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
                              )),
                          )
@@ -3165,7 +3461,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    ? GestureDetector(
                       onTap:()=>_playSelfVideo(localPath),
                       child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                       constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+                       constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                        child:_LibraryVideoPreview(url:'',file:File(localPath),accent:skin.accent),
                       )),
                      )
@@ -3175,7 +3471,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                        ? InkWell(onTap:()=>_playSelfVideo(body),child:Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Text(t('تعذر تحميل المعاينة · اضغط للتشغيل','Preview unavailable · tap to play'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))))
                        : s.hasData
                         ? GestureDetector(onTap:()=>_playSelfVideo(body),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
-                           constraints:const BoxConstraints(maxWidth:230,maxHeight:300),
+                           constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                            child:_LibraryVideoPreview(url:s.data!,accent:skin.accent),
                           )))
                         : SizedBox(width:160,height:96,child:Center(child:CircularProgressIndicator(color:skin.accent))),
