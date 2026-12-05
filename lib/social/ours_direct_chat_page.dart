@@ -3299,7 +3299,6 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
     Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:isLocal?Image.file(local,fit:BoxFit.contain):Image.network(url!,fit:BoxFit.contain)))),
     Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:skin.partner,border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.18)))),child:SafeArea(top:false,child:Row(children:[
      Expanded(child:Text(t('صورة محفوظة في مراسلة نفسك','Saved message image'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-     if(row.isNotEmpty)FilledButton.icon(onPressed:(){Navigator.pop(ctx);if(mounted)setState(()=>replyTo=row);},style:FilledButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.reply_rounded,size:18),label:Text(t('رد مباشر','Reply'))),
     ]))),
    ]))));
   }catch(_){_notice(t('تعذر فتح الصورة','Could not open image'));}
