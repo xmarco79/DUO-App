@@ -2478,12 +2478,7 @@ class _OursAiPageState extends State<OursAiPage>{
      ]);
     })),
     
-    SafeArea(top:false,child:Container(
-     margin:const EdgeInsets.fromLTRB(10,5,10,8),
-     padding:const EdgeInsets.fromLTRB(9,10,9,9),
-     decoration:_oursGlassPanelDecoration(skin),
-     child:Column(mainAxisSize:MainAxisSize.min,children:[
-      OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
+    OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
       if(replyToMessage!=null)
        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,5),child:Row(children:[
         Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
@@ -2493,6 +2488,11 @@ class _OursAiPageState extends State<OursAiPage>{
          IconButton(constraints:const BoxConstraints.tightFor(width:26,height:26),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyToMessage=null),icon:Icon(Icons.close,color:skin.accent,size:14)),
         ])))
        ])),
+    SafeArea(top:false,child:Container(
+     margin:const EdgeInsets.fromLTRB(10,5,10,8),
+     padding:const EdgeInsets.fromLTRB(9,10,9,9),
+     decoration:_oursGlassPanelDecoration(skin),
+     child:Column(mainAxisSize:MainAxisSize.min,children:[
       Row(children:[
       Expanded(child:TextField(controller:input,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(isDense:true,hintText:t('اسأل OURS AI…','Ask OURS AI…'),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
       const SizedBox(width:5),IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),onPressed:sending?null:()=>_send(),style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:sending?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_rounded))
