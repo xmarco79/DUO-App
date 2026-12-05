@@ -1855,6 +1855,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  }
  Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
    return StatefulBuilder(builder:(composerContext,refreshComposer)=>SafeArea(top:false,child:Container(
+    // The media viewer uses the same compact composer language as the chat,
+    // intentionally omitting the attachment (+) action.
     margin:const EdgeInsets.fromLTRB(10,5,10,8),
     padding:const EdgeInsets.fromLTRB(9,10,9,9),
     decoration:_oursGlassPanelDecoration(skin),
@@ -2498,7 +2500,8 @@ class _OursAiPageState extends State<OursAiPage>{
      ]);
     })),
     
-    OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
+    // Keep the music player as its own chat-level row, never inside the reply/composer surface.
+    Padding(padding:const EdgeInsets.fromLTRB(0,4,0,7),child:OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78))),
       if(replyToMessage!=null)
        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,5),child:Row(children:[
         Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
