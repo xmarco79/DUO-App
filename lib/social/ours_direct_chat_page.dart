@@ -1605,8 +1605,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final safeTop=media.padding.top;
   final safeBottom=media.padding.bottom;
   final availableHeight=screen.height-safeTop-safeBottom;
-  final width=math.min(screen.width-16,330.0).toDouble();
-  final menuWidth=math.min(screen.width-16,218.0).toDouble();
+  final width=math.min(screen.width-24,300.0).toDouble();
+  final menuWidth=math.min(screen.width-24,198.0).toDouble();
   final messageId=message['id'].toString();
   final sentAt=DateTime.tryParse(message['created_at']?.toString()??'')?.toLocal();
   final actionItems=<Map<String,dynamic>>[
@@ -1641,9 +1641,10 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final menuTop=anchorTop+anchor.size.height+6;
   final isRtl=Directionality.of(context)==ui.TextDirection.rtl;
   final placeRight=mine==isRtl;
-  final reactionLeft=placeRight
-   ?(origin.dx+anchor.size.width-width).clamp(8.0,screen.width-width-8).toDouble()
-   :origin.dx.clamp(8.0,screen.width-width-8).toDouble();
+  // Center the reaction strip over the selected bubble; keep the narrower
+  // action list edge-aligned to the same side for a clean vertical grouping.
+  final reactionLeft=(origin.dx+(anchor.size.width-width)/2)
+   .clamp(8.0,screen.width-width-8).toDouble();
   final menuLeft=placeRight
    ?(origin.dx+anchor.size.width-menuWidth).clamp(8.0,screen.width-menuWidth-8).toDouble()
    :origin.dx.clamp(8.0,screen.width-menuWidth-8).toDouble();
