@@ -2365,7 +2365,7 @@ class _OursAiPageState extends State<OursAiPage>{
    ListTile(leading:Icon(Icons.copy_rounded,color:skin.accent),title:Text(t('نسخ','Copy'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'copy')),
    ListTile(leading:Icon(Icons.reply_rounded,color:skin.accent),title:Text(t('رد','Reply'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'reply')),
    if(message['role']=='user')ListTile(leading:Icon(Icons.edit_rounded,color:skin.accent),title:Text(t('تعديل','Edit'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'edit')),
-   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف لديك','Delete for me'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
+   ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.redAccent),title:Text(t('حذف','Delete'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,'delete'))
   ])));
   if(choice=='copy'){await Clipboard.setData(ClipboardData(text:message['content']??''));ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم النسخ','Copied'))));return;}
   if(choice=='reply'){setState(()=>replyToMessage=Map<String,String>.from(message));return;}
@@ -3387,7 +3387,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
       final previous=i>0?DateTime.tryParse(rows[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=date!=null&&(previous==null||DateUtils.dateOnly(date)!=DateUtils.dateOnly(previous));
       final showTimeGap=date!=null&&previous!=null&&!showDate&&date.difference(previous).abs()>const Duration(minutes:5);
-      final selfReplySwipeSign=Directionality.of(c)==ui.TextDirection.rtl?1.0:-1.0;
+
       return Column(children:[
        if(showDate)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14)),child:Text(_selfDate(date),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700)))),
        if(showTimeGap)_oursTimeGapPill(_selfTime(row['created_at']),skin,vertical:8),
@@ -3402,10 +3402,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
            children: [
             GestureDetector(
              onLongPress: () => _noteActions(row),
-             onHorizontalDragEnd: (details) {
-              final velocity=(details.primaryVelocity??0)*selfReplySwipeSign;
-              if(velocity>350)setState(()=>replyTo=row);
-             },
+
              child: _OursUnifiedMessageSurface(
               skin: skin,
               isMine: true,
