@@ -3397,40 +3397,6 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
          mainAxisSize: MainAxisSize.min,
          crossAxisAlignment: CrossAxisAlignment.end,
          children: [
-          if (row['reply_to'] != null && rows.any((r) => r['id'].toString() == row['reply_to'].toString()))
-           Builder(builder: (ctx) {
-            final original = rows.firstWhere((r) => r['id'].toString() == row['reply_to'].toString());
-            final originalType = (original['message_type'] ?? 'text').toString();
-            final originalPreview = original['file_name']?.toString().isNotEmpty == true
-             ? original['file_name'].toString()
-             : originalType == 'image' ? t('صورة', 'Photo')
-             : originalType == 'audio' ? t('رسالة صوتية', 'Voice message')
-             : originalType == 'sticker' ? t('ملصق', 'Sticker')
-             : (original['body'] ?? '').toString();
-            return InkWell(
-             onTap: () => _jumpSelfMessage(original['id'].toString()),
-             borderRadius: BorderRadius.circular(12),
-             child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
-              margin: const EdgeInsets.only(bottom: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-               color: skin.partner.withValues(alpha: .82),
-               borderRadius: BorderRadius.circular(13),
-               border: Border.all(color: skin.accent.withValues(alpha: .30), width: .8),
-              ),
-              child: Column(
-               crossAxisAlignment: CrossAxisAlignment.start,
-               mainAxisSize: MainAxisSize.min,
-               children: [
-                Text(t('الرسالة الأصلية', 'Original message'), style: TextStyle(color: skin.accent, fontSize: 9, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text(originalPreview, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .86), fontSize: 11)),
-               ],
-              ),
-             ),
-            );
-           }),
           Stack(
            clipBehavior: Clip.none,
            children: [
