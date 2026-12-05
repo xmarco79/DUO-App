@@ -2141,8 +2141,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
-          else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
+          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:96,height:96,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:96,height:96,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
             ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
              ?Container(
@@ -3416,7 +3416,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                    ? GestureDetector(
                       onTap:()=>_openSelfImage(localPath),
                       child:type=='sticker'
-                       ? Image.file(File(localPath),width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                       ? Image.file(File(localPath),width:96,height:96,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                        : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
                           constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                           child:Image.file(File(localPath),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
@@ -3428,7 +3428,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                        ? GestureDetector(
                           onTap:()=>_openSelfImage(body),
                           child:type=='sticker'
-                           ? Image.network(s.data!,width:120,height:120,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
+                           ? Image.network(s.data!,width:96,height:96,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38))
                            : ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
                               constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
                               child:Image.network(s.data!,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:38)),
