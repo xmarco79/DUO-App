@@ -774,8 +774,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                           ),
                           child: Icon(active && playing ? Icons.equalizer_rounded : Icons.music_note_rounded, color: _mg),
                         ),
-                        title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: active ? _mg : Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                        title: _OursMarqueeText(track['name']?.toString() ?? '', style: TextStyle(color: active ? _mg : Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                         subtitle: Text([
                           if ((track['artist']?.toString() ?? '').isNotEmpty) track['artist'],
                           if ((track['album']?.toString() ?? '').isNotEmpty) track['album'],
@@ -858,8 +857,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('يعمل الآن', 'NOW PLAYING'), style: const TextStyle(color: _mg, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
             const SizedBox(height: 4),
-            Text(selected?['name']?.toString() ?? t('اختر مقطعًا من مكتبتك', 'Choose a track from your library'),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            _OursMarqueeText(selected?['name']?.toString() ?? t('اختر مقطعًا من مكتبتك', 'Choose a track from your library'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
             Text(selected?['artist']?.toString().isNotEmpty == true ? selected!['artist'].toString() : t('OURS PLAYER', 'OURS PLAYER'),
               style: const TextStyle(color: _ml, fontSize: 10)),
           ])),
@@ -899,5 +897,68 @@ class _OursMusicPageState extends State<OursMusicPage> {
         ]),
       ]),
     );
+  }
+}
+
+
+class _OursMarqueeText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  const _OursMarqueeText(this.text, {required this.style});
+
+  @override
+  State<_OursMarqueeText> createState() => _OursMarqueeTextState();
+}
+
+class _OursMarqueeTextState extends State<_OursMarqueeText>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: widget.text, style: widget.style),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+      )..layout();
+      final overflow = painter.width - constraints.maxWidth;
+      if (overflow <= 2) {
+        return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: widget.style);
+      }
+      return ClipRect(
+        child: SizedBox(
+          height: painter.height + 3,
+          child: AnimatedBuilder(
+            animation: _controller,
+            child: Text(widget.text, maxLines: 1, softWrap: false,
+                style: widget.style),
+            builder: (context, child) => Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Transform.translate(
+                offset: Offset(-overflow * _controller.value, 0),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
