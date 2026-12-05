@@ -1871,13 +1871,17 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      ),
      Expanded(child:recording
       ?Container(
-       padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+       padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),
        decoration:BoxDecoration(color:skin.partner.withValues(alpha:.94),borderRadius:BorderRadius.circular(21),border:Border.all(color:skin.accent.withValues(alpha:.18))),
-       child:Row(children:[
-        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:20),
-        const SizedBox(width:8),
-        Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-        Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:13,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])),
+       child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Row(children:[
+         Container(width:9,height:9,decoration:const BoxDecoration(color:Colors.redAccent,shape:BoxShape.circle)),
+         const SizedBox(width:8),
+         Expanded(child:Text(t('تسجيل صوتي','Audio recording'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
+         Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:13,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])),
+        ]),
+        const SizedBox(height:7),
+        ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:null,minHeight:3,backgroundColor:skin.accent.withValues(alpha:.18),color:Colors.redAccent)),
        ]),
       )
       :TextField(
