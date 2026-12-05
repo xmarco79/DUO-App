@@ -1045,7 +1045,7 @@ class _ChatPageState extends State<ChatPage> {
             Positioned(top:4,right:4,child:IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:gold))),
           ]),
         )),
-        child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(local,width:220,fit:BoxFit.cover)),
+        child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(local,width:178,fit:BoxFit.cover)),
       );
     }
     return FutureBuilder<String>(
@@ -1056,7 +1056,7 @@ class _ChatPageState extends State<ChatPage> {
         return GestureDetector(
           onTap:()=>showImagePreview(snapshot.data!),
           child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(
-            snapshot.data!,width:220,fit:BoxFit.cover,
+            snapshot.data!,width:178,fit:BoxFit.cover,
             errorBuilder:(_,__,___)=>const SizedBox(width:190,height:100,child:Center(child:Text('تعذر عرض الصورة',style:TextStyle(color:lavender)))),
           )),
         );
