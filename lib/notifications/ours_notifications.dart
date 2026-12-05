@@ -84,6 +84,8 @@ class _OursNotificationBellState extends State<OursNotificationBell> {
   Widget build(BuildContext context) {
     if (widget.spaceId == null) return const SizedBox.shrink();
     return IconButton(
+      constraints: const BoxConstraints.tightFor(width: 43, height: 43),
+      padding: EdgeInsets.zero,
       tooltip: _notificationText(context, 'الإشعارات', 'Notifications'),
       onPressed: () async {
         await Navigator.push(context, MaterialPageRoute(
