@@ -1623,11 +1623,14 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(anchor==null||!anchor.hasSize)return;
   Offset origin=anchor.localToGlobal(Offset.zero);
   double anchorTop=(origin.dy-safeTop).toDouble();
-  // Only scroll when the anchored controls would otherwise be clipped.
+  // Keep the reaction strip and action list attached to the selected bubble.
+  // When space is tight, center the complete three-part group in the visible viewport.
+  final groupHeight=reactionHeight+6+anchor.size.height+6+menuHeight;
   if(anchorTop<reactionHeight+8||anchorTop+anchor.size.height+6+menuHeight>availableHeight-8){
-   // Center the selected message in the viewport so the reaction strip and action menu
-   // have room to stay attached directly above and below it.
-   await Scrollable.ensureVisible(anchorContext,alignment:.42,duration:const Duration(milliseconds:160),curve:Curves.easeOutCubic);
+   final desiredTop=((availableHeight-groupHeight)/2+reactionHeight+6)
+       .clamp(8.0,math.max(8.0,availableHeight-anchor.size.height-menuHeight-8));
+   final alignment=(desiredTop/math.max(1.0,availableHeight-anchor.size.height)).clamp(0.0,1.0);
+   await Scrollable.ensureVisible(anchorContext,alignment:alignment,duration:const Duration(milliseconds:190),curve:Curves.easeOutCubic);
    if(!mounted)return;
    anchor=anchorContext.findRenderObject() as RenderBox?;
    if(anchor==null||!anchor.hasSize)return;
