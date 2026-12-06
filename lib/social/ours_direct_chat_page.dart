@@ -1858,8 +1858,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    return StatefulBuilder(builder:(composerContext,refreshComposer)=>SafeArea(top:false,child:Container(
     // The media viewer uses the same compact composer language as the chat,
     // intentionally omitting the attachment (+) action.
-    margin:const EdgeInsets.fromLTRB(10,5,10,8),
-    padding:const EdgeInsets.fromLTRB(9,10,9,9),
+    margin:const EdgeInsets.fromLTRB(10,4,10,6),
+    padding:const EdgeInsets.fromLTRB(9,8,9,7),
     decoration:_oursGlassPanelDecoration(skin),
     child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
      if(recording)IconButton(
@@ -2300,7 +2300,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
         IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
        ]),
       )),
-    SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,5,10,8),padding:const EdgeInsets.fromLTRB(9,10,9,9),decoration:_oursGlassPanelDecoration(skin),
+    AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,4,10,6),padding:const EdgeInsets.fromLTRB(9,8,9,7),decoration:_oursGlassPanelDecoration(skin),
      child:recording?Row(children:[
       IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:sending?null:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.close_rounded,color:skin.accent.withValues(alpha:.82),size:21)),
       Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
@@ -2332,7 +2332,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       if(!recording)Expanded(child:TextField(controller:input,minLines:1,maxLines:5,textInputAction:TextInputAction.send,textDirection:Directionality.of(context),style:const TextStyle(fontSize:14,height:1.25),textAlignVertical:TextAlignVertical.center,onChanged:_handleTyping,onSubmitted:(_)=>_sendText(),decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:const TextStyle(fontSize:13,height:1.25),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
       if(!recording)IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:uploading||sending?null:_startRecording,tooltip:t('تسجيل صوتي','Record audio'),icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:22)),
       IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:recording?_sendRecording:(sending||uploading?null:_sendText),style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:sending?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):Icon(recording?Icons.send_rounded:Icons.send_rounded,size:20))
-     ])])))
+     ])]))))
    ]),
   ]));
  }
@@ -2525,8 +2525,8 @@ class _OursAiPageState extends State<OursAiPage>{
         ])))
        ])),
     SafeArea(top:false,child:Container(
-     margin:const EdgeInsets.fromLTRB(10,5,10,8),
-     padding:const EdgeInsets.fromLTRB(9,10,9,9),
+     margin:const EdgeInsets.fromLTRB(10,4,10,6),
+     padding:const EdgeInsets.fromLTRB(9,8,9,7),
      decoration:_oursGlassPanelDecoration(skin),
      child:Column(mainAxisSize:MainAxisSize.min,children:[
       Row(children:[
@@ -3081,7 +3081,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
  void _bottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(scroll.hasClients)scroll.animateTo(scroll.position.maxScrollExtent,duration:const Duration(milliseconds:220),curve:Curves.easeOut);});
  @override void dispose(){_selfOutboxTimer?.cancel();recordingTimer?.cancel();if(channel!=null)db.removeChannel(channel!);recorder?.dispose();input.dispose();scroll.dispose();super.dispose();}
  @override Widget build(BuildContext context){
-  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,5,10,8),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))),elevation:0,scrolledUnderElevation:0,toolbarHeight:76,centerTitle:false,titleSpacing:0,surfaceTintColor:Colors.transparent,leadingWidth:48,leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),title:Row(mainAxisSize:MainAxisSize.min,children:[Container(width:40,height:40,decoration:BoxDecoration(color:skin.partner,border:Border.all(color:skin.accent.withValues(alpha:.35)),shape:BoxShape.circle),child:Icon(Icons.bookmark_rounded,color:skin.accent,size:20)),const SizedBox(width:9),Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('مراسلة نفسي','Saved messages'),style:TextStyle(color:skin.accent,fontSize:14,fontWeight:FontWeight.w800)),Text(t('مساحة لا يراها غيرك','Private to you'),style:TextStyle(color:skin.accent.withValues(alpha:.75),fontSize:10))])]),actions:[
+  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:Padding(padding:const EdgeInsets.fromLTRB(10,5,10,8),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin))),elevation:0,scrolledUnderElevation:0,toolbarHeight:66,centerTitle:false,titleSpacing:0,surfaceTintColor:Colors.transparent,leadingWidth:48,leading:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19))),title:Row(mainAxisSize:MainAxisSize.min,children:[Container(width:40,height:40,decoration:BoxDecoration(color:skin.partner,border:Border.all(color:skin.accent.withValues(alpha:.35)),shape:BoxShape.circle),child:Icon(Icons.bookmark_rounded,color:skin.accent,size:20)),const SizedBox(width:9),Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('مراسلة نفسي','Saved messages'),style:TextStyle(color:skin.accent,fontSize:14,fontWeight:FontWeight.w800)),Text(t('مساحة لا يراها غيرك','Private to you'),style:TextStyle(color:skin.accent.withValues(alpha:.75),fontSize:10))])]),actions:[
    _oursHeaderCircleButton(icon:Icons.search,accent:skin.accent,onPressed:_searchSelf),
    _oursHeaderCircleButton(icon:Icons.palette_outlined,accent:skin.accent,onPressed:_chooseTheme),
    _oursHeaderCircleButton(icon:Icons.wallpaper_outlined,accent:skin.accent,onPressed:_chooseWallpaper)
