@@ -96,6 +96,7 @@ class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
             child: SizedBox(
               width: cycleWidth * 2,
               child: Row(
+                textDirection: TextDirection.ltr,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
