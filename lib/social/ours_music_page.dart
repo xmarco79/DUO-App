@@ -65,7 +65,7 @@ class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 7),
-  )..repeat(reverse: true);
+  )..repeat();
 
   @override
   void dispose() {
@@ -86,15 +86,31 @@ class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
         return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: widget.style);
       }
+      const gap = 34.0;
+      final cycleWidth = painter.width + gap;
       return ClipRect(
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) => Transform.translate(
-            offset: Offset(-overflow * _controller.value, 0),
+            offset: Offset(-cycleWidth * _controller.value, 0),
             child: SizedBox(
-              width: painter.width,
-              child: Text(widget.text, maxLines: 1, softWrap: false,
-                  overflow: TextOverflow.visible, style: widget.style),
+              width: cycleWidth * 2,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: painter.width,
+                    child: Text(widget.text, maxLines: 1, softWrap: false,
+                        overflow: TextOverflow.visible, style: widget.style),
+                  ),
+                  const SizedBox(width: gap),
+                  SizedBox(
+                    width: painter.width,
+                    child: Text(widget.text, maxLines: 1, softWrap: false,
+                        overflow: TextOverflow.visible, style: widget.style),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
