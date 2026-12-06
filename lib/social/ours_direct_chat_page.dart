@@ -2043,11 +2043,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    @override void dispose(){_outboxTimer?.cancel();typingTimer?.cancel();recordingTimer?.cancel();if(typingSent&&liveChannel!=null)unawaited(liveChannel!.sendBroadcastMessage(event:'typing',payload:{'user_id':uid,'typing':false}).then<void>((_){}));if(liveChannel!=null){unawaited(liveChannel!.untrack().then<void>((_){}));db.removeChannel(liveChannel!);}input.dispose();scroll.dispose();recorder?.dispose();if(channel!=null)db.removeChannel(channel!);if(wallpaperChannel!=null)db.removeChannel(wallpaperChannel!);super.dispose();}
  @override Widget build(BuildContext context){
   final me=db.auth.currentUser!.id;
-  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin)))), elevation:0, scrolledUnderElevation:0, toolbarHeight:66, centerTitle:true, surfaceTintColor:Colors.transparent, 
+  return Scaffold(backgroundColor:skin.bg,appBar:AppBar(backgroundColor:Colors.transparent,flexibleSpace:AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),child:DecoratedBox(decoration:_oursGlassPanelDecoration(skin)))), elevation:0, scrolledUnderElevation:0, toolbarHeight:66, centerTitle:true, surfaceTintColor:Colors.transparent, 
    leadingWidth:48,
-   leading:AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19)))),
+   leading:AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsetsDirectional.only(start:5),child:IconButton(tooltip:t('رجوع','Back'),onPressed:()=>Navigator.maybePop(context),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:36,height:36),icon:Icon(Icons.arrow_back_ios_new_rounded,color:skin.accent,size:19)))),
    titleSpacing:0,
-   title:AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:InkWell(
+   title:AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:InkWell(
     borderRadius:BorderRadius.circular(16),
     onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OursProfilePage(userId:widget.partnerId))),
     child:Row(children:[
@@ -2083,7 +2083,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      )),
     ]),
    )),
-   actions:[AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:Row(mainAxisSize:MainAxisSize.min,children:[
+   actions:[AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:Row(mainAxisSize:MainAxisSize.min,children:[
     _oursHeaderCircleButton(icon:Icons.call_outlined,accent:skin.accent,tooltip:t('اتصال صوتي','Voice call'),onPressed:()=>_callInfo(false)),
     _oursHeaderCircleButton(icon:Icons.videocam_outlined,accent:skin.accent,tooltip:t('اتصال مرئي','Video call'),onPressed:()=>_callInfo(true),iconSize:20),
     _oursHeaderCircleButton(icon:Icons.more_vert_rounded,accent:skin.accent,tooltip:t('تفاصيل المحادثة','Chat details'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(detailsContext,refreshDetails)=>_ChatDetailsPage(
@@ -2265,12 +2265,12 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       );
      })),
      AnimatedOpacity(
-      opacity:_messageActionFocusActive?.16:1.0,
+      opacity:_messageActionFocusActive ? 0.16 : 1.0,
       duration:const Duration(milliseconds:150),
       child:OursMusicMiniBar(compact:true,backgroundColor:skin.partner.withValues(alpha:.96),accentColor:skin.accent,secondaryColor:skin.accent.withValues(alpha:.78)),
      ),
      if(replyTo != null && !recording)
-      AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
+      AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,3),child:Container(
        padding:const EdgeInsetsDirectional.fromSTEB(10,6,6,6),decoration:_oursGlassPanelDecoration(skin,radius:15),
        child:Row(children:[
         Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent.withValues(alpha:.13),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Icon(Icons.reply_rounded,color:skin.accent,size:15)),
@@ -2300,7 +2300,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
         IconButton(constraints:const BoxConstraints.tightFor(width:28,height:28),padding:EdgeInsets.zero,onPressed:()=>setState(()=>replyTo=null),icon:Icon(Icons.close_rounded,color:skin.accent,size:15)),
        ]),
       ))),
-    AnimatedOpacity(opacity:_messageActionFocusActive?.16:1.0,duration:const Duration(milliseconds:150),child:SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,4,10,6),padding:const EdgeInsets.fromLTRB(9,8,9,7),decoration:_oursGlassPanelDecoration(skin),
+    AnimatedOpacity(opacity:_messageActionFocusActive ? 0.16 : 1.0,duration:const Duration(milliseconds:150),child:SafeArea(top:false,child:Container(margin:const EdgeInsets.fromLTRB(10,4,10,6),padding:const EdgeInsets.fromLTRB(9,8,9,7),decoration:_oursGlassPanelDecoration(skin),
      child:recording?Row(children:[
       IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:sending?null:_cancelRecording,tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.close_rounded,color:skin.accent.withValues(alpha:.82),size:21)),
       Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
