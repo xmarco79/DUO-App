@@ -1394,43 +1394,6 @@ class _WatchState extends State<_WatchView> {
     await _createSession(uri.toString());
   }
 
-  Future<void> _pickGalleryVideo() async {
-    if (busy) return;
-    try {
-      final picked = await ImagePicker().pickVideo(
-        source: ImageSource.gallery,
-        maxDuration: const Duration(hours: 2),
-      );
-      if (picked == null || !mounted) return;
-      setState(() => busy = true);
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty) throw Exception(_t(context, 'ملف الفيديو فارغ أو غير قابل للقراءة.', 'The selected video is empty or unreadable.'));
-      if (bytes.length > 25 * 1024 * 1024) {
-        throw Exception(_t(context, 'الحد الأقصى الحالي لفيديو المشاهدة هو 25 ميجابايت.', 'The current watch-video limit is 25 MB.'));
-      }
-      final extension = picked.name.contains('.')
-          ? picked.name.split('.').last.toLowerCase()
-          : 'mp4';
-      const mimeTypes = {
-        'mp4': 'video/mp4', 'm4v': 'video/x-m4v',
-        'mov': 'video/quicktime', 'webm': 'video/webm',
-      };
-      final contentType = mimeTypes[extension] ?? 'video/mp4';
-      final path = '${widget.spaceId}/watch/${db.auth.currentUser!.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
-      await db.storage.from('duo-private').uploadBinary(
-        path, bytes,
-        fileOptions: FileOptions(contentType: contentType, upsert: false),
-      );
-      title.text = picked.name.replaceAll(RegExp(r'\.[^.]+$'), '');
-      url.clear();
-      await _createSession('ours-storage://$path');
-    } catch (error) {
-      if (mounted) _message(_t(context, 'تعذر تجهيز الفيديو: ', 'Could not prepare video: ') + error.toString());
-    } finally {
-      if (mounted && busy) setState(() => busy = false);
-    }
-  }
-
   Future<void> _openFullscreen() async {
     if (webViewMode && webController != null) {
       setState(() => fullscreenOpen = true);
@@ -1528,10 +1491,38 @@ class _WatchState extends State<_WatchView> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        _Header(
-          icon: Icons.live_tv,
-          title: _t(context, 'مشاهدة معًا', 'Watch together'),
-          subtitle: _t(context, 'جلسة مشتركة بين الحسابين', 'One shared session for both accounts'),
+        Container(
+          padding: const EdgeInsets.fromLTRB(19, 20, 19, 18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF49365F), Color(0xFF211B31), Color(0xFF12121F)],
+            ),
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: _g.withValues(alpha: .28)),
+            boxShadow: [BoxShadow(color: _g.withValues(alpha: .07), blurRadius: 22, offset: const Offset(0, 8))],
+          ),
+          child: Row(children: [
+            Container(
+              width: 54, height: 54,
+              decoration: BoxDecoration(
+                color: _g.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _g.withValues(alpha: .3)),
+              ),
+              child: const Icon(Icons.live_tv_rounded, color: _g, size: 27),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t(context, 'مشاهدة معًا', 'Watch together'),
+                style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text(_t(context, 'مساحة تجمعكما لمشاهدة رابط واحد ومزامنة التشغيل',
+                  'A shared space to watch one link in sync'),
+                style: const TextStyle(color: _l, fontSize: 11, height: 1.5)),
+            ])),
+          ]),
         ),
         if (current == null) ...[
           const SizedBox(height: 16),
@@ -1548,28 +1539,36 @@ class _WatchState extends State<_WatchView> {
             controller: url,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
-              labelText: _t(context, 'رابط فيديو أو منصة', 'Video or platform link'),
+              labelText: _t(context, 'رابط الفيديو أو المنصة', 'Video or platform URL'),
               prefixIcon: const Icon(Icons.link_rounded, color: _g),
             ),
           ),
           const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: _p.withValues(alpha: .72),
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: _g.withValues(alpha: .16)),
+            ),
+            child: SizedBox(
+              width: double.infinity,
               child: FilledButton.icon(
                 onPressed: busy ? null : _start,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(_t(context, 'ابدأ بالرابط', 'Start from link')),
+                icon: const Icon(Icons.play_circle_fill_rounded, size: 21),
+                label: Text(_t(context, 'إنشاء جلسة مشاهدة', 'Create watch session')),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: busy ? null : _pickGalleryVideo,
-                icon: const Icon(Icons.video_library_outlined),
-                label: Text(_t(context, 'من المعرض', 'From gallery')),
-              ),
-            ),
-          ]),
+          ),
+          const SizedBox(height: 8),
+          Text(_t(context, 'أضف رابط فيديو أو منصة تدعم المشاهدة داخل التطبيق',
+              'Paste a video or platform link supported by the in-app player'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _l.withValues(alpha: .78), fontSize: 10, height: 1.5)),
           if (busy) const Padding(
             padding: EdgeInsets.only(top: 14),
             child: LinearProgressIndicator(color: _g),
