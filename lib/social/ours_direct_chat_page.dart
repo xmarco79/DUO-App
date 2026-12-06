@@ -544,7 +544,7 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
   final maxViews=(widget.message['max_views'] as num?)?.toInt()??1;
   final viewCount=(widget.message['view_count'] as num?)?.toInt()??0;
   final viewed=_temporary&&(viewCount>=maxViews||widget.message['viewed_at']!=null||widget.message['body']=='[viewed]');
-  if(viewed)return Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.visibility_off_outlined,color:accent,size:15),const SizedBox(width:5),Text(MaterialLocalizations.of(context).localeName.startsWith('ar')?'تمت المشاهدة':'Viewed',style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:10,fontWeight:FontWeight.w700))]);
+  if(viewed)return Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.visibility_off_outlined,color:accent,size:15),const SizedBox(width:5),Text(Localizations.localeOf(context).languageCode=='ar'?'تمت المشاهدة':'Viewed',style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:10,fontWeight:FontWeight.w700))]);
   if(type=='audio')return Row(mainAxisSize:MainAxisSize.min,children:[SizedBox(height:20,width:58,child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,crossAxisAlignment:CrossAxisAlignment.center,children:[for(final h in const [5,9,13,7,16,10,6,14,8,12,5,10])Container(width:2.2,height:h.toDouble(),decoration:BoxDecoration(color:accent.withValues(alpha:.75),borderRadius:BorderRadius.circular(2)))])),const SizedBox(width:5),Text(widget.label,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:10),maxLines:1,overflow:TextOverflow.ellipsis)]);
   if(type=='text')return ConstrainedBox(constraints:const BoxConstraints(maxWidth:170),child:Text(widget.label,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:11)));
   if(type=='image'||type=='sticker'||(_temporary&&!_temporaryVideo)){
@@ -571,7 +571,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  Uint8List? _editedPreviewBytes;
  Map<String,dynamic>? replyTo;
  RealtimeChannel? channel,liveChannel;AudioRecorder? recorder;String? recordingPath;
- Timer? typingTimer,recordingTimer;final ValueNotifier<Duration> _recordingClock=ValueNotifier<Duration>(Duration.zero);bool typingSent=false,partnerOnline=false,partnerTyping=false;DateTime? partnerLastSeen,recordingStartedAt;Duration recordingElapsed=Duration.zero;_recordingClock.value=Duration.zero;String? highlightedMessageId, _draggingReplyMessageId;
+ Timer? typingTimer,recordingTimer;final ValueNotifier<Duration> _recordingClock=ValueNotifier<Duration>(Duration.zero);bool typingSent=false,partnerOnline=false,partnerTyping=false;DateTime? partnerLastSeen,recordingStartedAt;Duration recordingElapsed=Duration.zero;String? highlightedMessageId, _draggingReplyMessageId;
  double _replyDragOffset=0;
  bool loading=true,sending=false,recording=false,uploading=false,downloading=false;bool _messageActionFocusActive=false;double? downloadProgress;String? localPartnerName,wallpaperPath;
  Timer? _outboxTimer;bool _syncingPendingMedia=false;bool _syncingOutbox=false;double wallpaperOpacity=.22,wallpaperZoom=1,wallpaperRotation=0,wallpaperDim=.55,wallpaperOffsetX=0,wallpaperOffsetY=0;_ChatSkin skin=_skins.first;
@@ -2934,7 +2934,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   try{if(!await r.hasPermission()){_notice(t('اسمح باستخدام الميكروفون أولًا','Allow microphone access first'));return;}
    final dir=await getTemporaryDirectory(),path='${dir.path}/ours_self_${DateTime.now().microsecondsSinceEpoch}.m4a';
    await r.start(const RecordConfig(encoder:AudioEncoder.aacLc,bitRate:96000,sampleRate:44100,numChannels:1,echoCancel:true,noiseSuppress:true),path:path);
-   if(mounted){recordingTimer?.cancel();recordingStartedAt=DateTime.now();recordingElapsed=Duration.zero;setState((){recordingPath=path;recording=true;});recordingTimer=Timer.periodic(const Duration(seconds:1),(_){if(!mounted||recordingStartedAt==null)return;setState(()=>recordingElapsed=DateTime.now().difference(recordingStartedAt!));});}
+   if(mounted){recordingTimer?.cancel();recordingStartedAt=DateTime.now();recordingElapsed=Duration.zero;setState((){recordingPath=path;recording=true;});recordingTimer=Timer.periodic(const Duration(seconds:1),(_){if(!mounted||recordingStartedAt==null)return;final elapsed=DateTime.now().difference(recordingStartedAt!);_recordingClock.value=elapsed;setState(()=>recordingElapsed=elapsed);});}
   }catch(_){_notice(t('تعذر بدء التسجيل','Could not start recording'));}
  }
  Future<void> _stopRecording({bool send=true})async{
