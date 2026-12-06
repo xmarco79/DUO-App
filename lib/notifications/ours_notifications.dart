@@ -9,7 +9,8 @@ String _notificationText(BuildContext context, String ar, String en) => Localiza
 class OursNotificationBell extends StatefulWidget {
   final String? spaceId;
   final VoidCallback? onOpenMessage;
-  const OursNotificationBell({super.key, required this.spaceId, this.onOpenMessage});
+  final Color? iconColor;
+  const OursNotificationBell({super.key, required this.spaceId, this.onOpenMessage, this.iconColor});
 
   @override
   State<OursNotificationBell> createState() => _OursNotificationBellState();
@@ -97,7 +98,7 @@ class _OursNotificationBellState extends State<OursNotificationBell> {
         _loadCount();
       },
       icon: Stack(clipBehavior: Clip.none, children: [
-        const Icon(Icons.notifications_none_rounded),
+        Icon(Icons.notifications_none_rounded, color: widget.iconColor ?? _oursLavender),
         if (unread > 0)
           Positioned(
             right: -5,
