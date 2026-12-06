@@ -64,7 +64,7 @@ class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 7),
+    duration: const Duration(seconds: 35),
   )..repeat();
 
   @override
@@ -935,8 +935,8 @@ class _OursMarqueeTextState extends State<_OursMarqueeText>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 7),
-    )..repeat(reverse: true);
+      duration: const Duration(seconds: 35),
+    )..repeat();
   }
 
   @override
@@ -958,18 +958,28 @@ class _OursMarqueeTextState extends State<_OursMarqueeText>
         return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: widget.style);
       }
+      const gap = 30.0;
+      final cycleWidth = painter.width + gap;
       return ClipRect(
         child: SizedBox(
           height: painter.height + 3,
           child: AnimatedBuilder(
             animation: _controller,
-            child: Text(widget.text, maxLines: 1, softWrap: false,
-                style: widget.style),
-            builder: (context, child) => Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Transform.translate(
-                offset: Offset(-overflow * _controller.value, 0),
-                child: child,
+            builder: (context, _) => Transform.translate(
+              offset: Offset(-cycleWidth * _controller.value, 0),
+              child: SizedBox(
+                width: cycleWidth * 2,
+                child: Row(
+                  textDirection: TextDirection.ltr,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(width: painter.width, child: Text(widget.text,
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.visible, style: widget.style)),
+                    const SizedBox(width: gap),
+                    SizedBox(width: painter.width, child: Text(widget.text,
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.visible, style: widget.style)),
+                  ],
+                ),
               ),
             ),
           ),
