@@ -2934,7 +2934,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   try{if(!await r.hasPermission()){_notice(t('اسمح باستخدام الميكروفون أولًا','Allow microphone access first'));return;}
    final dir=await getTemporaryDirectory(),path='${dir.path}/ours_self_${DateTime.now().microsecondsSinceEpoch}.m4a';
    await r.start(const RecordConfig(encoder:AudioEncoder.aacLc,bitRate:96000,sampleRate:44100,numChannels:1,echoCancel:true,noiseSuppress:true),path:path);
-   if(mounted){recordingTimer?.cancel();recordingStartedAt=DateTime.now();recordingElapsed=Duration.zero;setState((){recordingPath=path;recording=true;});recordingTimer=Timer.periodic(const Duration(seconds:1),(_){if(!mounted||recordingStartedAt==null)return;final elapsed=DateTime.now().difference(recordingStartedAt!);_recordingClock.value=elapsed;setState(()=>recordingElapsed=elapsed);});}
+   if(mounted){recordingTimer?.cancel();recordingStartedAt=DateTime.now();recordingElapsed=Duration.zero;setState((){recordingPath=path;recording=true;});recordingTimer=Timer.periodic(const Duration(seconds:1),(_){if(!mounted||recordingStartedAt==null)return;final elapsed=DateTime.now().difference(recordingStartedAt!);setState(()=>recordingElapsed=elapsed);});}
   }catch(_){_notice(t('تعذر بدء التسجيل','Could not start recording'));}
  }
  Future<void> _stopRecording({bool send=true})async{
