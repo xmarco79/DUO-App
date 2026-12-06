@@ -20,6 +20,7 @@ on:
       - feature/shared-direct-chat-wallpaper-20261201
       - feature/chat-wallpaper-reactions-reply-fixes-20261201
       - feature/ours-watch-music-studio-upgrade-20261203
+      - feature/ours-polish-20261206
       - feature/ours-watch-together-fullscreen-20261203
       - feature/ours-studio-ibis-mini-20261203
   pull_request:
