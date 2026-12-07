@@ -1301,18 +1301,20 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
        var width=c.maxWidth,height=width/ratio;
        if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
-       return Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player)));
+       return Stack(fit:StackFit.expand,children:[
+        Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player))),
+        Positioned(left:12,right:12,bottom:10,child:Container(padding:const EdgeInsets.fromLTRB(12,7,12,6),decoration:BoxDecoration(color:const Color(0xE8171421),borderRadius:BorderRadius.circular(24),border:Border.all(color:skin.accent.withValues(alpha:.24)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.28),blurRadius:18)]),child:Column(mainAxisSize:MainAxisSize.min,children:[
+         Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white,fontSize:10,fontFeatures:[FontFeature.tabularFigures()])),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white24)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:10,fontFeatures:[FontFeature.tabularFigures()]))]),
+         Row(children:[
+          IconButton(constraints:const BoxConstraints.tightFor(width:38,height:36),padding:EdgeInsets.zero,onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:23)),
+          const Spacer(),IconButton(constraints:const BoxConstraints.tightFor(width:38,height:36),padding:EdgeInsets.zero,onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:21)),
+          const SizedBox(width:6),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!])),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:28))),
+          const SizedBox(width:6),IconButton(constraints:const BoxConstraints.tightFor(width:38,height:36),padding:EdgeInsets.zero,onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:23)),
+          const Spacer(),PopupMenuButton<double>(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:36),color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('\${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(5),child:Text('\${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)))),
+         ])
+        ]))
+       ]);
       })),
-      Container(margin:const EdgeInsets.fromLTRB(10,5,10,4),padding:const EdgeInsets.fromLTRB(13,9,13,7),decoration:BoxDecoration(color:const Color(0xFF171421),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.20))),child:Column(mainAxisSize:MainAxisSize.min,children:[
-       Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white,fontSize:11,fontFeatures:[FontFeature.tabularFigures()])),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white24)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:11,fontFeatures:[FontFeature.tabularFigures()]))]),
-       Row(children:[
-        IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:25)),
-        const Spacer(),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:23)),
-        const SizedBox(width:8),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!]),boxShadow:[BoxShadow(color:skin.accent.withValues(alpha:.22),blurRadius:16)]),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:32))),
-        const SizedBox(width:8),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:25)),
-        const Spacer(),PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
-       ]),
-      ])),
       if(message!=null&&message.isNotEmpty)_mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
      ])));
     }));
