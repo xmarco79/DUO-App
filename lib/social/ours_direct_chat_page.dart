@@ -1295,24 +1295,29 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      final progress=current.inMilliseconds.toDouble().clamp(0.0,max);
      String clock(Duration value)=>'${value.inMinutes.toString().padLeft(2,'0')}:${(value.inSeconds%60).toString().padLeft(2,'0')}';
      void toggle(){setModal((){player.value.isPlaying?player.pause():player.play();});}
-     return Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
-      if(message!=null&&message.isNotEmpty)_mediaViewerHeader(dialogContext,message,video:true,close:()=>Navigator.pop(dialogContext)),
-      Expanded(child:LayoutBuilder(builder:(ctx,c){
-       final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
-       var width=c.maxWidth,height=width/ratio;
-       if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
-       return Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player)));
-      })),
-      Container(margin:const EdgeInsets.fromLTRB(10,5,10,4),padding:const EdgeInsets.fromLTRB(13,9,13,7),decoration:BoxDecoration(color:const Color(0xFF171421),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.20))),child:Column(mainAxisSize:MainAxisSize.min,children:[
-       Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white,fontSize:11,fontFeatures:[FontFeature.tabularFigures()])),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white24)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:11,fontFeatures:[FontFeature.tabularFigures()]))]),
-       Row(children:[
-        IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:25)),
-        const Spacer(),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:23)),
-        const SizedBox(width:8),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!]),boxShadow:[BoxShadow(color:skin.accent.withValues(alpha:.22),blurRadius:16)]),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:32))),
-        const SizedBox(width:8),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:25)),
-        const Spacer(),PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
-       ]),
-      ])),
+      return Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
+       Expanded(child:LayoutBuilder(builder:(ctx,c){
+        final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
+        var width=c.maxWidth,height=width/ratio;
+        if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
+        final duration=player.value.duration,current=player.value.position,max=duration.inMilliseconds>0?duration.inMilliseconds.toDouble():1.0;
+        final progress=current.inMilliseconds.toDouble().clamp(0.0,max);
+        String clock(Duration value)=>'${value.inMinutes.toString().padLeft(2,'0')}:${(value.inSeconds%60).toString().padLeft(2,'0')}';
+        return Stack(fit:StackFit.expand,children:[
+         Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player))),
+         if(message!=null&&message.isNotEmpty)Positioned(top:0,left:0,right:0,child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.72),Colors.transparent])),child:_mediaViewerHeader(dialogContext,message,video:true,close:()=>Navigator.pop(dialogContext)))),
+         Positioned(left:12,right:12,bottom:12,child:Container(padding:const EdgeInsets.fromLTRB(12,7,12,7),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.68),borderRadius:BorderRadius.circular(22),border:Border.all(color:skin.accent.withValues(alpha:.25))),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white,fontSize:10,fontFeatures:[FontFeature.tabularFigures()])),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white30)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.72),fontSize:10,fontFeatures:[FontFeature.tabularFigures()]))]),
+          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+           IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:23)),
+           IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:22)),
+           InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:48,height:48,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!])),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:29))),
+           IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:23)),
+           PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
+          ]),
+         ]))),
+        ]);
+       })),
       if(message!=null&&message.isNotEmpty)_mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
      ])));
     }));
@@ -1871,9 +1876,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(action=='reply'){close();if(mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));_bottom();return;}
    if(action=='sticker'&&!video){
     final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);
-    final original=(message['file_name']??'image.jpg').toString(),ext=original.contains('.')?original.split('.').last.toLowerCase():'jpg';
-    final safeExt=['png','jpg','jpeg','webp','gif'].contains(ext)?ext:'jpg';
-    await _upload(bytes,'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.$safeExt','sticker');
+    final sticker=await showDialog<Uint8List>(context:context,barrierDismissible:false,builder:(_)=>_StickerMakerDialog(bytes:bytes,skin:skin,ar:Directionality.of(context)==ui.TextDirection.rtl));
+    if(sticker!=null&&sticker.isNotEmpty){
+     await _upload(sticker,'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.png','sticker');
+     if(mounted)_show(t('تم إنشاء الملصق وإرساله بخلفية شفافة وبدون إطار','Sticker created and sent with a transparent background and no border'));
+    }
     return;
    }
    if(action=='delete'){close();await _messageActions(context,message,mine,type,path,presetChoice:mine?'everyone':'local');}
@@ -1888,7 +1895,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    PopupMenuItem(value:'reply',child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('رد','Reply'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:18),const SizedBox(width:10),Text(t('حذف','Delete'),style:const TextStyle(color:Colors.redAccent))])),
   ];
-  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:ui.TextDirection.ltr,children:[
+  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:Directionality.of(context),children:[
    IconButton(tooltip:t('رجوع','Back'),onPressed:close,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:40,height:42),icon:const Icon(Icons.arrow_back_ios_new_rounded,color:Colors.white,size:21)),
    const SizedBox(width:7),
    Expanded(child:Directionality(textDirection:Directionality.of(context),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
