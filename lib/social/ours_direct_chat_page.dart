@@ -3342,7 +3342,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
 }
 class _StickerTracePainter extends CustomPainter{
  final List<Offset> points;const _StickerTracePainter(this.points);
- @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth:2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+ @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth=2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
  @override bool shouldRepaint(covariant _StickerTracePainter old)=>old.points!=points;
 }
 class _ImageMarkupDialog extends StatefulWidget{
@@ -3377,7 +3377,7 @@ class _ImageMarkupDialogState extends State<_ImageMarkupDialog>{
   })))),
   Container(padding:const EdgeInsets.fromLTRB(12,8,12,12),decoration:BoxDecoration(color:widget.skin.partner,border:Border(top:BorderSide(color:widget.skin.accent.withValues(alpha:.2)))),child:Column(mainAxisSize:MainAxisSize.min,children:[
    Row(children:[ChoiceChip(label:Text(t('قلم','Pen')),selected:!highlighter,onSelected:(_)=>setState(()=>highlighter=false),selectedColor:widget.skin.accent.withValues(alpha:.24),labelStyle:const TextStyle(color:Colors.white)),const SizedBox(width:8),ChoiceChip(label:Text(t('تمييز','Highlighter')),selected:highlighter,onSelected:(_)=>setState(()=>highlighter=true),selectedColor:widget.skin.accent.withValues(alpha:.24),labelStyle:const TextStyle(color:Colors.white)),const Spacer(),Text(t('السُمك','Size'),style:TextStyle(color:Colors.white.withValues(alpha:.7),fontSize:10)),SizedBox(width:105,child:Slider(value:brush,min:2,max:18,onChanged:(v)=>setState(()=>brush=v),activeColor:widget.skin.accent))]),
-   Row(children:[for(final c in colors)Expanded(child:GestureDetector(onTap:()=>setState(()=>color=c),child:Center(child:AnimatedContainer(duration:const Duration(milliseconds:120),width:color==c?29:24,height:color==c?29:24,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:color==c?widget.skin.accent:Colors.white54,width:color==c?3:1))))),const Spacer(),FilledButton.icon(onPressed:saving?null:_save,icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_alt_rounded),label:Text(t('حفظ الصورة','Save image')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg))])
+   Row(children:[for(final c in colors)Expanded(child:GestureDetector(onTap:()=>setState(()=>color=c),child:Center(child:AnimatedContainer(duration:const Duration(milliseconds:120),width:color==c?29:24,height:color==c?29:24,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:color==c?widget.skin.accent:Colors.white54,width:color==c?3:1)))))),const Spacer(),FilledButton.icon(onPressed:saving?null:_save,icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_alt_rounded),label:Text(t('حفظ الصورة','Save image')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg))])
   ]))
  ])));
 }
