@@ -3306,6 +3306,43 @@ class _ImageMarkupDialogState extends State<_ImageMarkupDialog>{
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[for(final c in [const Color(0xFFFFD66B),const Color(0xFFFF5C8A),const Color(0xFF7CFFF1),Colors.white,const Color(0xFF8B72FF)])IconButton(onPressed:()=>setState(()=>color=c),icon:Icon(Icons.circle,color:c,size:24)),const Spacer(),FilledButton.icon(onPressed:saving?null:_save,icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_alt),label:Text(t('حفظ الرسم','Save drawing')))]))
  ])));
 }
+class _StickerCreationDialog extends StatefulWidget{
+ final Uint8List bytes;final _ChatSkin skin;final bool ar;
+ const _StickerCreationDialog({required this.bytes,required this.skin,required this.ar});
+ @override State<_StickerCreationDialog> createState()=>_StickerCreationDialogState();
+}
+class _StickerCreationDialogState extends State<_StickerCreationDialog>{
+ bool squareCrop=true,saving=false;
+ String t(String a,String e)=>widget.ar?a:e;
+ Future<void> _saveSticker()async{
+  if(saving)return;setState(()=>saving=true);
+  try{
+   final source=await _decodeUiImage(widget.bytes);
+   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
+   final src=Rect.fromLTWH(0,0,source.width.toDouble(),source.height.toDouble());
+   final side=math.min(source.width,source.height).toDouble();
+   final crop=squareCrop?Rect.fromLTWH((source.width-side)/2,(source.height-side)/2,side,side):src;
+   final target=squareCrop?Rect.fromLTWH(0,0,side,side):Rect.fromLTWH(0,0,source.width.toDouble(),source.height.toDouble());
+   canvas.drawImageRect(source,crop,target,Paint()..filterQuality=FilterQuality.high);
+   final image=await recorder.endRecording().toImage(target.width.toInt(),target.height.toInt());
+   final data=await image.toByteData(format:ui.ImageByteFormat.png);if(data==null)throw Exception('encode');
+   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:data.buffer.asUint8List());
+   if(!mounted)return;
+   if(result!=null){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الملصق كصورة PNG بدون إطار','Sticker saved as a borderless PNG image'))));}
+  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
+  finally{if(mounted)setState(()=>saving=false);}
+ }
+ @override Widget build(BuildContext context)=>Dialog(backgroundColor:widget.skin.bg,insetPadding:const EdgeInsets.all(12),child:SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+  Padding(padding:const EdgeInsets.fromLTRB(14,10,8,8),child:Row(children:[Icon(Icons.auto_awesome_rounded,color:widget.skin.accent),const SizedBox(width:9),Expanded(child:Text(t('استوديو إنشاء الملصقات','Sticker creation studio'),style:TextStyle(color:widget.skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white70))])),
+  Container(margin:const EdgeInsets.symmetric(horizontal:14),padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFF111019),borderRadius:BorderRadius.circular(20)),child:Center(child:ClipRRect(borderRadius:BorderRadius.circular(2),child:Image.memory(widget.bytes,fit:BoxFit.contain,height:300)))),
+  Padding(padding:const EdgeInsets.fromLTRB(14,12,14,5),child:Row(children:[
+   Expanded(child:ChoiceChip(label:Text(t('قص مربع','Square crop')),selected:squareCrop,onSelected:(_)=>setState(()=>squareCrop=true),selectedColor:widget.skin.accent,backgroundColor:widget.skin.partner,labelStyle:TextStyle(color:squareCrop?widget.skin.bg:Colors.white,fontWeight:FontWeight.w700))),
+   const SizedBox(width:8),Expanded(child:ChoiceChip(label:Text(t('الحجم الأصلي','Original shape')),selected:!squareCrop,onSelected:(_)=>setState(()=>squareCrop=false),selectedColor:widget.skin.accent,backgroundColor:widget.skin.partner,labelStyle:TextStyle(color:!squareCrop?widget.skin.bg:Colors.white,fontWeight:FontWeight.w700))),
+  ])),
+  Padding(padding:const EdgeInsets.fromLTRB(14,6,14,14),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:saving?null:_saveSticker,icon:saving?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.sticky_note_2_rounded),label:Text(t('إنشاء وحفظ الملصق','Create and save sticker')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg,padding:const EdgeInsets.symmetric(vertical:13))))),
+ ])));
+}
+
 class _MarkupStroke{final List<Offset> points;final Color color;const _MarkupStroke(this.points,this.color);}
 class _MarkupPainter extends CustomPainter{
  final List<_MarkupStroke> strokes;const _MarkupPainter(this.strokes);
