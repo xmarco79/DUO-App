@@ -3287,39 +3287,104 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
 }
 
 Future<ui.Image> _decodeUiImage(Uint8List bytes){final completer=Completer<ui.Image>();ui.decodeImageFromList(bytes,completer.complete);return completer.future;}
+class _StickerMakerDialog extends StatefulWidget{
+ final Uint8List bytes;final _ChatSkin skin;final bool ar;
+ const _StickerMakerDialog({required this.bytes,required this.skin,required this.ar});
+ @override State<_StickerMakerDialog> createState()=>_StickerMakerDialogState();
+}
+class _StickerMakerDialogState extends State<_StickerMakerDialog>{
+ final List<Offset> points=[];bool exporting=false;late final Future<ui.Image> decoded;
+ String t(String a,String e)=>widget.ar?a:e;
+ @override void initState(){super.initState();decoded=_decodeUiImage(widget.bytes);}
+ Future<void> _create()async{
+  if(exporting||points.length<3){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('ارسم تحديدًا حول العنصر أولًا','Trace around the subject first'))));return;}
+  setState(()=>exporting=true);
+  try{
+   final image=await decoded;final w=image.width.toDouble(),h=image.height.toDouble();
+   final path=Path()..moveTo(points.first.dx*w,points.first.dy*h);
+   for(final p in points.skip(1)){path.lineTo(p.dx*w,p.dy*h);}path.close();
+   final raw=path.getBounds().inflate(math.max(8.0,math.min(w,h)*.012));
+   final bounds=Rect.fromLTRB(raw.left.clamp(0.0,w).toDouble(),raw.top.clamp(0.0,h).toDouble(),raw.right.clamp(0.0,w).toDouble(),raw.bottom.clamp(0.0,h).toDouble());
+   final outW=math.max(1,bounds.width.ceil()),outH=math.max(1,bounds.height.ceil());
+   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
+   canvas.translate(-bounds.left,-bounds.top);canvas.clipPath(path);
+   canvas.drawImage(image,Offset.zero,Paint()..filterQuality=FilterQuality.high);
+   final rendered=await recorder.endRecording().toImage(outW,outH);
+   final data=await rendered.toByteData(format:ui.ImageByteFormat.png);image.dispose();rendered.dispose();
+   if(data==null)throw Exception('Sticker export failed');
+   if(mounted)Navigator.pop(context,data.buffer.asUint8List());
+  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
+  finally{if(mounted)setState(()=>exporting=false);}
+ }
+ @override Widget build(BuildContext context)=>Dialog.fullscreen(backgroundColor:const Color(0xFF090811),child:SafeArea(child:Column(children:[
+  Padding(padding:const EdgeInsets.fromLTRB(14,8,8,10),child:Row(children:[
+   Icon(Icons.auto_awesome_rounded,color:widget.skin.accent),const SizedBox(width:9),
+   Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('استوديو إنشاء الملصقات','Sticker creation studio'),style:TextStyle(color:widget.skin.accent,fontSize:16,fontWeight:FontWeight.w900)),Text(t('حدد العنصر بإصبعك وسيُحفظ ما بداخله فقط','Trace the subject; only the selected area is kept'),style:TextStyle(color:Colors.white.withValues(alpha:.62),fontSize:10))])),
+   IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white))
+  ])),
+  Expanded(child:Center(child:FutureBuilder<ui.Image>(future:decoded,builder:(ctx,s){
+   if(!s.hasData)return CircularProgressIndicator(color:widget.skin.accent);
+   final img=s.data!;final ratio=img.width/img.height;
+   return LayoutBuilder(builder:(ctx,c){
+    final width=math.min(c.maxWidth,c.maxHeight*ratio),height=width/ratio;
+    return Container(width:width,height:height,decoration:BoxDecoration(color:const Color(0xFF20202B),borderRadius:BorderRadius.circular(18),border:Border.all(color:widget.skin.accent.withValues(alpha:.22))),
+     child:ClipRRect(borderRadius:BorderRadius.circular(18),child:Stack(fit:StackFit.expand,children:[
+      Image.memory(widget.bytes,fit:BoxFit.fill),CustomPaint(painter:_StickerTracePainter(points)),
+      GestureDetector(behavior:HitTestBehavior.opaque,onPanStart:(e)=>setState(()=>points.add(Offset((e.localPosition.dx/width).clamp(0,1),(e.localPosition.dy/height).clamp(0,1)))),onPanUpdate:(e)=>setState(()=>points.add(Offset((e.localPosition.dx/width).clamp(0,1),(e.localPosition.dy/height).clamp(0,1)))))
+     ])));
+   });
+  }))),
+  Padding(padding:const EdgeInsets.fromLTRB(14,10,14,16),child:Column(children:[
+   Row(children:[Expanded(child:Text(t('ارسم حول حدود العنصر. المنطقة خارج التحديد تصبح شفافة.','Trace the outline. Everything outside becomes transparent.'),style:TextStyle(color:Colors.white.withValues(alpha:.68),fontSize:11))),IconButton(onPressed:()=>setState(()=>points.clear()),tooltip:t('إعادة التحديد','Reset selection'),icon:Icon(Icons.refresh_rounded,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>points.isNotEmpty?points.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo_rounded,color:widget.skin.accent))]),
+   const SizedBox(height:8),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(t('إلغاء','Cancel')))),const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:exporting?null:_create,icon:exporting?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome_rounded),label:Text(t('إنشاء الملصق','Create sticker')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg)))])
+  ]))
+ ])));
+}
+class _StickerTracePainter extends CustomPainter{
+ final List<Offset> points;const _StickerTracePainter(this.points);
+ @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth:2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+ @override bool shouldRepaint(covariant _StickerTracePainter old)=>old.points!=points;
+}
 class _ImageMarkupDialog extends StatefulWidget{
  final Uint8List bytes;final _ChatSkin skin;final bool ar;
  const _ImageMarkupDialog({required this.bytes,required this.skin,required this.ar});
  @override State<_ImageMarkupDialog> createState()=>_ImageMarkupDialogState();
 }
 class _ImageMarkupDialogState extends State<_ImageMarkupDialog>{
- final List<_MarkupStroke> strokes=[];List<Offset> current=[];Color color=const Color(0xFFFFD66B);bool saving=false;late final Future<ui.Image> decodedFuture;
+ final List<_MarkupStroke> strokes=[];List<Offset> current=[];Color color=const Color(0xFFFFD66B);
+ double brush=5;bool highlighter=false,saving=false;late final Future<ui.Image> decodedFuture;
+ static const colors=[Color(0xFFFFD66B),Color(0xFFFF5C8A),Color(0xFF7CFFF1),Colors.white,Color(0xFF8B72FF),Color(0xFF7FE08D)];
  @override void initState(){super.initState();decodedFuture=_decodeUiImage(widget.bytes);}
  String t(String a,String e)=>widget.ar?a:e;
+ void _finishStroke(){if(current.length>1)strokes.add(_MarkupStroke(List<Offset>.from(current),color,brush,highlighter ? .48 : 1));current=[];}
  Future<void> _save()async{
   if(saving)return;setState(()=>saving=true);
   try{
-   final decoded=await _decodeUiImage(widget.bytes);final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
-   canvas.drawImage(decoded,Offset.zero,Paint());
-   final sx=decoded.width.toDouble(),sy=decoded.height.toDouble();
-   final all=[...strokes,if(current.length>1)_MarkupStroke(List<Offset>.from(current),color)];
-   for(final stroke in all){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*sx,stroke.points.first.dy*sy);for(final p in stroke.points.skip(1))path..lineTo(p.dx*sx,p.dy*sy);canvas.drawPath(path,Paint()..color=stroke.color..strokeWidth=math.max(5.0,decoded.width/180.0)..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
-   final image=await recorder.endRecording().toImage(decoded.width,decoded.height);final data=await image.toByteData(format:ui.ImageByteFormat.png);if(data==null)throw Exception('encode');
-   final output=data.buffer.asUint8List();final saved=await FilePicker.platform.saveFile(fileName:'OURS_drawing_${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:output);if(saved==null)return;
-   if(mounted){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الرسم في المكان الذي اخترته','Drawing saved to your selected location'))));}
-  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر حفظ الرسم','Could not save drawing'))));}
+   final decoded=await _decodeUiImage(widget.bytes);final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);canvas.drawImage(decoded,Offset.zero,Paint());
+   final sx=decoded.width.toDouble(),sy=decoded.height.toDouble();final all=[...strokes,if(current.length>1)_MarkupStroke(List<Offset>.from(current),color,brush,highlighter ? .48 : 1)];
+   for(final stroke in all){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*sx,stroke.points.first.dy*sy);for(final p in stroke.points.skip(1)){path.lineTo(p.dx*sx,p.dy*sy);}canvas.drawPath(path,Paint()..color=stroke.color.withValues(alpha:stroke.opacity)..strokeWidth=math.max(stroke.width,decoded.width/900)..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
+   final image=await recorder.endRecording().toImage(decoded.width,decoded.height);final data=await image.toByteData(format:ui.ImageByteFormat.png);decoded.dispose();image.dispose();if(data==null)throw Exception('encode');
+   final output=data.buffer.asUint8List();final saved=await FilePicker.platform.saveFile(fileName:'OURS_edit_${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:output);
+   if(saved!=null&&mounted){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الصورة المعدلة','Edited image saved'))));}
+  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر حفظ التعديلات','Could not save edits'))));}
   finally{if(mounted)setState(()=>saving=false);}
  }
- @override Widget build(BuildContext context)=>Dialog(backgroundColor:widget.skin.bg,insetPadding:const EdgeInsets.all(8),child:SafeArea(child:Column(mainAxisSize:MainAxisSize.max,children:[
-  Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),child:Row(children:[Icon(Icons.draw_rounded,color:widget.skin.accent),const SizedBox(width:8),Expanded(child:Text(t('مرسم الصورة','Image studio'),style:TextStyle(color:widget.skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setState(()=>strokes.clear()),tooltip:t('مسح الرسم','Clear'),icon:Icon(Icons.delete_outline,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>strokes.isNotEmpty?strokes.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo,color:widget.skin.accent))])),
-  Expanded(child:Center(child:LayoutBuilder(builder:(ctx,box){return FutureBuilder<ui.Image>(future:decodedFuture, builder:(ctx,s){if(!s.hasData)return const CircularProgressIndicator();final img=s.data!;final ratio=img.width/img.height;final w=math.min<double>(box.maxWidth,box.maxHeight*ratio);final h=w/ratio;return SizedBox(width:w,height:h,child:Stack(fit:StackFit.expand,children:[Image.memory(widget.bytes,fit:BoxFit.fill),CustomPaint(painter:_MarkupPainter([...strokes,if(current.length>1)_MarkupStroke(current,color)])),GestureDetector(behavior:HitTestBehavior.translucent,onPanStart:(e)=>setState(()=>current=[Offset(e.localPosition.dx/w,e.localPosition.dy/h)]),onPanUpdate:(e)=>setState(()=>current.add(Offset((e.localPosition.dx/w).clamp(0,1),(e.localPosition.dy/h).clamp(0,1)))),onPanEnd:(_){if(current.length>1)strokes.add(_MarkupStroke(List<Offset>.from(current),color));current.clear();setState((){});})]));});}))),
-  Padding(padding:const EdgeInsets.all(10),child:Row(children:[for(final c in [const Color(0xFFFFD66B),const Color(0xFFFF5C8A),const Color(0xFF7CFFF1),Colors.white,const Color(0xFF8B72FF)])IconButton(onPressed:()=>setState(()=>color=c),icon:Icon(Icons.circle,color:c,size:24)),const Spacer(),FilledButton.icon(onPressed:saving?null:_save,icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_alt),label:Text(t('حفظ الرسم','Save drawing')))]))
+ @override Widget build(BuildContext context)=>Dialog.fullscreen(backgroundColor:widget.skin.bg,child:SafeArea(child:Column(children:[
+  Padding(padding:const EdgeInsets.fromLTRB(12,5,8,5),child:Row(children:[Icon(Icons.draw_rounded,color:widget.skin.accent),const SizedBox(width:8),Expanded(child:Text(t('استوديو تعديل الصور','Photo editing studio'),style:TextStyle(color:widget.skin.accent,fontWeight:FontWeight.w900,fontSize:16))),IconButton(onPressed:()=>setState(()=>strokes.clear()),tooltip:t('مسح الكل','Clear all'),icon:Icon(Icons.delete_outline_rounded,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>strokes.isNotEmpty?strokes.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo_rounded,color:widget.skin.accent))])),
+  Expanded(child:Center(child:LayoutBuilder(builder:(ctx,box)=>FutureBuilder<ui.Image>(future:decodedFuture,builder:(ctx,s){
+   if(!s.hasData)return CircularProgressIndicator(color:widget.skin.accent);final img=s.data!,ratio=img.width/img.height;final w=math.min<double>(box.maxWidth,box.maxHeight*ratio),h=w/ratio;
+   return SizedBox(width:w,height:h,child:Stack(fit:StackFit.expand,children:[Image.memory(widget.bytes,fit:BoxFit.fill),CustomPaint(painter:_MarkupPainter([...strokes,if(current.length>1)_MarkupStroke(current,color,brush,highlighter ? .48 : 1)])),GestureDetector(behavior:HitTestBehavior.translucent,onPanStart:(e)=>setState(()=>current=[Offset((e.localPosition.dx/w).clamp(0,1),(e.localPosition.dy/h).clamp(0,1))]),onPanUpdate:(e)=>setState(()=>current.add(Offset((e.localPosition.dx/w).clamp(0,1),(e.localPosition.dy/h).clamp(0,1)))),onPanEnd:(_)=>setState(_finishStroke))]));
+  })))),
+  Container(padding:const EdgeInsets.fromLTRB(12,8,12,12),decoration:BoxDecoration(color:widget.skin.partner,border:Border(top:BorderSide(color:widget.skin.accent.withValues(alpha:.2)))),child:Column(mainAxisSize:MainAxisSize.min,children:[
+   Row(children:[ChoiceChip(label:Text(t('قلم','Pen')),selected:!highlighter,onSelected:(_)=>setState(()=>highlighter=false),selectedColor:widget.skin.accent.withValues(alpha:.24),labelStyle:const TextStyle(color:Colors.white)),const SizedBox(width:8),ChoiceChip(label:Text(t('تمييز','Highlighter')),selected:highlighter,onSelected:(_)=>setState(()=>highlighter=true),selectedColor:widget.skin.accent.withValues(alpha:.24),labelStyle:const TextStyle(color:Colors.white)),const Spacer(),Text(t('السُمك','Size'),style:TextStyle(color:Colors.white.withValues(alpha:.7),fontSize:10)),SizedBox(width:105,child:Slider(value:brush,min:2,max:18,onChanged:(v)=>setState(()=>brush=v),activeColor:widget.skin.accent))]),
+   Row(children:[for(final c in colors)Expanded(child:GestureDetector(onTap:()=>setState(()=>color=c),child:Center(child:AnimatedContainer(duration:const Duration(milliseconds:120),width:color==c?29:24,height:color==c?29:24,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:color==c?widget.skin.accent:Colors.white54,width:color==c?3:1))))),const Spacer(),FilledButton.icon(onPressed:saving?null:_save,icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_alt_rounded),label:Text(t('حفظ الصورة','Save image')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg))])
+  ]))
  ])));
 }
-class _MarkupStroke{final List<Offset> points;final Color color;const _MarkupStroke(this.points,this.color);}
+class _MarkupStroke{final List<Offset> points;final Color color;final double width,opacity;const _MarkupStroke(this.points,this.color,this.width,this.opacity);}
 class _MarkupPainter extends CustomPainter{
  final List<_MarkupStroke> strokes;const _MarkupPainter(this.strokes);
- @override void paint(Canvas canvas,Size size){for(final stroke in strokes){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*size.width,stroke.points.first.dy*size.height);for(final p in stroke.points.skip(1))path..lineTo(p.dx*size.width,p.dy*size.height);canvas.drawPath(path,Paint()..color=stroke.color..strokeWidth=4..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}}
+ @override void paint(Canvas canvas,Size size){for(final stroke in strokes){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*size.width,stroke.points.first.dy*size.height);for(final p in stroke.points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=stroke.color.withValues(alpha:stroke.opacity)..strokeWidth=stroke.width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}}
  @override bool shouldRepaint(covariant _MarkupPainter old)=>old.strokes!=strokes;
 }
 class _ChatDetailsPage extends StatefulWidget{
