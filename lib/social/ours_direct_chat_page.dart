@@ -1293,7 +1293,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      final duration=player.value.duration,current=player.value.position;
      final max=duration.inMilliseconds>0?duration.inMilliseconds.toDouble():1.0;
      final progress=current.inMilliseconds.toDouble().clamp(0.0,max);
-     String clock(Duration value)=>'\${value.inMinutes.toString().padLeft(2,'0')}:\${(value.inSeconds%60).toString().padLeft(2,'0')}';
+     String clock(Duration value)=>'${value.inMinutes.toString().padLeft(2,'0')}:${(value.inSeconds%60).toString().padLeft(2,'0')}';
      void toggle(){setModal((){player.value.isPlaying?player.pause():player.play();});}
      return Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
       if(message!=null&&message.isNotEmpty)_mediaViewerHeader(dialogContext,message,video:true,close:()=>Navigator.pop(dialogContext)),
@@ -1310,7 +1310,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
         const Spacer(),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:23)),
         const SizedBox(width:8),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!]),boxShadow:[BoxShadow(color:skin.accent.withValues(alpha:.22),blurRadius:16)]),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:32))),
         const SizedBox(width:8),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:25)),
-        const Spacer(),PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('\${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('\${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
+        const Spacer(),PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
        ]),
       ])),
       if(message!=null&&message.isNotEmpty)_mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
@@ -1840,7 +1840,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     Expanded(child:recording
      ?Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:22),const SizedBox(width:10),Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('\${elapsed.inMinutes.toString().padLeft(2,'0')}:\${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])))),
+       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('${elapsed.inMinutes.toString().padLeft(2,'0')}:${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])))),
       ]))
      :TextField(controller:controller,minLines:1,maxLines:5,textInputAction:TextInputAction.send,textDirection:Directionality.of(context),style:const TextStyle(fontSize:14,height:1.25),textAlignVertical:TextAlignVertical.center,onSubmitted:(_)=>onSend(),decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:const TextStyle(fontSize:13,height:1.25),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
     if(!recording)IconButton(constraints:const BoxConstraints.tightFor(width:40,height:42),padding:EdgeInsets.zero,onPressed:sending?null:()async{await _startRecording();refreshComposer((){});},tooltip:t('تسجيل صوتي','Record audio'),icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:21)),
@@ -1856,8 +1856,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final days=today.difference(day).inDays;
   final clock=DateFormat('h:mm a',ar?'ar':'en').format(sent);
   if(days<=0)return clock;
-  if(days==1)return '\${t('أمس','Yesterday')} · $clock';
-  if(days<7)return '\${DateFormat('EEEE',ar?'ar':'en').format(sent)} · $clock';
+  if(days==1)return '${t('أمس','Yesterday')} · $clock';
+  if(days<7)return '${DateFormat('EEEE',ar?'ar':'en').format(sent)} · $clock';
   return DateFormat(ar?'d MMM y':'MMM d, y',ar?'ar':'en').format(sent);
  }
  String _mediaSenderName(Map<String,dynamic> message)=>message['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName);
@@ -1868,9 +1868,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   try{
    if(action=='save'){
     if(video){
-     if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final saved=await FilePicker.platform.saveFile(fileName:'OURS_video_\${DateTime.now().millisecondsSinceEpoch}.$ext',bytes:bytes);if(saved!=null)_show(t('تم حفظ الفيديو بجودته الأصلية','Video saved in its original quality'));}
+     if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final saved=await FilePicker.platform.saveFile(fileName:'OURS_video_${DateTime.now().millisecondsSinceEpoch}.$ext',bytes:bytes);if(saved!=null)_show(t('تم حفظ الفيديو بجودته الأصلية','Video saved in its original quality'));}
      else{await _saveVideoLocally(path);}
-    }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_\${DateTime.now().millisecondsSinceEpoch}.$ext',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}
+    }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.$ext',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}
     else if(url!=null){await _saveImageLocally(url);}
     return;
    }
@@ -1880,7 +1880,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);
     final original=(message['file_name']??'image.jpg').toString(),ext=original.contains('.')?original.split('.').last.toLowerCase():'jpg';
     final safeExt=['png','jpg','jpeg','webp','gif'].contains(ext)?ext:'jpg';
-    await _upload(bytes,'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.$safeExt','sticker');
+    await _upload(bytes,'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.$safeExt','sticker');
     return;
    }
    if(action=='delete'){close();await _messageActions(context,message,mine,type,path,presetChoice:mine?'everyone':'local');}
