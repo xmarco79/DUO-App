@@ -1324,49 +1324,42 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
 
  Future<void> _consumeTemporaryMedia(String messageId) async{
   VideoPlayerController? videoController;
-  final mediaReplyController=TextEditingController();
+  final replyController=TextEditingController();
   try{
    final media=messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
+   if(media.isEmpty)return;
    final isVideo=media['mime_type']?.toString().startsWith('video/')==true||media['message_type']=='video';
-   // Validate the storage link before consuming a view so network/storage failures
-   // don't burn the user's limited view count.
    final originalPath=(media['body']??'').toString();
    if(originalPath.isEmpty||originalPath=='[viewed]'){_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final url=await _signed(originalPath);
    if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:25));}
-   else {
-    // Confirm image is decodable before consuming its view.
-    // Do not block opening on a full-resolution decode; the viewer streams the image immediately.
-   }
-   final path=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
-   if(path==null||path.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
-    final temporaryVideo = videoController;
+   final consumedPath=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
+   if(consumedPath==null||consumedPath.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
+   final player=videoController;
    if(!mounted)return;
-   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
-    Padding(padding:const EdgeInsets.all(12),child:Text(isVideo?t('فيديو مؤقت','Temporary video'):t('صورة مؤقتة','Temporary photo'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))),
-    Expanded(child:Center(child:isVideo && temporaryVideo != null?AspectRatio(aspectRatio:temporaryVideo.value.aspectRatio,child:VideoPlayer(temporaryVideo)):InteractiveViewer(minScale:.5,maxScale:4,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.medium)))),
-    if(isVideo && temporaryVideo != null)Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>temporaryVideo.value.isPlaying?temporaryVideo.pause():temporaryVideo.play(),icon:Icon(temporaryVideo.value.isPlaying?Icons.pause:Icons.play_arrow,color:Colors.white)),IconButton(onPressed:()=>temporaryVideo.seekTo(Duration.zero),icon:const Icon(Icons.replay,color:Colors.white))]),
-    _mediaReplyComposer(
-     controller:mediaReplyController,message:media,
-     onSend:(){
-      final text=mediaReplyController.text.trim();
-      if(text.isEmpty||sending)return;
-      Navigator.pop(ctx);
-      if(!mounted)return;
-      setState(()=>replyTo=Map<String,dynamic>.from(media));
-      input.text=text;
-      _sendText();
-     },
-    ),
-    Padding(padding:const EdgeInsets.fromLTRB(14,5,14,10),child:TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إغلاق','Close'),style:const TextStyle(color:Colors.white))))
-   ])))));
+   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal)=>Dialog.fullscreen(
+    backgroundColor:const Color(0xFF08070D),
+    child:SafeArea(child:Column(children:[
+     _mediaViewerHeader(dialogContext,media,video:isVideo,url:url,close:()=>Navigator.pop(dialogContext)),
+     Expanded(child:isVideo&&player!=null
+      ?LayoutBuilder(builder:(ctx,c){final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;var width=c.maxWidth,height=width/ratio;if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}return Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player)));})
+      :LayoutBuilder(builder:(ctx,c)=>InteractiveViewer(minScale:1,maxScale:5,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))))))),
+     if(isVideo&&player!=null)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+      IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent)),
+      IconButton(onPressed:()=>setModal(()=>player.value.isPlaying?player.pause():player.play()),icon:Icon(player.value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:skin.accent,size:38)),
+     ])),
+     _mediaReplyComposer(controller:replyController,message:media,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(media));input.text=text;_sendText();}),
+    ])),
+   )));
    final row=await db.from('duo_direct_messages').select('view_count,max_views').eq('id',messageId).maybeSingle();
    final count=(row?['view_count'] as num?)?.toInt()??1,limit=(row?['max_views'] as num?)?.toInt()??1;
-   if(count>=limit)await db.storage.from(_bucket).remove([path]);
+   if(count>=limit)await db.storage.from(_bucket).remove([consumedPath]);
    if(mounted)await _load();
   }catch(e){_show(t('تعذر فتح الوسائط: $e','Could not open media: $e'));}
-  finally{await videoController?.dispose();mediaReplyController.dispose();}
+  finally{await videoController?.dispose();replyController.dispose();}
  }
+
+
  Future<void> _showAttachments() async{
   final choice=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,22),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
    Text(t('إرسال الوسائط','Share media'),style:TextStyle(color:skin.accent,fontSize:18,fontWeight:FontWeight.w800)),
