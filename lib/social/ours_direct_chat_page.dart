@@ -1346,7 +1346,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     backgroundColor:const Color(0xFF08070D),
      child:SafeArea(child:Column(children:[
       Expanded(child:LayoutBuilder(builder:(ctx,c){
-       if(!isVideo||player==null)return InteractiveViewer(minScale:1,maxScale:5,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white))))));
+       if(!isVideo||player==null)return Stack(fit:StackFit.expand,children:[InteractiveViewer(minScale:1,maxScale:5,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))))),Positioned(top:0,left:0,right:0,child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.72),Colors.transparent])),child:_mediaViewerHeader(dialogContext,media,video:false,url:url,close:()=>Navigator.pop(dialogContext))))]);
        final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;var width=c.maxWidth,height=width/ratio;if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
        return Stack(fit:StackFit.expand,children:[
         Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player))),
@@ -3303,9 +3303,9 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    final image=await decoded;final w=image.width.toDouble(),h=image.height.toDouble();
    final path=Path()..moveTo(points.first.dx*w,points.first.dy*h);
    for(final p in points.skip(1)){path.lineTo(p.dx*w,p.dy*h);}path.close();
-   final raw=path.getBounds().inflate(math.max(8.0,math.min(w,h)*.012));
+   final raw=path.getBounds().inflate(math.max(8.0,math.min(w,h)*.012).toDouble());
    final bounds=Rect.fromLTRB(raw.left.clamp(0.0,w).toDouble(),raw.top.clamp(0.0,h).toDouble(),raw.right.clamp(0.0,w).toDouble(),raw.bottom.clamp(0.0,h).toDouble());
-   final outW=math.max(1,bounds.width.ceil()),outH=math.max(1,bounds.height.ceil());
+   final outW=math.max(1,bounds.width.ceil()).toInt(),outH=math.max(1,bounds.height.ceil()).toInt();
    final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
    canvas.translate(-bounds.left,-bounds.top);canvas.clipPath(path);
    canvas.drawImage(image,Offset.zero,Paint()..filterQuality=FilterQuality.high);
@@ -3326,7 +3326,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    if(!s.hasData)return CircularProgressIndicator(color:widget.skin.accent);
    final img=s.data!;final ratio=img.width/img.height;
    return LayoutBuilder(builder:(ctx,c){
-    final width=math.min(c.maxWidth,c.maxHeight*ratio),height=width/ratio;
+    final width=math.min<double>(c.maxWidth,c.maxHeight*ratio),height=width/ratio;
     return Container(width:width,height:height,decoration:BoxDecoration(color:const Color(0xFF20202B),borderRadius:BorderRadius.circular(18),border:Border.all(color:widget.skin.accent.withValues(alpha:.22))),
      child:ClipRRect(borderRadius:BorderRadius.circular(18),child:Stack(fit:StackFit.expand,children:[
       Image.memory(widget.bytes,fit:BoxFit.fill),CustomPaint(painter:_StickerTracePainter(points)),
