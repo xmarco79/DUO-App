@@ -1871,9 +1871,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(action=='reply'){close();if(mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));_bottom();return;}
    if(action=='sticker'&&!video){
     final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);
-    final original=(message['file_name']??'image.jpg').toString(),ext=original.contains('.')?original.split('.').last.toLowerCase():'jpg';
-    final safeExt=['png','jpg','jpeg','webp','gif'].contains(ext)?ext:'jpg';
-    await _upload(bytes,'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.$safeExt','sticker');
+    if(!mounted)return;
+    await showDialog<void>(context:context,builder:(_)=>_StickerCreationDialog(bytes:bytes,skin:skin,ar:ar));
     return;
    }
    if(action=='delete'){close();await _messageActions(context,message,mine,type,path,presetChoice:mine?'everyone':'local');}
@@ -1888,7 +1887,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    PopupMenuItem(value:'reply',child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('رد','Reply'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:18),const SizedBox(width:10),Text(t('حذف','Delete'),style:const TextStyle(color:Colors.redAccent))])),
   ];
-  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:ui.TextDirection.ltr,children:[
+  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,children:[
    IconButton(tooltip:t('رجوع','Back'),onPressed:close,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:40,height:42),icon:const Icon(Icons.arrow_back_ios_new_rounded,color:Colors.white,size:21)),
    const SizedBox(width:7),
    Expanded(child:Directionality(textDirection:Directionality.of(context),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
