@@ -2204,11 +2204,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
-           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent)))
+           else if(isVideoMessage&&localImagePath!=null&&File(localImagePath).existsSync())InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString(),localFile:File(localImagePath)),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:'',file:File(localImagePath),accent:skin.accent,maxWidth:178,maxHeight:220)))
           else if(isVideoMessage)FutureBuilder<String>(future:_signed(path),builder:(c,s){
            if(s.hasError)return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.play_circle_fill_rounded,color:skin.accent,size:38),const SizedBox(height:5),Text(t('تشغيل الفيديو','Play video'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700))]))));
            if(!s.hasData)return Container(width:180,height:102,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16)),child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2)));
-           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent)));
+           return InkWell(onTap:()=>_playVideo(path,messageId:m['id'].toString()),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:_LibraryVideoPreview(url:s.data!,accent:skin.accent,maxWidth:178,maxHeight:220)));
           })
           else if(type=='image'&&localImagePath!=null&&File(localImagePath).existsSync())
             GestureDetector(
@@ -3177,7 +3177,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
                        : s.hasData
                         ? GestureDetector(onTap:()=>_playSelfVideo(body),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:ConstrainedBox(
                            constraints:const BoxConstraints(maxWidth:178,maxHeight:220),
-                           child:_LibraryVideoPreview(url:s.data!,accent:skin.accent),
+                           child:_LibraryVideoPreview(url:s.data!,accent:skin.accent,maxWidth:178,maxHeight:220),
                           )))
                         : SizedBox(width:160,height:96,child:Center(child:CircularProgressIndicator(color:skin.accent))),
                      )
