@@ -1344,15 +1344,19 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(!mounted)return;
    await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal)=>Dialog.fullscreen(
     backgroundColor:const Color(0xFF08070D),
-    child:SafeArea(child:Column(children:[
-     _mediaViewerHeader(dialogContext,media,video:isVideo,url:url,close:()=>Navigator.pop(dialogContext)),
-     Expanded(child:isVideo&&player!=null
-      ?LayoutBuilder(builder:(ctx,c){final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;var width=c.maxWidth,height=width/ratio;if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}return Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player)));})
-      :LayoutBuilder(builder:(ctx,c)=>InteractiveViewer(minScale:1,maxScale:5,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))))))),
-     if(isVideo&&player!=null)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-      IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent)),
-      IconButton(onPressed:()=>setModal(()=>player.value.isPlaying?player.pause():player.play()),icon:Icon(player.value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:skin.accent,size:38)),
-     ])),
+     child:SafeArea(child:Column(children:[
+      Expanded(child:LayoutBuilder(builder:(ctx,c){
+       if(!isVideo||player==null)return InteractiveViewer(minScale:1,maxScale:5,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white))))));
+       final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;var width=c.maxWidth,height=width/ratio;if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
+       return Stack(fit:StackFit.expand,children:[
+        Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player))),
+        Positioned(top:0,left:0,right:0,child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.72),Colors.transparent])),child:_mediaViewerHeader(dialogContext,media,video:true,url:url,close:()=>Navigator.pop(dialogContext)))),
+        Positioned(left:18,right:18,bottom:14,child:Container(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.66),borderRadius:BorderRadius.circular(28)),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+         IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent)),
+         IconButton(onPressed:()=>setModal(()=>player.value.isPlaying?player.pause():player.play()),icon:Icon(player.value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:skin.accent,size:40)),
+        ]))),
+       ]);
+      })),
      _mediaReplyComposer(controller:replyController,message:media,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(media));input.text=text;_sendText();}),
     ])),
    )));
