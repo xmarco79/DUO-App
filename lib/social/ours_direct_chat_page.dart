@@ -1888,7 +1888,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    PopupMenuItem(value:'reply',child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('رد','Reply'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:18),const SizedBox(width:10),Text(t('حذف','Delete'),style:const TextStyle(color:Colors.redAccent))])),
   ];
-  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:TextDirection.ltr,children:[
+  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:ui.TextDirection.ltr,children:[
    IconButton(tooltip:t('رجوع','Back'),onPressed:close,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:40,height:42),icon:const Icon(Icons.arrow_back_ios_new_rounded,color:Colors.white,size:21)),
    const SizedBox(width:7),
    Expanded(child:Directionality(textDirection:Directionality.of(context),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1909,7 +1909,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    _mediaViewerHeader(dialogContext,message,video:false,url:url,localFile:localFile,close:()=>Navigator.pop(dialogContext)),
    Expanded(child:LayoutBuilder(builder:(ctx,c)=>InteractiveViewer(minScale:1,maxScale:5,panEnabled:true,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:localFile!=null?Image.file(localFile,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))):Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))))))),
    _mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
-  ])))));
+  ]))));
   replyController.dispose();
  }
 
