@@ -1310,7 +1310,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
           const Spacer(),IconButton(constraints:const BoxConstraints.tightFor(width:38,height:36),padding:EdgeInsets.zero,onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:21)),
           const SizedBox(width:6),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!])),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:28))),
           const SizedBox(width:6),IconButton(constraints:const BoxConstraints.tightFor(width:38,height:36),padding:EdgeInsets.zero,onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:23)),
-          const Spacer(),PopupMenuButton<double>(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:36),color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('\${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(5),child:Text('\${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)))),
+          const Spacer(),PopupMenuButton<double>(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:38,height:36),color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(5),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)))),
          ])
         ]))
        ]);
@@ -1884,14 +1884,14 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
  Future<void> _saveCreatedSticker(Uint8List bytes)async{
   if(widget.spaceId==null){
-   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:bytes);
+   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:bytes);
    if(result!=null&&mounted)_show(t('تم حفظ الملصق كصورة PNG بدون إطار','Sticker saved as a borderless PNG image'));
    return;
   }
   final controller=TextEditingController(text:t('ملصقاتنا','OURS'));
   final pack=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('حفظ الملصق في حزمة','Save sticker to a pack')),content:TextField(controller:controller,maxLength:32,decoration:InputDecoration(labelText:t('اسم الحزمة','Pack name'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('حفظ','Save'))]));
   controller.dispose();if(pack==null||pack.isEmpty)return;
-  final path='\${widget.spaceId}/\${uid}/\${DateTime.now().microsecondsSinceEpoch}_OURS_sticker.png';
+  final path='${widget.spaceId}/${uid}/${DateTime.now().microsecondsSinceEpoch}_OURS_sticker.png';
   try{
    await db.storage.from('ours-stickers').uploadBinary(path,bytes,fileOptions:const FileOptions(contentType:'image/png',upsert:false,cacheControl:'3600'));
    try{
@@ -3349,7 +3349,7 @@ class _StickerCreationDialogState extends State<_StickerCreationDialog>{
    canvas.drawImageRect(source,crop,target,Paint()..filterQuality=FilterQuality.high);
    final image=await recorder.endRecording().toImage(target.width.toInt(),target.height.toInt());
    final data=await image.toByteData(format:ui.ImageByteFormat.png);if(data==null)throw Exception('encode');
-   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:data.buffer.asUint8List());
+   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:data.buffer.asUint8List());
    if(!mounted)return;
    Navigator.pop(context,output);
   }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
