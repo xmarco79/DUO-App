@@ -1874,11 +1874,31 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(action=='sticker'&&!video){
     final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);
     if(!mounted)return;
-    await showDialog<void>(context:context,builder:(_)=>_StickerCreationDialog(bytes:bytes,skin:skin,ar:ar));
+    final stickerBytes=await showDialog<Uint8List>(context:context,builder:(_)=>_StickerCreationDialog(bytes:bytes,skin:skin,ar:ar));
+    if(stickerBytes!=null&&mounted)await _saveCreatedSticker(stickerBytes);
     return;
    }
    if(action=='delete'){close();await _messageActions(context,message,mine,type,path,presetChoice:mine?'everyone':'local');}
   }catch(e){if(mounted)_show(t('تعذر تنفيذ الخيار: $e','Could not complete this action: $e'));}
+ }
+
+ Future<void> _saveCreatedSticker(Uint8List bytes)async{
+  if(widget.spaceId==null){
+   final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:bytes);
+   if(result!=null&&mounted)_show(t('تم حفظ الملصق كصورة PNG بدون إطار','Sticker saved as a borderless PNG image'));
+   return;
+  }
+  final controller=TextEditingController(text:t('ملصقاتنا','OURS'));
+  final pack=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:skin.bg,title:Text(t('حفظ الملصق في حزمة','Save sticker to a pack')),content:TextField(controller:controller,maxLength:32,decoration:InputDecoration(labelText:t('اسم الحزمة','Pack name'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:Text(t('حفظ','Save'))]));
+  controller.dispose();if(pack==null||pack.isEmpty)return;
+  final path='\${widget.spaceId}/\${uid}/\${DateTime.now().microsecondsSinceEpoch}_OURS_sticker.png';
+  try{
+   await db.storage.from('ours-stickers').uploadBinary(path,bytes,fileOptions:const FileOptions(contentType:'image/png',upsert:false,cacheControl:'3600'));
+   try{
+    await db.from('duo_stickers').insert({'space_id':widget.spaceId,'created_by':uid,'sticker_type':'image','content':'OURS sticker','storage_path':path,'pack_name':pack,'display_name':'OURS_sticker.png','is_animated':false});
+    if(mounted)_show(t('تمت إضافة الملصق إلى الحزمة دون إرساله','Sticker added to the pack without sending it'));
+   }catch(e){await db.storage.from('ours-stickers').remove([path]);rethrow;}
+  }catch(e){if(mounted)_show(t('تعذر حفظ الملصق: $e','Could not save sticker: $e'));}
  }
 
  Widget _mediaViewerHeader(BuildContext dialogContext,Map<String,dynamic> message,{required bool video,String? url,File? localFile,required VoidCallback close}){
@@ -3328,7 +3348,7 @@ class _StickerCreationDialogState extends State<_StickerCreationDialog>{
    final data=await image.toByteData(format:ui.ImageByteFormat.png);if(data==null)throw Exception('encode');
    final result=await FilePicker.platform.saveFile(fileName:'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:data.buffer.asUint8List());
    if(!mounted)return;
-   if(result!=null){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الملصق كصورة PNG بدون إطار','Sticker saved as a borderless PNG image'))));}
+   Navigator.pop(context,output);
   }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
   finally{if(mounted)setState(()=>saving=false);}
  }
