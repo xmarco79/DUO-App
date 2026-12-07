@@ -22,6 +22,7 @@ on:
       - feature/ours-watch-music-studio-upgrade-20261203
       - feature/ours-polish-20261206
       - feature/ours-polish-fixes-20261206
+      - feature/ours-media-viewer-redesign-20261207
       - feature/ours-watch-together-fullscreen-20261203
       - feature/ours-studio-ibis-mini-20261203
   pull_request:
