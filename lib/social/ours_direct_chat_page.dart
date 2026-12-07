@@ -1273,83 +1273,55 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(mounted)_show(t('تعذر حفظ الفيديو: $e','Could not save video: $e'));
   }
  }
- Future<void> _playVideo(String path,{String? messageId,File? localFile}) async {
+ Future<void> _playVideo(String path,{String? messageId,File? localFile}) async{
   VideoPlayerController? controller;
-  final mediaReplyController=TextEditingController();
-  final mediaMessage=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
-  try {
+  final replyController=TextEditingController();
+  final message=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
+  try{
    if(localFile==null&&(path.isEmpty||path=='[viewed]'))throw Exception('Video is unavailable');
-   if(localFile!=null){controller=VideoPlayerController.file(localFile);}
-   else{final url=await _signed(path);controller=VideoPlayerController.networkUrl(Uri.parse(url));}
+   controller=localFile!=null?VideoPlayerController.file(localFile):VideoPlayerController.networkUrl(Uri.parse(await _signed(path)));
    await controller.initialize();
    final player=controller;
    if(!mounted){await player.dispose();return;}
    await player.setLooping(false);
    StateSetter? refreshModal;
-   double? saveProgress;
-   bool savingVideo=false;
    void refreshPlayer(){if(mounted&&player.value.isInitialized)refreshModal?.call((){});}
    player.addListener(refreshPlayer);
-   try{await showDialog<void>(context:context,barrierDismissible:false,barrierColor:Colors.black,builder:(ctx){
-    return StatefulBuilder(builder:(ctx,setModal){
+   try{
+    await showDialog<void>(context:context,barrierDismissible:false,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal){
      refreshModal=setModal;
-     void toggle(){setModal((){player.value.isPlaying?player.pause():player.play();});}
-     String clock(Duration d){final sec=d.inSeconds;return '${(sec~/60).toString().padLeft(2,'0')}:${(sec%60).toString().padLeft(2,'0')}';}
-     final duration=player.value.duration;
-     final current=player.value.position;
+     final duration=player.value.duration,current=player.value.position;
      final max=duration.inMilliseconds>0?duration.inMilliseconds.toDouble():1.0;
      final progress=current.inMilliseconds.toDouble().clamp(0.0,max);
-     return Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Stack(children:[
-      Positioned.fill(child:Container(decoration:BoxDecoration(gradient:RadialGradient(center:Alignment.center,radius:1.1,colors:[skin.partner.withValues(alpha:.65),const Color(0xFF08070D)])))),
-      Column(children:[
-       Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),child:Row(children:[
-        IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white,size:25)),
-        if(localFile==null)IconButton(tooltip:t('حفظ الفيديو','Save video'),onPressed:savingVideo?null:()=>_saveVideoLocally(path,onProgress:(value){if(mounted)refreshModal?.call((){saveProgress=value;savingVideo=value==null||value<1;});}).whenComplete(()=>refreshModal?.call((){savingVideo=false;saveProgress=null;})),icon:Icon(savingVideo?Icons.downloading_rounded:Icons.download_rounded,color:_gold,size:23)),
-        const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('مشاهدة الفيديو','Video playback'),style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:16)),Text(t('مشغل OURS','OURS PLAYER'),style:TextStyle(color:_gold,fontWeight:FontWeight.w700,fontSize:10,letterSpacing:1.6)),if(savingVideo)Text(saveProgress==null?t('جارٍ الحفظ…','Saving…'):'${(saveProgress!*100).round()}%',style:TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.w700))])),
-        Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:_gold.withValues(alpha:.12),border:Border.all(color:_gold.withValues(alpha:.3)),borderRadius:BorderRadius.circular(20)),child:Text('VIDEO',style:TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1.2)))
-       ])),
-       Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:AspectRatio(aspectRatio:player.value.aspectRatio>0?player.value.aspectRatio:16/9,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(fit:StackFit.expand,children:[
-        VideoPlayer(player),
-        if(!player.value.isPlaying)Container(color:Colors.black.withValues(alpha:.16),child:Center(child:InkWell(onTap:toggle,borderRadius:BorderRadius.circular(48),child:Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:_gold.withValues(alpha:.18),border:Border.all(color:_gold.withValues(alpha:.8),width:1.4)),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:48))))),
-        if(player.value.isPlaying)Positioned(bottom:10,right:10,child:Container(padding:const EdgeInsets.all(6),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.35),borderRadius:BorderRadius.circular(8)),child:const Icon(Icons.equalizer_rounded,color:_gold,size:16)))
-       ])))))),
-       Padding(padding:const EdgeInsets.fromLTRB(18,18,18,22),child:Container(padding:const EdgeInsets.fromLTRB(14,14,14,12),decoration:BoxDecoration(color:const Color(0xFF171421),borderRadius:BorderRadius.circular(22),border:Border.all(color:_gold.withValues(alpha:.18)),boxShadow:[BoxShadow(color:_gold.withValues(alpha:.06),blurRadius:18)]),child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white)),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:_gold,inactiveColor:Colors.white12)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65)))]),
-        Row(children:[
-         IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:26)),
-         const Spacer(),
-         IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:24)),
-         const SizedBox(width:10),
-         InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:58,height:58,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[_gold,Color.lerp(_gold,skin.accent,.5)!]),boxShadow:[BoxShadow(color:_gold.withValues(alpha:.24),blurRadius:18)]),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:const Color(0xFF18121F),size:34))),
-         const SizedBox(width:10),
-         IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:26)),
-         const Spacer(),
-         PopupMenuButton<double>(initialValue:1.0,color:const Color(0xFF282333),onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('${player.value.playbackSpeed}x',style:TextStyle(color:_gold,fontWeight:FontWeight.w800))))
-        ]),
-        if(messageId!=null&&mediaMessage!=null&&mediaMessage.isNotEmpty)Padding(
-         padding:const EdgeInsets.only(top:8),
-         child:_mediaReplyComposer(
-          controller:mediaReplyController,message:mediaMessage,
-          onSend:(){
-           final text=mediaReplyController.text.trim();
-           if(text.isEmpty||sending)return;
-           Navigator.pop(ctx);
-           if(!mounted)return;
-           setState(()=>replyTo=Map<String,dynamic>.from(mediaMessage));
-           input.text=text;
-           _sendText();
-          },
-         ),
-        ),
-        if(messageId!=null)TextButton.icon(onPressed:(){Navigator.pop(ctx);_jumpToMessage(messageId);},icon:Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:16),label:Text(t('العودة إلى الرسالة','Back to message'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)))
-       ])))
-      ])
+     String clock(Duration value)=>'\${value.inMinutes.toString().padLeft(2,'0')}:\${(value.inSeconds%60).toString().padLeft(2,'0')}';
+     void toggle(){setModal((){player.value.isPlaying?player.pause():player.play();});}
+     return Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
+      if(message!=null&&message.isNotEmpty)_mediaViewerHeader(dialogContext,message,video:true,close:()=>Navigator.pop(dialogContext)),
+      Expanded(child:LayoutBuilder(builder:(ctx,c){
+       final ratio=player.value.aspectRatio>0?player.value.aspectRatio:16/9;
+       var width=c.maxWidth,height=width/ratio;
+       if(height>c.maxHeight){height=c.maxHeight;width=height*ratio;}
+       return Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player)));
+      })),
+      Container(margin:const EdgeInsets.fromLTRB(10,5,10,4),padding:const EdgeInsets.fromLTRB(13,9,13,7),decoration:BoxDecoration(color:const Color(0xFF171421),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.20))),child:Column(mainAxisSize:MainAxisSize.min,children:[
+       Row(children:[Text(clock(current),style:const TextStyle(color:Colors.white,fontSize:11,fontFeatures:[FontFeature.tabularFigures()])),Expanded(child:Slider(value:progress,min:0,max:max,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white24)),Text(clock(duration),style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:11,fontFeatures:[FontFeature.tabularFigures()]))]),
+       Row(children:[
+        IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds-10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.replay_10_rounded,color:Colors.white,size:25)),
+        const Spacer(),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:const Icon(Icons.restart_alt_rounded,color:Colors.white70,size:23)),
+        const SizedBox(width:8),InkWell(onTap:toggle,borderRadius:BorderRadius.circular(40),child:Container(width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[skin.accent,Color.lerp(skin.accent,skin.partner,.42)!]),boxShadow:[BoxShadow(color:skin.accent.withValues(alpha:.22),blurRadius:16)]),child:Icon(player.value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.bg,size:32))),
+        const SizedBox(width:8),IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration(seconds:(current.inSeconds+10).clamp(0,duration.inSeconds).toInt()))),icon:const Icon(Icons.forward_10_rounded,color:Colors.white,size:25)),
+        const Spacer(),PopupMenuButton<double>(color:skin.partner,onSelected:(v)=>setModal(()=>player.setPlaybackSpeed(v)),itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map<PopupMenuEntry<double>>((v)=>PopupMenuItem<double>(value:v,child:Text('\${v}x',style:const TextStyle(color:Colors.white)))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text('\${player.value.playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
+       ]),
+      ])),
+      if(message!=null&&message.isNotEmpty)_mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
      ])));
-    });
-   });}finally{player.removeListener(refreshPlayer);}
+    }));
+   }finally{player.removeListener(refreshPlayer);}
   }catch(e){_show(t('تعذر تشغيل الفيديو. تحقق من الاتصال.','Could not play video. Check your connection.'));}
-  finally{await controller?.dispose();mediaReplyController.dispose();}
+  finally{await controller?.dispose();replyController.dispose();}
  }
+
+
  Future<void> _consumeTemporaryMedia(String messageId) async{
   VideoPlayerController? videoController;
   final mediaReplyController=TextEditingController();
@@ -1859,112 +1831,96 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   if(changed){await _persistChatCache();if(mounted)setState((){});}
  }
  Widget _mediaReplyComposer({required TextEditingController controller,required Map<String,dynamic> message,required VoidCallback onSend}) {
-   return StatefulBuilder(builder:(composerContext,refreshComposer)=>SafeArea(top:false,child:Container(
-    // The media viewer uses the same compact composer language as the chat,
-    // intentionally omitting the attachment (+) action.
-    margin:const EdgeInsets.fromLTRB(10,4,10,6),
-    padding:const EdgeInsets.fromLTRB(9,8,9,7),
-    decoration:_oursGlassPanelDecoration(skin),
-    child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-     if(recording)IconButton(
-      constraints:const BoxConstraints.tightFor(width:38,height:42),
-      padding:EdgeInsets.zero,
-      onPressed:()async{await _cancelRecording();refreshComposer((){});},
-      tooltip:t('إلغاء التسجيل','Cancel recording'),
-      icon:Icon(Icons.close_rounded,color:skin.accent,size:20),
-     ),
-     Expanded(child:recording
-      ?Container(
-       padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),
-       decoration:BoxDecoration(
-        gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),
-        borderRadius:BorderRadius.circular(20),
-        border:Border.all(color:skin.accent.withValues(alpha:.22)),
-       ),
-       child:Row(children:[
-        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:22),
-        const SizedBox(width:10),
-        Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-        Container(
-         padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),
-         decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),
-         child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('${elapsed.inMinutes.toString().padLeft(2,'0')}:${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()]))),
-        ),
-       ]),
-      )
-      :TextField(
-       controller:controller,minLines:1,maxLines:5,
-       textInputAction:TextInputAction.send,
-       textDirection:Directionality.of(context),
-       style:const TextStyle(fontSize:14,height:1.25),
-       textAlignVertical:TextAlignVertical.center,
-       onSubmitted:(_)=>onSend(),
-       decoration:InputDecoration(
-        isDense:true,
-        hintText:t('اكتب رسالة…','Write a message…'),
-        hintStyle:const TextStyle(fontSize:13,height:1.25),
-        filled:true,fillColor:skin.partner.withValues(alpha:.94),
-        border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
-        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),
-        focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),
-        contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
-       ),
-      )),
-     if(!recording)IconButton(
-      constraints:const BoxConstraints.tightFor(width:40,height:42),
-      padding:EdgeInsets.zero,
-      onPressed:sending?null:()async{await _startRecording();refreshComposer((){});},
-      tooltip:t('تسجيل صوتي','Record audio'),
-      icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:21),
-     ),
-     IconButton(
-      constraints:const BoxConstraints.tightFor(width:42,height:42),
-      padding:EdgeInsets.zero,
-      visualDensity:VisualDensity.standard,
-      onPressed:sending?null:recording?()async{await _sendRecording();refreshComposer((){});}:onSend,
-      style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),
-      icon:const Icon(Icons.send_rounded,size:20),
-      tooltip:t('إرسال','Send'),
-     ),
-    ]),
-   )));
-  }
+  return StatefulBuilder(builder:(composerContext,refreshComposer)=>SafeArea(top:false,child:Container(
+   margin:const EdgeInsets.fromLTRB(10,4,10,6),padding:const EdgeInsets.fromLTRB(9,8,9,7),
+   decoration:_oursGlassPanelDecoration(skin),
+   child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+    if(recording)IconButton(constraints:const BoxConstraints.tightFor(width:38,height:42),padding:EdgeInsets.zero,onPressed:()async{await _cancelRecording();refreshComposer((){});},tooltip:t('إلغاء التسجيل','Cancel recording'),icon:Icon(Icons.close_rounded,color:skin.accent,size:20)),
+    if(!recording)IconButton(constraints:const BoxConstraints.tightFor(width:40,height:42),padding:EdgeInsets.zero,onPressed:uploading||sending?null:(){setState(()=>replyTo=message);_showAttachments();},tooltip:t('إرفاق صورة أو فيديو أو ملف أو ملصق','Attach photo, video, file or sticker'),icon:Icon(Icons.add_circle_outline_rounded,color:skin.accent,size:22)),
+    Expanded(child:recording
+     ?Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
+       Icon(Icons.graphic_eq_rounded,color:skin.accent,size:22),const SizedBox(width:10),Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
+       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('\${elapsed.inMinutes.toString().padLeft(2,'0')}:\${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])))),
+      ]))
+     :TextField(controller:controller,minLines:1,maxLines:5,textInputAction:TextInputAction.send,textDirection:Directionality.of(context),style:const TextStyle(fontSize:14,height:1.25),textAlignVertical:TextAlignVertical.center,onSubmitted:(_)=>onSend(),decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:const TextStyle(fontSize:13,height:1.25),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
+    if(!recording)IconButton(constraints:const BoxConstraints.tightFor(width:40,height:42),padding:EdgeInsets.zero,onPressed:sending?null:()async{await _startRecording();refreshComposer((){});},tooltip:t('تسجيل صوتي','Record audio'),icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:21)),
+    IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,visualDensity:VisualDensity.standard,onPressed:sending?null:recording?()async{await _sendRecording();refreshComposer((){});}:onSend,style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20),tooltip:t('إرسال','Send')),
+   ]),
+  )));
+ }
+
+ String _mediaSentAt(Map<String,dynamic> message){
+  final sent=DateTime.tryParse(message['created_at']?.toString()??'')?.toLocal();
+  if(sent==null)return '';
+  final today=DateUtils.dateOnly(DateTime.now()),day=DateUtils.dateOnly(sent);
+  final days=today.difference(day).inDays;
+  final clock=DateFormat('h:mm a',ar?'ar':'en').format(sent);
+  if(days<=0)return clock;
+  if(days==1)return '\${t('أمس','Yesterday')} · $clock';
+  if(days<7)return '\${DateFormat('EEEE',ar?'ar':'en').format(sent)} · $clock';
+  return DateFormat(ar?'d MMM y':'MMM d, y',ar?'ar':'en').format(sent);
+ }
+ String _mediaSenderName(Map<String,dynamic> message)=>message['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName);
+
+ Future<void> _mediaViewerAction(String action,Map<String,dynamic> message,{required bool video,String? url,File? localFile,required VoidCallback close})async{
+  final id=message['id']?.toString()??'',path=(message['body']??'').toString();
+  final type=(message['message_type']??(video?'video':'image')).toString(),mine=message['sender_id']==uid;
+  try{
+   if(action=='save'){
+    if(video){
+     if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final saved=await FilePicker.platform.saveFile(fileName:'OURS_video_\${DateTime.now().millisecondsSinceEpoch}.$ext',bytes:bytes);if(saved!=null)_show(t('تم حفظ الفيديو بجودته الأصلية','Video saved in its original quality'));}
+     else{await _saveVideoLocally(path);}
+    }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_\${DateTime.now().millisecondsSinceEpoch}.$ext',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}
+    else if(url!=null){await _saveImageLocally(url);}
+    return;
+   }
+   if(action=='chat'){close();if(id.isNotEmpty)_jumpToMessage(id);return;}
+   if(action=='reply'){close();if(mounted)setState(()=>replyTo=Map<String,dynamic>.from(message));_bottom();return;}
+   if(action=='sticker'&&!video){
+    final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);
+    final original=(message['file_name']??'image.jpg').toString(),ext=original.contains('.')?original.split('.').last.toLowerCase():'jpg';
+    final safeExt=['png','jpg','jpeg','webp','gif'].contains(ext)?ext:'jpg';
+    await _upload(bytes,'OURS_sticker_\${DateTime.now().millisecondsSinceEpoch}.$safeExt','sticker');
+    return;
+   }
+   if(action=='delete'){close();await _messageActions(context,message,mine,type,path,presetChoice:mine?'everyone':'local');}
+  }catch(e){if(mounted)_show(t('تعذر تنفيذ الخيار: $e','Could not complete this action: $e'));}
+ }
+
+ Widget _mediaViewerHeader(BuildContext dialogContext,Map<String,dynamic> message,{required bool video,String? url,File? localFile,required VoidCallback close}){
+  final items=<PopupMenuEntry<String>>[
+   PopupMenuItem(value:'save',child:Row(children:[Icon(Icons.download_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('حفظ','Save'),style:const TextStyle(color:Colors.white))])),
+   PopupMenuItem(value:'chat',child:Row(children:[Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('إظهار في المحادثة','Show in chat'),style:const TextStyle(color:Colors.white))])),
+   if(!video)PopupMenuItem(value:'sticker',child:Row(children:[Icon(Icons.sticky_note_2_outlined,color:skin.accent,size:18),const SizedBox(width:10),Text(t('إنشاء ملصق','Create sticker'),style:const TextStyle(color:Colors.white))])),
+   PopupMenuItem(value:'reply',child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('رد','Reply'),style:const TextStyle(color:Colors.white))])),
+   PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:18),const SizedBox(width:10),Text(t('حذف','Delete'),style:const TextStyle(color:Colors.redAccent))])),
+  ];
+  return Padding(padding:const EdgeInsets.fromLTRB(8,4,8,5),child:Row(textDirection:TextDirection.ltr,children:[
+   IconButton(tooltip:t('رجوع','Back'),onPressed:close,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:40,height:42),icon:const Icon(Icons.arrow_back_ios_new_rounded,color:Colors.white,size:21)),
+   const SizedBox(width:7),
+   Expanded(child:Directionality(textDirection:Directionality.of(context),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(_mediaSenderName(message),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w800)),
+    const SizedBox(height:2),Text(_mediaSentAt(message),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.64),fontSize:10.5,fontWeight:FontWeight.w500)),
+   ]))),
+   if(!video)IconButton(tooltip:t('التعديل والرسم','Edit and draw'),onPressed:()async{try{final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);if(!dialogContext.mounted)return;Navigator.pop(dialogContext);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_show(t('تعذر فتح أدوات التعديل','Could not open image editor'));}},padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:42,height:42),icon:Icon(Icons.draw_rounded,color:skin.accent,size:22)),
+   PopupMenuButton<String>(tooltip:t('المزيد','More'),color:skin.partner,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17),side:BorderSide(color:skin.accent.withValues(alpha:.24))),icon:const Icon(Icons.more_vert_rounded,color:Colors.white,size:24),onSelected:(value)=>unawaited(_mediaViewerAction(value,message,video:video,url:url,localFile:localFile,close:close)),itemBuilder:(_)=>items),
+  ]));
+ }
+
  Future<void> _openImageActions(String url,{String? messageId,File? localFile}) async{
   if(!mounted)return;
   final message=messageId==null?null:messages.firstWhere((m)=>m['id'].toString()==messageId,orElse:()=>{});
-  final mediaReplyController=TextEditingController();
-  await showDialog<void>(context:context,barrierColor:Colors.black,builder:(ctx)=>Dialog.fullscreen(
-   backgroundColor:const Color(0xFF08070D),
-   child:SafeArea(child:Column(children:[
-    Padding(padding:const EdgeInsets.fromLTRB(10,7,10,7),child:Row(children:[
-     IconButton(tooltip:t('إغلاق','Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white)),
-     const Spacer(),
-     IconButton(tooltip:t('حفظ الصورة','Save image'),onPressed:()async{
-      if(localFile!=null){try{final bytes=await localFile.readAsBytes();final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.jpg',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}catch(_){_show(t('تعذر حفظ الصورة','Could not save image'));}}
-      else{await _saveImageLocally(url);}
-     },icon:Icon(Icons.download_rounded,color:_gold)),
-     IconButton(tooltip:t('تعديل الصورة','Edit image'),onPressed:()async{
-      try{final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url);if(!ctx.mounted)return;Navigator.pop(ctx);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}
-      catch(_){_show(t('تعذر فتح أدوات التعديل','Could not open image editor'));}
-     },icon:Icon(Icons.tune_rounded,color:_gold)),
-    ])),
-    Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:localFile!=null?Image.file(localFile,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))):Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white))))))),
-    if(message!=null&&message.isNotEmpty)_mediaReplyComposer(
-     controller:mediaReplyController,message:message,
-     onSend:(){
-      final text=mediaReplyController.text.trim();
-      if(text.isEmpty||sending)return;
-      Navigator.pop(ctx);
-      if(!mounted)return;
-      setState(()=>replyTo=Map<String,dynamic>.from(message));
-      input.text=text;
-      _sendText();
-     },
-    ),
-   ]))
-  ));
-  mediaReplyController.dispose();
+  if(message==null||message.isEmpty){_show(t('تعذر العثور على الصورة','Image message not found'));return;}
+  final replyController=TextEditingController();
+  await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>Dialog.fullscreen(backgroundColor:const Color(0xFF08070D),child:SafeArea(child:Column(children:[
+   _mediaViewerHeader(dialogContext,message,video:false,url:url,localFile:localFile,close:()=>Navigator.pop(dialogContext)),
+   Expanded(child:LayoutBuilder(builder:(ctx,c)=>InteractiveViewer(minScale:1,maxScale:5,panEnabled:true,child:SizedBox(width:c.maxWidth,height:c.maxHeight,child:localFile!=null?Image.file(localFile,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))):Image.network(url,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>Center(child:Text(t('تعذر تحميل الصورة','Image failed to load'),style:const TextStyle(color:Colors.white)))))))),
+   _mediaReplyComposer(controller:replyController,message:message,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(message));input.text=text;_sendText();}),
+  ])))));
+  replyController.dispose();
  }
+
+
  Future<Uint8List> _downloadImage(String url)async{
   final client=HttpClient();try{final request=await client.getUrl(Uri.parse(url));final response=await request.close();if(response.statusCode<200||response.statusCode>=300)throw Exception('download');final chunks=<int>[];await for(final chunk in response)chunks.addAll(chunk);return Uint8List.fromList(chunks);}finally{client.close();}
  }
