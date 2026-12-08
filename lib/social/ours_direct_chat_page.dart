@@ -925,13 +925,13 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  String _newLocalMessageId(){
   final random=math.Random.secure();final b=List<int>.generate(16,(_)=>random.nextInt(256));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;final h=b.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
  }
- Future<void> _queueMedia(Uint8List bytes,String name,String type,{int? maxViews}) async{
+ Future<void> _queueMedia(Uint8List bytes,String name,String type,{int? maxViews,String? messageId,String? createdAt}) async{
   final root=await getApplicationSupportDirectory();final dir=Directory('${root.path}/ours_media_outbox/${widget.conversationId}');
-  await dir.create(recursive:true);final id=_newLocalMessageId();final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  await dir.create(recursive:true);final id=messageId??_newLocalMessageId();final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
   final local=File('${dir.path}/${id}_${safe}');await local.writeAsBytes(bytes,flush:true);
-  final now=DateTime.now().toUtc().toIso8601String();final item=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'message_type':type,'file_name':name,'file_size':bytes.length,'mime_type':_mime(name),'max_views':maxViews??1,'created_at':now,'local_file_path':local.path};
-  final queue=await _readMediaOutbox();queue.add(item);await _writeMediaOutbox(queue);
-  if(!mounted)return;setState(()=>messages.add({...item,'body':local.path,'local_pending':true,'local_pending_media':true}));messages.sort(_compareMessages);await _persistChatCache();
+  final now=createdAt??DateTime.now().toUtc().toIso8601String();final item=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'message_type':type,'file_name':name,'file_size':bytes.length,'mime_type':_mime(name),'max_views':maxViews??1,'created_at':now,'local_file_path':local.path};
+  final queue=await _readMediaOutbox();queue.removeWhere((entry)=>entry['id'].toString()==id);queue.add(item);await _writeMediaOutbox(queue);
+  if(!mounted)return;final row=<String,dynamic>{...item,'body':local.path,'local_pending':true,'local_pending_media':true};final index=messages.indexWhere((m)=>m['id'].toString()==id);setState((){if(index>=0){messages[index]=row;}else{messages.add(row);}});messages.sort(_compareMessages);await _persistChatCache();
   _show(t('حُفظ المرفق وسيُرسل تلقائيًا عند عودة الاتصال','Attachment saved and will send automatically when connection returns'));
  }
  Future<void> _syncPendingMedia() async{
@@ -995,7 +995,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(optimisticAdded&&mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index>=0){setState(()=>messages[index]={...payload,'local_file_path':localPreview!.path});await _persistChatCache();}}
   }catch(e){
    if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
-   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}finally{if(localPreview!=null&&await localPreview.exists())await localPreview.delete();}
+   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews,messageId:id,createdAt:createdAt);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}finally{if(localPreview!=null&&await localPreview.exists())await localPreview.delete();}
   }finally{if(mounted)setState(()=>uploading=false);}
  }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
@@ -1038,8 +1038,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     if(index>=0){final delivered=<String,dynamic>{...payload,'local_file_path':localPreview!.path};setState(()=>messages[index]=delivered);await _persistChatCache();}
    }
   }catch(e){
-   if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
-   try{await _queueMedia(bytes,name,type,maxViews:maxViews);}catch(queueError){_show(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
+   try{await _queueMedia(bytes,name,type,maxViews:maxViews,messageId:id,createdAt:createdAt);}catch(queueError){_show(t('تعذر حفظ المرفق محليًا: $queueError','Could not save attachment locally: $queueError'));}
   }finally{
    if(mounted&&showUploading)setState(()=>uploading=false);
   }
