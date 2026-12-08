@@ -3550,6 +3550,8 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
   );
  }
 
+}
+
 class _StickerTracePainter extends CustomPainter{
  final List<Offset> points;const _StickerTracePainter(this.points);
  @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth:2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
