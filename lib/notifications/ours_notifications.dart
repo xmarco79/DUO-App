@@ -85,7 +85,7 @@ class _OursNotificationBellState extends State<OursNotificationBell> {
   Widget build(BuildContext context) {
     if (widget.spaceId == null) return const SizedBox.shrink();
     return IconButton(
-      constraints: const BoxConstraints.tightFor(width: 43, height: 43),
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
       padding: EdgeInsets.zero,
       tooltip: _notificationText(context, 'الإشعارات', 'Notifications'),
       onPressed: () async {
@@ -98,7 +98,7 @@ class _OursNotificationBellState extends State<OursNotificationBell> {
         _loadCount();
       },
       icon: Stack(clipBehavior: Clip.none, children: [
-        Icon(Icons.notifications_none_rounded, color: widget.iconColor ?? _oursLavender),
+        Icon(Icons.notifications_none_rounded, size: 18, color: widget.iconColor ?? _oursLavender),
         if (unread > 0)
           Positioned(
             right: -5,
