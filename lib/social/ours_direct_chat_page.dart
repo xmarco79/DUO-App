@@ -1594,7 +1594,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    {'id':'copy','label':t('نسخ','Copy'),'icon':Icons.copy_rounded,'color':skin.accent},
    {'id':'pin','label':pinnedMessageIds.contains(messageId)?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),'icon':pinnedMessageIds.contains(messageId)?Icons.push_pin_outlined:Icons.push_pin_rounded,'color':skin.accent},
    {'id':'reply','label':t('رد','Reply'),'icon':Icons.reply_rounded,'color':skin.accent},
-   if(type=='sticker'){'id':'favorite','label':t('إضافة إلى المفضلة','Add to favorites'),'icon':Icons.star_rounded,'color':const Color(0xFFFFD66B)},
+   if(type=='sticker'&&widget.spaceId!=null){'id':'favorite','label':t('إضافة إلى المفضلة','Add to favorites'),'icon':Icons.star_rounded,'color':const Color(0xFFFFD66B)},
    if(mine&&type=='text'){'id':'edit','label':t('تعديل','Edit'),'icon':Icons.edit_rounded,'color':skin.accent},
    {'id':'local','label':t('حذف لديك','Delete for me'),'icon':Icons.delete_outline_rounded,'color':Colors.orangeAccent},
    if(mine){'id':'everyone','label':t('حذف لدى الجميع','Delete for everyone'),'icon':Icons.delete_forever_rounded,'color':Colors.redAccent},
@@ -1737,7 +1737,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final menuWidth=math.min(158.0,screen.width*.44);
   final right=screen.width-rect.right;
   final menuLeft=right>=menuWidth+10?rect.right+6:math.max(6.0,rect.left-menuWidth-6);
-  final itemCount=4+(type=='sticker'?1:0)+(mine&&type=='text'?1:0)+(mine?1:0);
+  final itemCount=4+(type=='sticker'&&widget.spaceId!=null?1:0)+(mine&&type=='text'?1:0)+(mine?1:0);
   final menuHeight=itemCount*37.0+8;
   final menuTop=(rect.center.dy-menuHeight/2).clamp(8.0,screen.height-menuHeight-8);
   final position=RelativeRect.fromLTRB(menuLeft,menuTop,screen.width-menuLeft-menuWidth,screen.height-menuTop-1);
@@ -1752,7 +1752,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     _messageMenuItem('copy',t('نسخ','Copy'),Icons.copy_rounded),
     _messageMenuItem('pin',isPinned?t('إلغاء التثبيت','Unpin'):t('تثبيت','Pin'),isPinned?Icons.push_pin_outlined:Icons.push_pin_rounded),
     _messageMenuItem('reply',t('رد','Reply'),Icons.reply_rounded),
-    if(type=='sticker')_messageMenuItem('favorite',t('إضافة إلى المفضلة','Add to favorites'),Icons.star_rounded,color:const Color(0xFFFFD66B)),
+    if(type=='sticker'&&widget.spaceId!=null)_messageMenuItem('favorite',t('إضافة إلى المفضلة','Add to favorites'),Icons.star_rounded,color:const Color(0xFFFFD66B)),
     if(mine&&type=='text')_messageMenuItem('edit',t('تعديل','Edit'),Icons.edit_rounded),
     _messageMenuItem('local',t('حذف لديك','Delete for me'),Icons.delete_outline_rounded,color:Colors.orangeAccent),
     if(mine)_messageMenuItem('everyone',t('حذف لدى الجميع','Delete for everyone'),Icons.delete_forever_rounded,color:Colors.redAccent),
