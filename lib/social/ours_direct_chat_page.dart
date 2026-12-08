@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:gal/gal.dart';
+import 'package:public_file_saver/public_file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as emoji;
 import 'package:google_fonts/google_fonts.dart';
@@ -1442,8 +1443,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     bytes.add(chunk);received+=chunk.length;
     if(mounted)setState(()=>downloadProgress=total>0?(received/total).clamp(0.0,1.0):null);
    }
-   final saved=await FilePicker.platform.saveFile(fileName:(name?.trim().isNotEmpty==true?name!:path.split('/').last),bytes:bytes.takeBytes());
-   if(saved!=null){_show(t('تم حفظ الملف في الموقع الذي اخترته','File saved to your selected location'));await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication);}
+   final fileName=(name?.trim().isNotEmpty==true?name!:path.split('/').last);
+   final saved=await PublicFileSaver().save(bytes:bytes.takeBytes(),fileName:fileName);
+   if(saved?.isSuccess==true){_show(t('تم حفظ الملف في التنزيلات','File saved to Downloads'));}
   }catch(e){_show(t('تعذر تحميل الملف. حاول مجددًا.','Could not download file. Try again.'));}
   finally{client?.close(force:true);if(mounted)setState((){downloadProgress=null;downloading=false;});}
  }
@@ -1882,9 +1884,9 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   try{
    if(action=='save'){
     if(video){
-     if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final saved=await FilePicker.platform.saveFile(fileName:'OURS_video_${DateTime.now().millisecondsSinceEpoch}.$ext',bytes:bytes);if(saved!=null)_show(t('تم حفظ الفيديو بجودته الأصلية','Video saved in its original quality'));}
+     if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final tempDir=await getTemporaryDirectory();final temp=File('${tempDir.path}/OURS_video_${DateTime.now().millisecondsSinceEpoch}.$ext');await temp.writeAsBytes(bytes,flush:true);try{await Gal.putVideo(temp.path);}finally{if(await temp.exists())await temp.delete();}_show(t('تم حفظ الفيديو في معرض الجهاز','Video saved to device gallery'));}
      else{await _saveVideoLocally(path);}
-    }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.$ext',type:FileType.image,bytes:bytes);if(saved!=null)_show(t('تم حفظ الصورة','Image saved'));}
+    }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');await Gal.putImageBytes(bytes,name:'OURS_image_${DateTime.now().millisecondsSinceEpoch}');_show(t('تم حفظ الصورة في معرض الجهاز','Image saved to device gallery'));}
     else if(url!=null){await _saveImageLocally(url);}
     return;
    }
@@ -2991,7 +2993,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
     Padding(padding:const EdgeInsets.fromLTRB(10,7,10,7),child:Row(children:[
      IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white)),
      const Spacer(),
-     IconButton(tooltip:t('حفظ الصورة','Save image'),onPressed:()async{try{final bytes=isLocal?await local.readAsBytes():await _downloadSelfImage(url!);final saved=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.jpg',type:FileType.image,bytes:bytes);if(saved!=null)_notice(t('تم حفظ الصورة','Image saved'));}catch(_){_notice(t('تعذر حفظ الصورة','Could not save image'));}},icon:Icon(Icons.download_rounded,color:skin.accent)),
+     IconButton(tooltip:t('حفظ الصورة','Save image'),onPressed:()async{try{final bytes=isLocal?await local.readAsBytes():await _downloadSelfImage(url!);await Gal.putImageBytes(bytes,name:'OURS_image_${DateTime.now().millisecondsSinceEpoch}');_notice(t('تم حفظ الصورة في معرض الجهاز','Image saved to device gallery'));}catch(_){_notice(t('تعذر حفظ الصورة','Could not save image'));}},icon:Icon(Icons.download_rounded,color:skin.accent)),
      IconButton(tooltip:t('تعديل الصورة','Edit image'),onPressed:()async{try{final bytes=isLocal?await local.readAsBytes():await _downloadSelfImage(url!);if(!ctx.mounted)return;Navigator.pop(ctx);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_notice(t('تعذر فتح أدوات التعديل','Could not open image editor'));}},icon:Icon(Icons.tune_rounded,color:skin.accent)),
     ])),
     Expanded(child:Center(child:InteractiveViewer(minScale:.5,maxScale:5,child:isLocal?Image.file(local,fit:BoxFit.contain):Image.network(url!,fit:BoxFit.contain)))),
