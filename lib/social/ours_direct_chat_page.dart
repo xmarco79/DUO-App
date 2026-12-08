@@ -3412,7 +3412,34 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    if(mode=='lasso')Row(children:[Expanded(child:Text(t('ارسم بإصبعك حول العنصر. ما خارج المسار يصبح شفافًا.','Trace around the subject. Everything outside the path becomes transparent.'),style:TextStyle(color:Colors.white.withValues(alpha:.68),fontSize:10))),IconButton(onPressed:()=>setState(points.clear),tooltip:t('مسح التحديد','Clear selection'),icon:Icon(Icons.refresh_rounded,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>points.isNotEmpty?points.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo_rounded,color:widget.skin.accent))]),
    if(mode=='brush')Row(children:[Expanded(child:Text(t('ارسم خطوطًا وزخارف فوق الملصق','Draw freehand decorations'),style:TextStyle(color:Colors.white70,fontSize:10))),IconButton(onPressed:()=>setState(()=>doodles.clear()),icon:Icon(Icons.delete_outline,color:widget.skin.accent))]),
    Row(children:[Text(t('الإطار','Outline'),style:const TextStyle(color:Colors.white70,fontSize:10)),Switch(value:showOutline,onChanged:(v)=>setState(()=>showOutline=v),activeColor:widget.skin.accent),Expanded(child:Slider(value:outline,min:1,max:14,onChanged:(v)=>setState(()=>outline=v),activeColor:widget.skin.accent)),for(final c in palette.take(4))GestureDetector(onTap:()=>setState(()=>outlineColor=c),child:Container(width:19,height:19,margin:const EdgeInsets.symmetric(horizontal:2),decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:outlineColor==c?widget.skin.accent:Colors.white54,width:outlineColor==c?3:1))))]),
-   Row(children:[Text(t('الظل','Shadow'),style:const TextStyle(color:Colors.white70,fontSize:10)),Switch(value:showShadow,onChanged:(v)=>setState(()=>showShadow=v),activeColor:widget.skin.accent),Expanded(child:Slider(value:shadow,min:0,max:16,onChanged:(v)=>setState(()=>shadow=v),activeColor:widget.skin.accent)),IconButton(onPressed:()async{final v=await showDialog<String>(context:context,builder:(ctx){final ctrl=TextEditingController(text=overlayText);return AlertDialog(backgroundColor:widget.skin.bg,title:Text(t('إضافة نص','Add text'),style:TextStyle(color:widget.skin.accent)),content:TextField(controller:ctrl,maxLength:60,decoration:InputDecoration(hintText:t('اكتب عبارة قصيرة','Enter a short phrase')),),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),TextButton(onPressed:()=>Navigator.pop(ctx,ctrl.text),child:Text(t('حفظ','Save'))]);});if(v!=null)setState(()=>overlayText=v);},icon:Icon(Icons.text_fields_rounded,color:widget.skin.accent)),IconButton(onPressed:()async{final v=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(backgroundColor:widget.skin.bg,title:Text(t('إضافة رمز','Add emoji'),style:TextStyle(color:widget.skin.accent)),children:['😀','😂','🥹','😍','😎','❤️','✨','🔥','⭐','🎉'].map((e)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,e),child:Text(e,style:const TextStyle(fontSize:25)))).toList()));if(v!=null)setState(()=>overlayEmoji=v);},icon:Icon(Icons.emoji_emotions_outlined,color:widget.skin.accent))]),
+   Row(children:[
+    Text(t('الظل','Shadow'),style:const TextStyle(color:Colors.white70,fontSize:10)),
+    Switch(value:showShadow,onChanged:(v)=>setState(()=>showShadow=v),activeColor:widget.skin.accent),
+    Expanded(child:Slider(value:shadow,min:0,max:16,onChanged:(v)=>setState(()=>shadow=v),activeColor:widget.skin.accent)),
+    IconButton(onPressed:()async{
+     final v=await showDialog<String>(context:context,builder:(ctx){
+      final ctrl=TextEditingController(text:overlayText);
+      return AlertDialog(
+       backgroundColor:widget.skin.bg,
+       title:Text(t('إضافة نص','Add text'),style:TextStyle(color:widget.skin.accent)),
+       content:TextField(controller:ctrl,maxLength:60,decoration:InputDecoration(hintText:t('اكتب عبارة قصيرة','Enter a short phrase'))),
+       actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx,ctrl.text),child:Text(t('حفظ','Save'))),
+       ],
+      );
+     });
+     if(v!=null)setState(()=>overlayText=v);
+    },icon:Icon(Icons.text_fields_rounded,color:widget.skin.accent)),
+    IconButton(onPressed:()async{
+     final v=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(
+      backgroundColor:widget.skin.bg,
+      title:Text(t('إضافة رمز','Add emoji'),style:TextStyle(color:widget.skin.accent)),
+      children:['😀','😂','🥹','😍','😎','❤️','✨','🔥','⭐','🎉'].map((e)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,e),child:Text(e,style:const TextStyle(fontSize:25)))).toList(),
+     ));
+     if(v!=null)setState(()=>overlayEmoji=v);
+    },icon:Icon(Icons.emoji_emotions_outlined,color:widget.skin.accent)),
+   ]),
    Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(t('إلغاء','Cancel')))),const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:exporting?null:_create,icon:exporting?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome_rounded),label:Text(t('إنشاء الملصق','Create sticker')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg)))])
   ]))
  ])));
