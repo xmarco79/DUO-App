@@ -3324,57 +3324,107 @@ class _StickerMakerDialog extends StatefulWidget{
  @override State<_StickerMakerDialog> createState()=>_StickerMakerDialogState();
 }
 class _StickerMakerDialogState extends State<_StickerMakerDialog>{
- final List<Offset> points=[];bool exporting=false;late final Future<ui.Image> decoded;
+ final List<Offset> points=[];
+ final List<List<Offset>> doodles=[];
+ List<Offset> activeDoodle=[];
+ String mode='lasso',shape='circle',overlayText='',overlayEmoji='';
+ Color outlineColor=Colors.white,doodleColor=const Color(0xFFFFD66B);
+ double outline=5,shadow=5,brush=4;
+ bool exporting=false,showOutline=true,showShadow=true;
+ late final Future<ui.Image> decoded;
  String t(String a,String e)=>widget.ar?a:e;
+ static const palette=[Colors.white,Color(0xFFFFD66B),Color(0xFFFF5C8A),Color(0xFF7CFFF1),Color(0xFF8B72FF),Color(0xFF7FE08D)];
  @override void initState(){super.initState();decoded=_decodeUiImage(widget.bytes);}
+ Path _selectionPath(double w,double h){
+  if(mode=='shape'){
+   final rect=Rect.fromLTWH(0,0,w,h).deflate(math.min(w,h)*.06);
+   if(shape=='circle')return Path()..addOval(rect);
+   if(shape=='square')return Path()..addRect(rect);
+   if(shape=='heart'){
+    final p=Path();final x=rect.left,y=rect.top,rw=rect.width,rh=rect.height;
+    p.moveTo(x+rw*.5,y+rh*.92);p.cubicTo(x+rw*.35,y+rh*.78,x,y+rh*.52,x,y+rh*.29);p.cubicTo(x,y+rh*.02,x+rw*.34,y-rh*.02,x+rw*.5,y+rh*.23);p.cubicTo(x+rw*.66,y-rh*.02,x+rw,y+rh*.02,x+rw,y+rh*.29);p.cubicTo(x+rw,y+rh*.52,x+rw*.65,y+rh*.78,x+rw*.5,y+rh*.92);p.close();return p;
+   }
+   final p=Path();final cx=rect.center.dx,cy=rect.center.dy,outer=math.min(rect.width,rect.height)*.49,inner=outer*.43;
+   for(int i=0;i<10;i++){final a=-math.pi/2+i*math.pi/5,r=i.isEven?outer:inner,pt=Offset(cx+math.cos(a)*r,cy+math.sin(a)*r);if(i==0)p.moveTo(pt.dx,pt.dy);else p.lineTo(pt.dx,pt.dy);}p.close();return p;
+  }
+  if(points.length<3)return Path()..addRect(Rect.fromLTWH(0,0,w,h));
+  final p=Path()..moveTo(points.first.dx*w,points.first.dy*h);
+  for(final v in points.skip(1)){p.lineTo(v.dx*w,v.dy*h);}p.close();return p;
+ }
+ Offset _normalized(Offset p,double w,double h)=>Offset((p.dx/w).clamp(0,1),(p.dy/h).clamp(0,1));
  Future<void> _create()async{
-  if(exporting||points.length<3){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('ارسم تحديدًا حول العنصر أولًا','Trace around the subject first'))));return;}
+  if(exporting)return;
+  if(mode=='lasso'&&points.length<3){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('ارسم تحديدًا حول العنصر أولًا','Trace around the subject first'))));return;}
   setState(()=>exporting=true);
   try{
-   final image=await decoded;final w=image.width.toDouble(),h=image.height.toDouble();
-   final path=Path()..moveTo(points.first.dx*w,points.first.dy*h);
-   for(final p in points.skip(1)){path.lineTo(p.dx*w,p.dy*h);}path.close();
-   final raw=path.getBounds().inflate(math.max(8.0,math.min(w,h)*.012).toDouble());
-   final bounds=Rect.fromLTRB(raw.left.clamp(0.0,w).toDouble(),raw.top.clamp(0.0,h).toDouble(),raw.right.clamp(0.0,w).toDouble(),raw.bottom.clamp(0.0,h).toDouble());
-   final outW=math.max(1,bounds.width.ceil()).toInt(),outH=math.max(1,bounds.height.ceil()).toInt();
+   final source=await decoded;final sw=source.width.toDouble(),sh=source.height.toDouble();
+   final path=_selectionPath(sw,sh);
+   final bounds=path.getBounds().inflate(math.max(8.0,math.min(sw,sh)*.025)).intersect(Rect.fromLTWH(0,0,sw,sh));
+   if(bounds.isEmpty)throw Exception('Empty selection');
+   const target=512;final scale=math.min(target/bounds.width,target/bounds.height);
+   final outW=math.max(1,(bounds.width*scale).round()),outH=math.max(1,(bounds.height*scale).round());
    final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
-   canvas.translate(-bounds.left,-bounds.top);canvas.clipPath(path);
-   canvas.drawImage(image,Offset.zero,Paint()..filterQuality=FilterQuality.high);
+   canvas.scale(scale);canvas.translate(-bounds.left,-bounds.top);
+   final paintPath=Path()..addPath(path,Offset.zero);
+   if(showShadow&&shadow>0)canvas.drawShadow(paintPath,Colors.black.withValues(alpha:.45),shadow,true);
+   canvas.save();canvas.clipPath(paintPath,doAntiAlias:true);
+   canvas.drawImage(source,Offset.zero,Paint()..filterQuality=FilterQuality.high..isAntiAlias=true);
+   canvas.restore();
+   if(showOutline&&outline>0){canvas.drawPath(paintPath,Paint()..color=outlineColor..style=PaintingStyle.stroke..strokeWidth=outline*2..strokeJoin=StrokeJoin.round..isAntiAlias=true);}
+   for(final stroke in doodles){if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*sw,stroke.first.dy*sh);for(final v in stroke.skip(1)){p.lineTo(v.dx*sw,v.dy*sh);}canvas.drawPath(p,Paint()..color=doodleColor..strokeWidth=brush*2..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke..isAntiAlias=true);}
+   if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:TextStyle(color:Colors.white,fontSize:math.max(18,sw*.055),fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black.withValues(alpha:.8),blurRadius:5,offset:const Offset(1,2))])),textDirection:widget.ar?ui.TextDirection.rtl:ui.TextDirection.ltr,textAlign:TextAlign.center,maxLines:3);tp.layout(maxWidth:bounds.width*.9);tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.bottom-tp.height-bounds.height*.08));}
+   if(overlayEmoji.isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayEmoji,style:TextStyle(fontSize:math.min(bounds.width,bounds.height)*.24)),textDirection:ui.TextDirection.ltr);tp.layout();tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.top+bounds.height*.08));}
    final rendered=await recorder.endRecording().toImage(outW,outH);
-   final data=await rendered.toByteData(format:ui.ImageByteFormat.png);image.dispose();rendered.dispose();
+   final data=await rendered.toByteData(format:ui.ImageByteFormat.png);rendered.dispose();source.dispose();
    if(data==null)throw Exception('Sticker export failed');
    if(mounted)Navigator.pop(context,data.buffer.asUint8List());
-  }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر إنشاء الملصق','Could not create sticker'))));}
   finally{if(mounted)setState(()=>exporting=false);}
  }
+ Widget _tool(String value,String ar,String en,IconData icon)=>ChoiceChip(label:Text(t(ar,en)),avatar:Icon(icon,size:15),selected:mode==value,onSelected:(_)=>setState(()=>mode=value),selectedColor:widget.skin.accent,backgroundColor:widget.skin.partner,labelStyle:const TextStyle(color:Colors.white,fontSize:10));
  @override Widget build(BuildContext context)=>Dialog.fullscreen(backgroundColor:const Color(0xFF090811),child:SafeArea(child:Column(children:[
-  Padding(padding:const EdgeInsets.fromLTRB(14,8,8,10),child:Row(children:[
-   Icon(Icons.auto_awesome_rounded,color:widget.skin.accent),const SizedBox(width:9),
-   Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('استوديو إنشاء الملصقات','Sticker creation studio'),style:TextStyle(color:widget.skin.accent,fontSize:16,fontWeight:FontWeight.w900)),Text(t('حدد العنصر بإصبعك وسيُحفظ ما بداخله فقط','Trace the subject; only the selected area is kept'),style:TextStyle(color:Colors.white.withValues(alpha:.62),fontSize:10))])),
-   IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white))
-  ])),
+  Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.auto_awesome_rounded,color:widget.skin.accent),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t('استوديو إنشاء الملصقات','Sticker creation studio'),style:TextStyle(color:widget.skin.accent,fontSize:16,fontWeight:FontWeight.w900)),Text(t('قصّ، زيّن، ثم صدّر ملصقًا شفافًا','Cut, decorate, and export a transparent sticker'),style:TextStyle(color:Colors.white.withValues(alpha:.62),fontSize:10))])),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white))])),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[_tool('lasso','حر','Freehand',Icons.gesture_rounded),const SizedBox(width:6),_tool('shape','أشكال','Shapes',Icons.category_outlined),const SizedBox(width:6),_tool('brush','رسم','Doodle',Icons.brush_rounded)])),
   Expanded(child:Center(child:FutureBuilder<ui.Image>(future:decoded,builder:(ctx,s){
    if(!s.hasData)return CircularProgressIndicator(color:widget.skin.accent);
    final img=s.data!;final ratio=img.width/img.height;
-   return LayoutBuilder(builder:(ctx,c){
-    final width=math.min<double>(c.maxWidth,c.maxHeight*ratio),height=width/ratio;
-    return Container(width:width,height:height,decoration:BoxDecoration(color:const Color(0xFF20202B),borderRadius:BorderRadius.circular(18),border:Border.all(color:widget.skin.accent.withValues(alpha:.22))),
-     child:ClipRRect(borderRadius:BorderRadius.circular(18),child:Stack(fit:StackFit.expand,children:[
-      Image.memory(widget.bytes,fit:BoxFit.fill),CustomPaint(painter:_StickerTracePainter(points)),
-      GestureDetector(behavior:HitTestBehavior.opaque,onPanStart:(e)=>setState(()=>points.add(Offset((e.localPosition.dx/width).clamp(0,1),(e.localPosition.dy/height).clamp(0,1)))),onPanUpdate:(e)=>setState(()=>points.add(Offset((e.localPosition.dx/width).clamp(0,1),(e.localPosition.dy/height).clamp(0,1)))))
-     ])));
+   return LayoutBuilder(builder:(ctx,c){final width=math.min<double>(c.maxWidth,c.maxHeight*ratio),height=width/ratio;
+    return Container(width:width,height:height,decoration:BoxDecoration(color:const Color(0xFF20202B),borderRadius:BorderRadius.circular(18),border:Border.all(color:widget.skin.accent.withValues(alpha:.22))),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:Stack(fit:StackFit.expand,children:[
+     Image.memory(widget.bytes,fit:BoxFit.fill),
+     if(mode=='lasso'&&points.length>1)CustomPaint(painter:_StickerTracePainter(points)),
+     if(mode=='shape')CustomPaint(painter:_StickerShapePainter(shape,widget.skin.accent)),
+     if(mode=='brush')CustomPaint(painter:_StickerDoodlePainter(doodles,activeDoodle,doodleColor,brush)),
+     GestureDetector(behavior:HitTestBehavior.opaque,
+      onPanStart:(e)=>setState(()=>mode=='lasso'?points.add(_normalized(e.localPosition,width,height)):mode=='brush'?activeDoodle=[_normalized(e.localPosition,width,height)]:null),
+      onPanUpdate:(e)=>setState(()=>mode=='lasso'?points.add(_normalized(e.localPosition,width,height)):mode=='brush'?activeDoodle.add(_normalized(e.localPosition,width,height)):null),
+      onPanEnd:(_){if(mode=='brush'&&activeDoodle.length>1)setState((){doodles.add(List<Offset>.from(activeDoodle));activeDoodle=[];});})
+    ])));
    });
   }))),
-  Padding(padding:const EdgeInsets.fromLTRB(14,10,14,16),child:Column(children:[
-   Row(children:[Expanded(child:Text(t('ارسم حول حدود العنصر. المنطقة خارج التحديد تصبح شفافة.','Trace the outline. Everything outside becomes transparent.'),style:TextStyle(color:Colors.white.withValues(alpha:.68),fontSize:11))),IconButton(onPressed:()=>setState(()=>points.clear()),tooltip:t('إعادة التحديد','Reset selection'),icon:Icon(Icons.refresh_rounded,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>points.isNotEmpty?points.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo_rounded,color:widget.skin.accent))]),
-   const SizedBox(height:8),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(t('إلغاء','Cancel')))),const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:exporting?null:_create,icon:exporting?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome_rounded),label:Text(t('إنشاء الملصق','Create sticker')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg)))])
+  Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(12,8,12,12),decoration:BoxDecoration(color:widget.skin.partner,border:Border(top:BorderSide(color:widget.skin.accent.withValues(alpha:.2)))),child:Column(mainAxisSize:MainAxisSize.min,children:[
+   if(mode=='shape')Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[for(final entry in const [('circle',Icons.circle_outlined),('heart',Icons.favorite_border),('star',Icons.star_border),('square',Icons.crop_square)])IconButton(onPressed:()=>setState(()=>shape=entry.$1),tooltip:entry.$1,icon:Icon(entry.$2,color:shape==entry.$1?widget.skin.accent:Colors.white54))]),
+   if(mode=='lasso')Row(children:[Expanded(child:Text(t('ارسم بإصبعك حول العنصر. ما خارج المسار يصبح شفافًا.','Trace around the subject. Everything outside the path becomes transparent.'),style:TextStyle(color:Colors.white.withValues(alpha:.68),fontSize:10))),IconButton(onPressed:()=>setState(points.clear),tooltip:t('مسح التحديد','Clear selection'),icon:Icon(Icons.refresh_rounded,color:widget.skin.accent)),IconButton(onPressed:()=>setState(()=>points.isNotEmpty?points.removeLast():null),tooltip:t('تراجع','Undo'),icon:Icon(Icons.undo_rounded,color:widget.skin.accent))]),
+   if(mode=='brush')Row(children:[Expanded(child:Text(t('ارسم خطوطًا وزخارف فوق الملصق','Draw freehand decorations'),style:TextStyle(color:Colors.white70,fontSize:10))),IconButton(onPressed:()=>setState(()=>doodles.clear()),icon:Icon(Icons.delete_outline,color:widget.skin.accent))]),
+   Row(children:[Text(t('الإطار','Outline'),style:const TextStyle(color:Colors.white70,fontSize:10)),Switch(value:showOutline,onChanged:(v)=>setState(()=>showOutline=v),activeColor:widget.skin.accent),Expanded(child:Slider(value:outline,min:1,max:14,onChanged:(v)=>setState(()=>outline=v),activeColor:widget.skin.accent)),for(final c in palette.take(4))GestureDetector(onTap:()=>setState(()=>outlineColor=c),child:Container(width:19,height:19,margin:const EdgeInsets.symmetric(horizontal:2),decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:outlineColor==c?widget.skin.accent:Colors.white54,width:outlineColor==c?3:1))))]),
+   Row(children:[Text(t('الظل','Shadow'),style:const TextStyle(color:Colors.white70,fontSize:10)),Switch(value:showShadow,onChanged:(v)=>setState(()=>showShadow=v),activeColor:widget.skin.accent),Expanded(child:Slider(value:shadow,min:0,max:16,onChanged:(v)=>setState(()=>shadow=v),activeColor:widget.skin.accent)),IconButton(onPressed:()async{final v=await showDialog<String>(context:context,builder:(ctx){final ctrl=TextEditingController(text=overlayText);return AlertDialog(backgroundColor:widget.skin.bg,title:Text(t('إضافة نص','Add text'),style:TextStyle(color:widget.skin.accent)),content:TextField(controller:ctrl,maxLength:60,decoration:InputDecoration(hintText:t('اكتب عبارة قصيرة','Enter a short phrase')),),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),TextButton(onPressed:()=>Navigator.pop(ctx,ctrl.text),child:Text(t('حفظ','Save'))]);});if(v!=null)setState(()=>overlayText=v);},icon:Icon(Icons.text_fields_rounded,color:widget.skin.accent)),IconButton(onPressed:()async{final v=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(backgroundColor:widget.skin.bg,title:Text(t('إضافة رمز','Add emoji'),style:TextStyle(color:widget.skin.accent)),children:['😀','😂','🥹','😍','😎','❤️','✨','🔥','⭐','🎉'].map((e)=>SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,e),child:Text(e,style:const TextStyle(fontSize:25)))).toList()));if(v!=null)setState(()=>overlayEmoji=v);},icon:Icon(Icons.emoji_emotions_outlined,color:widget.skin.accent))]),
+   Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(t('إلغاء','Cancel')))),const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:exporting?null:_create,icon:exporting?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome_rounded),label:Text(t('إنشاء الملصق','Create sticker')),style:FilledButton.styleFrom(backgroundColor:widget.skin.accent,foregroundColor:widget.skin.bg)))])
   ]))
  ])));
 }
 class _StickerTracePainter extends CustomPainter{
  final List<Offset> points;const _StickerTracePainter(this.points);
- @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth=2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+ @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth:2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
  @override bool shouldRepaint(covariant _StickerTracePainter old)=>old.points!=points;
+}
+class _StickerShapePainter extends CustomPainter{
+ final String shape;final Color color;const _StickerShapePainter(this.shape,this.color);
+ @override void paint(Canvas canvas,Size size){final r=Rect.fromLTWH(size.width*.06,size.height*.06,size.width*.88,size.height*.88);final p=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=2.5;canvas.drawRect(r,p);}
+ @override bool shouldRepaint(covariant _StickerShapePainter old)=>old.shape!=shape||old.color!=color;
+}
+class _StickerDoodlePainter extends CustomPainter{
+ final List<List<Offset>> strokes;final List<Offset> active;final Color color;final double width;const _StickerDoodlePainter(this.strokes,this.active,this.color,this.width);
+ @override void paint(Canvas canvas,Size size){for(final stroke in [...strokes,active]){if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final v in stroke.skip(1)){p.lineTo(v.dx*size.width,v.dy*size.height);}canvas.drawPath(p,Paint()..color=color..strokeWidth:width..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}}
+ @override bool shouldRepaint(covariant _StickerDoodlePainter old)=>old.strokes!=strokes||old.active!=active||old.color!=color||old.width!=width;
 }
 class _ImageMarkupDialog extends StatefulWidget{
  final Uint8List bytes;final _ChatSkin skin;final bool ar;
