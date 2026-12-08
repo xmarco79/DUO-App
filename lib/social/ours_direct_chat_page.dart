@@ -851,7 +851,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:10));
    if(!mounted)return;
    final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():Map<String,dynamic>.from(row)};
-   for(final raw in rows){final row=Map<String,dynamic>.from(raw),id=row['id'].toString();if(!hiddenIds.contains(id))merged[id]=row;}
+   for(final raw in rows){final row=Map<String,dynamic>.from(raw),id=row['id'].toString();if(!hiddenIds.contains(id)){final previous=merged[id];if(previous?['local_file_path']!=null&&previous?['local_file_path'].toString().isNotEmpty)row['local_file_path']=previous!['local_file_path'];merged[id]=row;}}
    final pending=await _readOutbox();
    for(final row in pending){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
    if(!mounted)return;
@@ -863,7 +863,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final filter=PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'conversation_id',value:widget.conversationId);
   channel=db.channel('ours-direct-'+widget.conversationId)
    .onPostgresChanges(event:PostgresChangeEvent.insert,schema:'public',table:'duo_direct_messages',filter:filter,callback:(p){
-     final row=Map<String,dynamic>.from(p.newRecord);final id=row['id']?.toString();if(!mounted||id==null||hiddenIds.contains(id))return;final index=messages.indexWhere((m)=>m['id'].toString()==id);setState((){if(index>=0){messages[index]=row;}else{messages.add(row);}messages.sort(_compareMessages);});unawaited(_persistChatCache());_bottom();
+     final row=Map<String,dynamic>.from(p.newRecord);final id=row['id']?.toString();if(!mounted||id==null||hiddenIds.contains(id))return;final index=messages.indexWhere((m)=>m['id'].toString()==id);setState((){if(index>=0){final previous=messages[index];final merged=<String,dynamic>{...previous,...row};if((row['local_file_path']==null||row['local_file_path'].toString().isEmpty)&&previous['local_file_path']!=null)merged['local_file_path']=previous['local_file_path'];messages[index]=merged;}else{messages.add(row);}messages.sort(_compareMessages);});unawaited(_persistChatCache());_bottom();
      if(row['sender_id']?.toString()!=uid){db.rpc('mark_ours_direct_messages_read',params:{'p_conversation_id':widget.conversationId});}
     })
     .onPostgresChanges(event:PostgresChangeEvent.delete,schema:'public',table:'duo_direct_messages',callback:(p){
@@ -873,7 +873,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     _persistChatCache();
    })
    .onPostgresChanges(event:PostgresChangeEvent.update,schema:'public',table:'duo_direct_messages',filter:filter,callback:(p){
-     final row=Map<String,dynamic>.from(p.newRecord);if(!mounted)return;final index=messages.indexWhere((m)=>m['id'].toString()==row['id'].toString());if(index>=0)setState(()=>messages[index]=row);unawaited(_persistChatCache());
+     final row=Map<String,dynamic>.from(p.newRecord);if(!mounted)return;final index=messages.indexWhere((m)=>m['id'].toString()==row['id'].toString());if(index>=0)setState((){final previous=messages[index];final merged=<String,dynamic>{...previous,...row};if((row['local_file_path']==null||row['local_file_path'].toString().isEmpty)&&previous['local_file_path']!=null)merged['local_file_path']=previous['local_file_path'];messages[index]=merged;});unawaited(_persistChatCache());
     })
     .onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'ours_direct_message_reactions',filter:filter,callback:(p){unawaited(_loadReactions());})
    .subscribe((status,error){if(status==RealtimeSubscribeStatus.subscribed)unawaited(_refreshMessages());});
@@ -3395,8 +3395,8 @@ class _ImageMarkupDialogState extends State<_ImageMarkupDialog>{
    final sx=decoded.width.toDouble(),sy=decoded.height.toDouble();final all=[...strokes,if(current.length>1)_MarkupStroke(List<Offset>.from(current),color,brush,highlighter ? .48 : 1)];
    for(final stroke in all){if(stroke.points.length<2)continue;final path=Path()..moveTo(stroke.points.first.dx*sx,stroke.points.first.dy*sy);for(final p in stroke.points.skip(1)){path.lineTo(p.dx*sx,p.dy*sy);}canvas.drawPath(path,Paint()..color=stroke.color.withValues(alpha:stroke.opacity)..strokeWidth=math.max(stroke.width,decoded.width/900)..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
    final image=await recorder.endRecording().toImage(decoded.width,decoded.height);final data=await image.toByteData(format:ui.ImageByteFormat.png);decoded.dispose();image.dispose();if(data==null)throw Exception('encode');
-   final output=data.buffer.asUint8List();final saved=await FilePicker.platform.saveFile(fileName:'OURS_edit_${DateTime.now().millisecondsSinceEpoch}.png',type:FileType.image,bytes:output);
-   if(saved!=null&&mounted){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الصورة المعدلة','Edited image saved'))));}
+   final output=data.buffer.asUint8List();await Gal.putImageBytes(output,name:'OURS_edit_${DateTime.now().millisecondsSinceEpoch}');
+   if(mounted){Navigator.pop(context);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم حفظ الصورة المعدلة في معرض الجهاز','Edited image saved to device gallery'))));}
   }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر حفظ التعديلات','Could not save edits'))));}
   finally{if(mounted)setState(()=>saving=false);}
  }
