@@ -1171,10 +1171,13 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   Future<void> _createSharedSticker()async{
    if(widget.spaceId==null){_show(t('تعذر تحديد مساحتكما','Could not find your shared space'));return;}
    try{
-    final result=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['png','jpg','jpeg','webp','gif'],withData:true);
+    final result=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['png','jpg','jpeg','webp'],withData:true);
     if(result==null||result.files.isEmpty)return;
-    final file=result.files.single,bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
-    if(bytes==null)throw Exception('Sticker data unavailable');
+    final file=result.files.single,sourceBytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
+    if(sourceBytes==null)throw Exception('Sticker data unavailable');
+    final editedBytes=await showDialog<Uint8List>(context:context,barrierDismissible:false,builder:(_)=>_StickerMakerDialog(bytes:sourceBytes,skin:skin,ar:Directionality.of(context)==ui.TextDirection.rtl));
+    if(editedBytes==null||editedBytes.isEmpty)return;
+    final bytes=editedBytes;
     final packController=TextEditingController(text:t('ملصقاتنا','OURS'));
     final nameController=TextEditingController(text:file.name.contains('.')?file.name.substring(0,file.name.lastIndexOf('.')):file.name);
     final details=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>AlertDialog(
@@ -1194,12 +1197,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     packController.dispose();nameController.dispose();
     final pack=details?['pack']??'',displayName=details?['name']??'';
     if(pack.isEmpty||displayName.isEmpty)return;
-    final mime=_mime(file.name);if(mime.isEmpty)throw Exception('Unsupported image type');
-    final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
-    final path='${widget.spaceId}/${uid}/${DateTime.now().microsecondsSinceEpoch}_${safe}';
+    const mime='image/png';
+    final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll(RegExp(r'\.[^.]+$'),'');
+    final path='${widget.spaceId}/${uid}/${DateTime.now().microsecondsSinceEpoch}_${safe}.png';
     await db.storage.from('ours-stickers').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
     try{
-     await db.from('duo_stickers').insert({'space_id':widget.spaceId,'created_by':uid,'sticker_type':'image','content':'OURS sticker','storage_path':path,'pack_name':pack,'display_name':displayName,'is_animated':file.name.toLowerCase().endsWith('.gif')});
+     await db.from('duo_stickers').insert({'space_id':widget.spaceId,'created_by':uid,'sticker_type':'image','content':'OURS sticker','storage_path':path,'pack_name':pack,'display_name':displayName,'is_animated':false});
      _show(t('تمت إضافة الملصق إلى الحزمة','Sticker added to the pack'));
     }catch(_){await db.storage.from('ours-stickers').remove([path]);rethrow;}
    }catch(e){_show(t('تعذر إضافة الملصق: $e','Could not add sticker: $e'));}
