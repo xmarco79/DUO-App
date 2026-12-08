@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:gal/gal.dart';
 import 'package:public_file_saver/public_file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:image_background_remover/image_background_remover.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as emoji;
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui' show ImageFilter;
@@ -1169,40 +1170,24 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    });
   }
   Future<Uint8List> _requestStickerCutout(Uint8List sourceBytes,String fileName)async{
-   final ext=fileName.contains('.')?fileName.split('.').last.toLowerCase():'png';
-   final safeExt=['png','jpg','jpeg','webp'].contains(ext)?ext:'png';
-   final mime=safeExt=='jpg'||safeExt=='jpeg'?'image/jpeg':safeExt=='webp'?'image/webp':'image/png';
-   final tempPath='${widget.spaceId}/${uid}/ai_cutout_${DateTime.now().microsecondsSinceEpoch}.$safeExt';
+   ui.Image? cutout;
    try{
-    await db.storage.from('ours-stickers').uploadBinary(tempPath,sourceBytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'300'));
-    final signedUrl=await db.storage.from('ours-stickers').createSignedUrl(tempPath,600);
-    final response=await db.functions.invoke('ours-sticker-ai',body:{'image_url':signedUrl});
-    if(response.status<200||response.status>=300){
-     final payload=response.data;
-     final code=payload is Map?payload['error']?.toString():'';
-     if(code=='AI_CUTOUT_NOT_CONFIGURED'){
-      throw Exception(t('ميزة القص الذكي تحتاج إضافة مفتاح الخدمة إلى أسرار Supabase.','AI cutout needs its provider key added to Supabase Edge Function secrets.'));
-     }
-     if(code=='AI_CUTOUT_PROVIDER_ERROR'&&payload is Map&&payload['provider_status']==402){
-      throw Exception(t('رصيد خدمة القص الذكي غير متاح حاليًا.','AI cutout provider credits are unavailable.'));
-     }
-     final detail=payload is Map?(payload['message']??payload['error']??'AI cutout failed'):'AI cutout failed';
-     throw Exception(detail.toString());
-    }
-    final payload=response.data;
-    final resultUrl=payload is Map?payload['url']?.toString():'';
-    if(resultUrl==null||!resultUrl.startsWith('https://'))throw Exception('AI cutout returned no image');
-    final client=HttpClient();
-    try{
-     final request=await client.getUrl(Uri.parse(resultUrl));
-     final result=await request.close();
-     if(result.statusCode!=200)throw Exception('Could not download cutout image');
-     final bytes=await result.fold<List<int>>(<int>[],(all,part){all.addAll(part);return all;});
-     if(bytes.isEmpty)throw Exception('Empty cutout image');
-     return Uint8List.fromList(bytes);
-    }finally{client.close(force:true);}
+    final remover=BackgroundRemover.instance;
+    await remover.initializeOrt();
+    cutout=await remover.removeBg(
+     sourceBytes,
+     threshold:0.5,
+     smoothMask:true,
+     enhanceEdges:true,
+    );
+    final data=await cutout.toByteData(format:ui.ImageByteFormat.png);
+    if(data==null)throw Exception(t('تعذر تجهيز صورة الملصق','Could not encode the sticker image'));
+    return data.buffer.asUint8List();
+   }catch(error){
+    throw Exception(t('تعذر تشغيل القص المحلي. جرّب صورة أوضح وبحجم أصغر.','On-device cutout failed. Try a clearer, smaller image.'));
    }finally{
-    try{await db.storage.from('ours-stickers').remove([tempPath]);}catch(_){}
+    cutout?.dispose();
+    try{await BackgroundRemover.instance.dispose();}catch(_){}
    }
   }
 
