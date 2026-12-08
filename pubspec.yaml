@@ -35,6 +35,7 @@ dependencies:
   path_provider: ^2.1.5
   share_plus: ^10.1.4
   video_player: ^2.10.0
+  image_background_remover: ^2.0.1
   webview_flutter: ^4.10.0
   emoji_picker_flutter: ^4.4.0
 
