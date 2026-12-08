@@ -1168,6 +1168,36 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     return _signed(path);
    });
   }
+  Future<Uint8List> _requestStickerCutout(Uint8List sourceBytes,String fileName)async{
+   final ext=fileName.contains('.')?fileName.split('.').last.toLowerCase():'png';
+   final safeExt=['png','jpg','jpeg','webp'].contains(ext)?ext:'png';
+   final mime=safeExt=='jpg'||safeExt=='jpeg'?'image/jpeg':safeExt=='webp'?'image/webp':'image/png';
+   final tempPath='${widget.spaceId}/${uid}/ai_cutout_${DateTime.now().microsecondsSinceEpoch}.$safeExt';
+   try{
+    await db.storage.from('ours-stickers').uploadBinary(tempPath,sourceBytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'300'));
+    final signedUrl=await db.storage.from('ours-stickers').createSignedUrl(tempPath,600);
+    final response=await db.functions.invoke('ours-sticker-ai',body:{'image_url':signedUrl});
+    if(response.status<200||response.status>=300){
+     final detail=response.data is Map?((response.data as Map)['message']??(response.data as Map)['error']??'AI cutout failed'):'AI cutout failed';
+     throw Exception(detail.toString());
+    }
+    final payload=response.data;
+    final resultUrl=payload is Map?payload['url']?.toString():'';
+    if(resultUrl==null||!resultUrl.startsWith('https://'))throw Exception('AI cutout returned no image');
+    final client=HttpClient();
+    try{
+     final request=await client.getUrl(Uri.parse(resultUrl));
+     final result=await request.close();
+     if(result.statusCode!=200)throw Exception('Could not download cutout image');
+     final bytes=await result.fold<List<int>>(<int>[],(all,part){all.addAll(part);return all;});
+     if(bytes.isEmpty)throw Exception('Empty cutout image');
+     return Uint8List.fromList(bytes);
+    }finally{client.close(force:true);}
+   }finally{
+    try{await db.storage.from('ours-stickers').remove([tempPath]);}catch(_){}
+   }
+  }
+
   Future<void> _createSharedSticker()async{
    if(widget.spaceId==null){_show(t('تعذر تحديد مساحتكما','Could not find your shared space'));return;}
    try{
@@ -1175,7 +1205,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     if(result==null||result.files.isEmpty)return;
     final file=result.files.single,sourceBytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
     if(sourceBytes==null)throw Exception('Sticker data unavailable');
-    final editedBytes=await showDialog<Uint8List>(context:context,barrierDismissible:false,builder:(_)=>_StickerMakerDialog(bytes:sourceBytes,skin:skin,ar:Directionality.of(context)==ui.TextDirection.rtl));
+    final editedBytes=await showDialog<Uint8List>(context:context,barrierDismissible:false,builder:(_)=>_StickerMakerDialog(bytes:sourceBytes,sourceName:file.name,onAutoCutout:_requestStickerCutout,skin:skin,ar:Directionality.of(context)==ui.TextDirection.rtl));
     if(editedBytes==null||editedBytes.isEmpty)return;
     final bytes=editedBytes;
     final packController=TextEditingController(text:t('ملصقاتنا','OURS'));
@@ -3325,11 +3355,14 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
 
 Future<ui.Image> _decodeUiImage(Uint8List bytes){final completer=Completer<ui.Image>();ui.decodeImageFromList(bytes,completer.complete);return completer.future;}
 class _StickerMakerDialog extends StatefulWidget{
- final Uint8List bytes;final _ChatSkin skin;final bool ar;
- const _StickerMakerDialog({required this.bytes,required this.skin,required this.ar});
+ final Uint8List bytes;final String sourceName;final _ChatSkin skin;final bool ar;
+ final Future<Uint8List> Function(Uint8List,String)? onAutoCutout;
+ const _StickerMakerDialog({required this.bytes,required this.skin,required this.ar,this.sourceName='sticker-source.png',this.onAutoCutout});
  @override State<_StickerMakerDialog> createState()=>_StickerMakerDialogState();
 }
 class _StickerMakerDialogState extends State<_StickerMakerDialog>{
+ late Uint8List workingBytes;
+ bool aiProcessing=false;
  final List<Offset> points=[];
  final List<List<Offset>> doodles=[];
  List<Offset> activeDoodle=[];
@@ -3337,10 +3370,24 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
  Color outlineColor=Colors.white,doodleColor=const Color(0xFFFFD66B);
  double outline=5,shadow=5,brush=4;
  bool exporting=false,showOutline=true,showShadow=true;
- late final Future<ui.Image> decoded;
+ late Future<ui.Image> decoded;
  String t(String a,String e)=>widget.ar?a:e;
  static const palette=[Colors.white,Color(0xFFFFD66B),Color(0xFFFF5C8A),Color(0xFF7CFFF1),Color(0xFF8B72FF),Color(0xFF7FE08D)];
- @override void initState(){super.initState();decoded=_decodeUiImage(widget.bytes);}
+ @override void initState(){super.initState();workingBytes=Uint8List.fromList(widget.bytes);decoded=_decodeUiImage(workingBytes);}
+ Future<void> _runAiCutout()async{
+  final action=widget.onAutoCutout;
+  if(action==null||aiProcessing)return;
+  setState(()=>aiProcessing=true);
+  try{
+   final cutout=await action(workingBytes,widget.sourceName);
+   if(!mounted)return;
+   if(cutout.isEmpty)throw Exception('Empty AI cutout');
+   setState(()=>{workingBytes=cutout,decoded=_decodeUiImage(cutout),points.clear(),mode='lasso'});
+   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم عزل العنصر بنجاح، ويمكنك الآن تنقيح القص.','Subject isolated. You can now refine the cutout.'))));
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر القص الذكي: $e','AI cutout failed: $e'))));
+  }finally{if(mounted)setState(()=>aiProcessing=false);}
+ }
  Path _selectionPath(double w,double h){
   if(mode=='shape'){
    final rect=Rect.fromLTWH(0,0,w,h).deflate(math.min(w,h)*.06);
@@ -3411,6 +3458,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
        scrollDirection:Axis.horizontal,
        padding:const EdgeInsets.symmetric(horizontal:10),
        child:Row(children:[
+        if(widget.onAutoCutout!=null)Padding(padding:const EdgeInsets.only(right:6),child:ActionChip(avatar:aiProcessing?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):Icon(Icons.auto_awesome_rounded,color:widget.skin.bg,size:16),label:Text(t('قص ذكي','AI cutout')),backgroundColor:widget.skin.accent,onPressed:aiProcessing?null:_runAiCutout)),
         _tool('lasso','حر','Freehand',Icons.gesture_rounded),
         const SizedBox(width:6),
         _tool('shape','أشكال','Shapes',Icons.category_outlined),
@@ -3438,7 +3486,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
              child:Stack(
               fit:StackFit.expand,
               children:[
-               Image.memory(widget.bytes,fit:BoxFit.fill),
+               Image.memory(workingBytes,fit:BoxFit.contain),
                if(mode=='lasso'&&points.length>1)CustomPaint(painter:_StickerTracePainter(points)),
                if(mode=='shape')CustomPaint(painter:_StickerShapePainter(shape,widget.skin.accent)),
                if(mode=='brush')CustomPaint(painter:_StickerDoodlePainter(doodles,activeDoodle,doodleColor,brush)),
