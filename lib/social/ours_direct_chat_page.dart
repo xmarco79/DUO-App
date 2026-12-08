@@ -3382,7 +3382,12 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    final cutout=await action(workingBytes,widget.sourceName);
    if(!mounted)return;
    if(cutout.isEmpty)throw Exception('Empty AI cutout');
-   setState(()=>{workingBytes=cutout,decoded=_decodeUiImage(cutout),points.clear(),mode='lasso'});
+   setState((){
+    workingBytes=cutout;
+    decoded=_decodeUiImage(cutout);
+    points.clear();
+    mode='lasso';
+   });
    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تم عزل العنصر بنجاح، ويمكنك الآن تنقيح القص.','Subject isolated. You can now refine the cutout.'))));
   }catch(e){
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('تعذر القص الذكي: $e','AI cutout failed: $e'))));
