@@ -1180,6 +1180,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     final bytes=editedBytes;
     final packController=TextEditingController(text:t('ملصقاتنا','OURS'));
     final nameController=TextEditingController(text:file.name.contains('.')?file.name.substring(0,file.name.lastIndexOf('.')):file.name);
+    final authorController=TextEditingController(text:'OURS');
     final details=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>AlertDialog(
      backgroundColor:skin.bg,
      title:Row(children:[Icon(Icons.auto_awesome_rounded,color:skin.accent),const SizedBox(width:8),Expanded(child:Text(t('استوديو إنشاء الملصق','Sticker creation studio'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w900,fontSize:17)))]),
@@ -1189,20 +1190,22 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       TextField(controller:nameController,maxLength:40,decoration:InputDecoration(labelText:t('اسم الملصق','Sticker name'),prefixIcon:Icon(Icons.sticky_note_2_outlined,color:skin.accent))),
       const SizedBox(height:8),
       TextField(controller:packController,maxLength:32,decoration:InputDecoration(labelText:t('اسم الحزمة','Pack name'),prefixIcon:Icon(Icons.folder_open_rounded,color:skin.accent))),
+      const SizedBox(height:8),
+      TextField(controller:authorController,maxLength:32,decoration:InputDecoration(labelText:t('اسم المؤلف','Author name'),prefixIcon:Icon(Icons.person_outline_rounded,color:skin.accent))),
       const SizedBox(height:4),
       Text(t('سيظهر الملصق في مكتبتكما ويمكن إضافته للمفضلة.','The sticker will appear in your shared library and can be favorited.'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:11)),
      ])),
-     actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton.icon(onPressed:()=>Navigator.pop(ctx,{'pack':packController.text.trim(),'name':nameController.text.trim()}),icon:const Icon(Icons.add_rounded),label:Text(t('إضافة الملصق','Add sticker')))],
+     actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton.icon(onPressed:()=>Navigator.pop(ctx,{'pack':packController.text.trim(),'name':nameController.text.trim(),'author':authorController.text.trim()}),icon:const Icon(Icons.add_rounded),label:Text(t('إضافة الملصق','Add sticker')))],
     ));
-    packController.dispose();nameController.dispose();
-    final pack=details?['pack']??'',displayName=details?['name']??'';
+    packController.dispose();nameController.dispose();authorController.dispose();
+    final pack=details?['pack']??'',displayName=details?['name']??'',author=details?['author']??'OURS';
     if(pack.isEmpty||displayName.isEmpty)return;
     const mime='image/png';
     final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_').replaceAll(RegExp(r'\.[^.]+$'),'');
     final path='${widget.spaceId}/${uid}/${DateTime.now().microsecondsSinceEpoch}_${safe}.png';
     await db.storage.from('ours-stickers').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
     try{
-     await db.from('duo_stickers').insert({'space_id':widget.spaceId,'created_by':uid,'sticker_type':'image','content':'OURS sticker','storage_path':path,'pack_name':pack,'display_name':displayName,'is_animated':false});
+     await db.from('duo_stickers').insert({'space_id':widget.spaceId,'created_by':uid,'sticker_type':'image','content':'OURS sticker','storage_path':path,'pack_name':pack,'display_name':displayName,'author_name':author.isEmpty?'OURS':author,'pack_cover_path':path,'is_animated':false});
      _show(t('تمت إضافة الملصق إلى الحزمة','Sticker added to the pack'));
     }catch(_){await db.storage.from('ours-stickers').remove([path]);rethrow;}
    }catch(e){_show(t('تعذر إضافة الملصق: $e','Could not add sticker: $e'));}
