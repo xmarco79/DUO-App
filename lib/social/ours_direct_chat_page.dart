@@ -3552,21 +3552,93 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
 
 }
 
-class _StickerTracePainter extends CustomPainter{
- final List<Offset> points;const _StickerTracePainter(this.points);
- @override void paint(Canvas canvas,Size size){if(points.length<2)return;final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);for(final p in points.skip(1)){path.lineTo(p.dx*size.width,p.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFF8BE7E1)..strokeWidth:2.5..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
- @override bool shouldRepaint(covariant _StickerTracePainter old)=>old.points!=points;
+class _StickerTracePainter extends CustomPainter {
+ final List<Offset> points;
+ const _StickerTracePainter(this.points);
+ @override
+ void paint(Canvas canvas, Size size) {
+  if(points.length<2)return;
+  final path=Path()..moveTo(points.first.dx*size.width,points.first.dy*size.height);
+  for(final point in points.skip(1)) {
+   path.lineTo(point.dx*size.width,point.dy*size.height);
+  }
+  final paint=Paint()
+   ..color=const Color(0xFF8BE7E1)
+   ..strokeWidth=2.5
+   ..strokeCap=StrokeCap.round
+   ..style=PaintingStyle.stroke;
+  canvas.drawPath(path,paint);
+ }
+ @override
+ bool shouldRepaint(covariant _StickerTracePainter old)=>old.points!=points;
 }
-class _StickerShapePainter extends CustomPainter{
- final String shape;final Color color;const _StickerShapePainter(this.shape,this.color);
- @override void paint(Canvas canvas,Size size){final r=Rect.fromLTWH(size.width*.06,size.height*.06,size.width*.88,size.height*.88);final p=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=2.5;canvas.drawRect(r,p);}
- @override bool shouldRepaint(covariant _StickerShapePainter old)=>old.shape!=shape||old.color!=color;
+
+class _StickerShapePainter extends CustomPainter {
+ final String shape;
+ final Color color;
+ const _StickerShapePainter(this.shape,this.color);
+ @override
+ void paint(Canvas canvas,Size size) {
+  final rect=Rect.fromLTWH(size.width*.06,size.height*.06,size.width*.88,size.height*.88);
+  final paint=Paint()
+   ..color=color
+   ..style=PaintingStyle.stroke
+   ..strokeWidth=2.5;
+  if(shape=='circle') {
+   canvas.drawOval(rect,paint);
+  } else if(shape=='square') {
+   canvas.drawRect(rect,paint);
+  } else if(shape=='heart') {
+   final p=Path()
+    ..moveTo(rect.center.dx,rect.bottom)
+    ..cubicTo(rect.left,rect.height*.58,rect.left,rect.top,rect.center.dx,rect.top+rect.height*.28)
+    ..cubicTo(rect.right,rect.top,rect.right,rect.height*.58,rect.center.dx,rect.bottom)
+    ..close();
+   canvas.drawPath(p,paint);
+  } else {
+   final p=Path();
+   final outer=math.min(rect.width,rect.height)*.5;
+   final inner=outer*.43;
+   for(var i=0;i<10;i++) {
+    final angle=-math.pi/2+i*math.pi/5;
+    final radius=i.isEven?outer:inner;
+    final point=Offset(rect.center.dx+math.cos(angle)*radius,rect.center.dy+math.sin(angle)*radius);
+    if(i==0)p.moveTo(point.dx,point.dy);else p.lineTo(point.dx,point.dy);
+   }
+   p.close();
+   canvas.drawPath(p,paint);
+  }
+ }
+ @override
+ bool shouldRepaint(covariant _StickerShapePainter old)=>old.shape!=shape||old.color!=color;
 }
-class _StickerDoodlePainter extends CustomPainter{
- final List<List<Offset>> strokes;final List<Offset> active;final Color color;final double width;const _StickerDoodlePainter(this.strokes,this.active,this.color,this.width);
- @override void paint(Canvas canvas,Size size){for(final stroke in [...strokes,active]){if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final v in stroke.skip(1)){p.lineTo(v.dx*size.width,v.dy*size.height);}canvas.drawPath(p,Paint()..color=color..strokeWidth:width..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}}
- @override bool shouldRepaint(covariant _StickerDoodlePainter old)=>old.strokes!=strokes||old.active!=active||old.color!=color||old.width!=width;
+
+class _StickerDoodlePainter extends CustomPainter {
+ final List<List<Offset>> strokes;
+ final List<Offset> active;
+ final Color color;
+ final double width;
+ const _StickerDoodlePainter(this.strokes,this.active,this.color,this.width);
+ @override
+ void paint(Canvas canvas,Size size) {
+  for(final stroke in [...strokes,active]) {
+   if(stroke.length<2)continue;
+   final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);
+   for(final point in stroke.skip(1)) {
+    path.lineTo(point.dx*size.width,point.dy*size.height);
+   }
+   final paint=Paint()
+    ..color=color
+    ..strokeWidth=width
+    ..strokeCap=StrokeCap.round
+    ..style=PaintingStyle.stroke;
+   canvas.drawPath(path,paint);
+  }
+ }
+ @override
+ bool shouldRepaint(covariant _StickerDoodlePainter old)=>old.strokes!=strokes||old.active!=active||old.color!=color||old.width!=width;
 }
+
 class _ImageMarkupDialog extends StatefulWidget{
  final Uint8List bytes;final _ChatSkin skin;final bool ar;
  const _ImageMarkupDialog({required this.bytes,required this.skin,required this.ar});
