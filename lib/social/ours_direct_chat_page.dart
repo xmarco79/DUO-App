@@ -1176,7 +1176,24 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     final file=result.files.single,bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());
     if(bytes==null)throw Exception('Sticker data unavailable');
     final packController=TextEditingController(text:t('ملصقاتنا','OURS'));
-    final nameController=TextEditingController(text:file.name.replaceFirst(RegExp(r'\\.[^.]+
+    final nameController=TextEditingController(text:file.name.contains('.')?file.name.substring(0,file.name.lastIndexOf('.')):file.name);
+    final details=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>AlertDialog(
+     backgroundColor:skin.bg,
+     title:Row(children:[Icon(Icons.auto_awesome_rounded,color:skin.accent),const SizedBox(width:8),Expanded(child:Text(t('استوديو إنشاء الملصق','Sticker creation studio'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w900,fontSize:17)))]),
+     content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Container(height:164,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.memory(bytes,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Center(child:Icon(Icons.broken_image_outlined,color:skin.accent,size:34))))),
+      const SizedBox(height:14),
+      TextField(controller:nameController,maxLength:40,decoration:InputDecoration(labelText:t('اسم الملصق','Sticker name'),prefixIcon:Icon(Icons.sticky_note_2_outlined,color:skin.accent))),
+      const SizedBox(height:8),
+      TextField(controller:packController,maxLength:32,decoration:InputDecoration(labelText:t('اسم الحزمة','Pack name'),prefixIcon:Icon(Icons.folder_open_rounded,color:skin.accent))),
+      const SizedBox(height:4),
+      Text(t('سيظهر الملصق في مكتبتكما ويمكن إضافته للمفضلة.','The sticker will appear in your shared library and can be favorited.'),style:TextStyle(color:skin.accent.withValues(alpha:.8),fontSize:11)),
+     ])),
+     actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('إلغاء','Cancel'))),FilledButton.icon(onPressed:()=>Navigator.pop(ctx,{'pack':packController.text.trim(),'name':nameController.text.trim()}),icon:const Icon(Icons.add_rounded),label:Text(t('إضافة الملصق','Add sticker')))],
+    ));
+    packController.dispose();nameController.dispose();
+    final pack=details?['pack']??'',displayName=details?['name']??'';
+    if(pack.isEmpty||displayName.isEmpty)return;
     final mime=_mime(file.name);if(mime.isEmpty)throw Exception('Unsupported image type');
     final safe=file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
     final path='${widget.spaceId}/${uid}/${DateTime.now().microsecondsSinceEpoch}_${safe}';
