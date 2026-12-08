@@ -1230,20 +1230,20 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     favorites.addAll(List<Map<String,dynamic>>.from(fav).map((x)=>x['sticker_id'].toString()));
    }catch(e){_show(t('تعذر تحميل مكتبة الملصقات','Could not load sticker library'));return;}
    var selectedPack='all';
-   final packs=<String>{'all','favorites',...stickers.map((x)=>(x['pack_name']??'OURS').toString())}.toList();
+   final packs=<String>{'all','recent','favorites',...stickers.map((x)=>(x['pack_name']??'OURS').toString())}.toList();
    final chosen=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModal){
     final query=searchController.text.trim().toLowerCase();
     final visible=stickers.where((x){
      final name=(x['display_name']??'').toString().toLowerCase();
      final pack=(x['pack_name']??'OURS').toString().toLowerCase();
      final matchesQuery=query.isEmpty||name.contains(query)||pack.contains(query);
-     final matchesPack=selectedPack=='all'||(selectedPack=='favorites'?favorites.contains(x['id'].toString()):pack==selectedPack.toLowerCase());
+     final matchesPack=selectedPack=='all'||(selectedPack=='recent'?true:selectedPack=='favorites'?favorites.contains(x['id'].toString()):pack==selectedPack.toLowerCase());
      return matchesQuery&&matchesPack;
     }).toList();
     return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.72,child:Column(children:[
      Padding(padding:const EdgeInsets.fromLTRB(14,12,14,6),child:Row(children:[Expanded(child:Text(t('مكتبة ملصقات OURS','OURS Sticker Library'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx,'__add__'),icon:Icon(Icons.add_photo_alternate_outlined,color:skin.accent))])),
       Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:searchController,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق أو حزمة','Search stickers or packs'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
-     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:packs.map((pack)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(pack=='all'?t('الكل','All'):pack=='favorites'?t('المفضلة','Favorites'):pack),selected:selectedPack==pack,onSelected:(_)=>setModal(()=>selectedPack=pack),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:selectedPack==pack?skin.bg:Colors.white,fontSize:11)))).toList())),
+     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:packs.map((pack)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(pack=='all'?t('الكل','All'):pack=='recent'?t('الأحدث','Recent'):pack=='favorites'?t('المفضلة','Favorites'):pack),selected:selectedPack==pack,onSelected:(_)=>setModal(()=>selectedPack=pack),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:selectedPack==pack?skin.bg:Colors.white,fontSize:11)))).toList())),
      Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد ملصقات في هذه الحزمة بعد','No stickers in this pack yet'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,childAspectRatio:.82,crossAxisSpacing:9,mainAxisSpacing:9),itemCount:visible.length,itemBuilder:(ctx,i){
       final item=visible[i],id=item['id'].toString(),path=item['storage_path'].toString(),name=(item['display_name']??'OURS').toString(),favorite=favorites.contains(id);
       return Container(decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(15),border:Border.all(color:skin.accent.withValues(alpha:.18))),child:Stack(children:[
