@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:gal/gal.dart';
 import 'package:flutter/material.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as emoji;
 import 'package:google_fonts/google_fonts.dart';
@@ -1263,10 +1264,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     bytes=builder.takeBytes();onProgress?.call(1);
    }finally{client.close();}
    if(bytes.isEmpty)throw Exception('Empty video');
-   final name='OURS_video_${DateTime.now().millisecondsSinceEpoch}.mp4';
-   final saved=await FilePicker.platform.saveFile(fileName:name,bytes:bytes);
+   final tempDir=await getTemporaryDirectory();
+   final tempFile=File('${tempDir.path}/OURS_video_${DateTime.now().millisecondsSinceEpoch}.mp4');
+   await tempFile.writeAsBytes(bytes,flush:true);
+   try{await Gal.putVideo(tempFile.path);}finally{if(await tempFile.exists())await tempFile.delete();}
    if(!mounted)return;
-   _show(saved==null?t('تم إلغاء الحفظ','Saving cancelled'):t('تم حفظ الفيديو بجودته الأصلية','Video saved in its original quality'));
+   _show(t('تم حفظ الفيديو في معرض الجهاز','Video saved to device gallery'));
   }catch(e){
    if(mounted)_show(t('تعذر حفظ الفيديو: $e','Could not save video: $e'));
   }
@@ -1939,8 +1942,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   final client=HttpClient();try{final request=await client.getUrl(Uri.parse(url));final response=await request.close();if(response.statusCode<200||response.statusCode>=300)throw Exception('download');final chunks=<int>[];await for(final chunk in response)chunks.addAll(chunk);return Uint8List.fromList(chunks);}finally{client.close();}
  }
  Future<void> _saveImageLocally(String url)async{
-  try{final bytes=await _downloadImage(url);final result=await FilePicker.platform.saveFile(fileName:'OURS_image_${DateTime.now().millisecondsSinceEpoch}.jpg',type:FileType.image,bytes:bytes);if(result!=null)_show(t('تم حفظ الصورة في المكان الذي اخترته','Image saved to your selected location'));}
-  catch(_){_show(t('تعذر حفظ الصورة، تحقق من الاتصال أو مساحة التخزين','Could not save image. Check connection or storage'));}
+  try{final bytes=await _downloadImage(url);await Gal.putImageBytes(bytes,name:'OURS_image_${DateTime.now().millisecondsSinceEpoch}');if(mounted)_show(t('تم حفظ الصورة في معرض الجهاز','Image saved to device gallery'));}
+  catch(_){if(mounted)_show(t('تعذر حفظ الصورة، تحقق من الإذن أو مساحة التخزين','Could not save image. Check permission or storage'));}
  }
  Widget _wallpaperStudioAction(BuildContext ctx,{required IconData icon,required String title,required String subtitle,required Color accent,required VoidCallback onTap,bool danger=false}) {
   return Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(
