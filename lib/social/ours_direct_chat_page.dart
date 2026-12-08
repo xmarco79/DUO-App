@@ -1178,7 +1178,15 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     final signedUrl=await db.storage.from('ours-stickers').createSignedUrl(tempPath,600);
     final response=await db.functions.invoke('ours-sticker-ai',body:{'image_url':signedUrl});
     if(response.status<200||response.status>=300){
-     final detail=response.data is Map?((response.data as Map)['message']??(response.data as Map)['error']??'AI cutout failed'):'AI cutout failed';
+     final payload=response.data;
+     final code=payload is Map?payload['error']?.toString():'';
+     if(code=='AI_CUTOUT_NOT_CONFIGURED'){
+      throw Exception(t('ميزة القص الذكي تحتاج إضافة مفتاح الخدمة إلى أسرار Supabase.','AI cutout needs its provider key added to Supabase Edge Function secrets.'));
+     }
+     if(code=='AI_CUTOUT_PROVIDER_ERROR'&&payload is Map&&payload['provider_status']==402){
+      throw Exception(t('رصيد خدمة القص الذكي غير متاح حاليًا.','AI cutout provider credits are unavailable.'));
+     }
+     final detail=payload is Map?(payload['message']??payload['error']??'AI cutout failed'):'AI cutout failed';
      throw Exception(detail.toString());
     }
     final payload=response.data;
