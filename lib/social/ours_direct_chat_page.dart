@@ -1892,10 +1892,11 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
  }
 
  Widget _mediaViewerHeader(BuildContext dialogContext,Map<String,dynamic> message,{required bool video,String? url,File? localFile,required VoidCallback close}){
+  final temporary=['view_once','view_twice'].contains(message['message_type']?.toString());
   final items=<PopupMenuEntry<String>>[
-   PopupMenuItem(value:'save',child:Row(children:[Icon(Icons.download_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('حفظ','Save'),style:const TextStyle(color:Colors.white))])),
+   if(!temporary)PopupMenuItem(value:'save',child:Row(children:[Icon(Icons.download_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('حفظ','Save'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'chat',child:Row(children:[Icon(Icons.chat_bubble_outline_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('إظهار في المحادثة','Show in chat'),style:const TextStyle(color:Colors.white))])),
-   if(!video)PopupMenuItem(value:'sticker',child:Row(children:[Icon(Icons.sticky_note_2_outlined,color:skin.accent,size:18),const SizedBox(width:10),Text(t('إنشاء ملصق','Create sticker'),style:const TextStyle(color:Colors.white))])),
+   if(!video&&!temporary)PopupMenuItem(value:'sticker',child:Row(children:[Icon(Icons.sticky_note_2_outlined,color:skin.accent,size:18),const SizedBox(width:10),Text(t('إنشاء ملصق','Create sticker'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'reply',child:Row(children:[Icon(Icons.reply_rounded,color:skin.accent,size:18),const SizedBox(width:10),Text(t('رد','Reply'),style:const TextStyle(color:Colors.white))])),
    PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete_outline_rounded,color:Colors.redAccent,size:18),const SizedBox(width:10),Text(t('حذف','Delete'),style:const TextStyle(color:Colors.redAccent))])),
   ];
@@ -1906,7 +1907,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     Text(_mediaSenderName(message),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w800)),
     const SizedBox(height:2),Text(_mediaSentAt(message),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.64),fontSize:10.5,fontWeight:FontWeight.w500)),
    ]))),
-   if(!video)IconButton(tooltip:t('التعديل والرسم','Edit and draw'),onPressed:()async{try{final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);if(!dialogContext.mounted)return;Navigator.pop(dialogContext);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_show(t('تعذر فتح أدوات التعديل','Could not open image editor'));}},padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:42,height:42),icon:Icon(Icons.draw_rounded,color:skin.accent,size:22)),
+   if(!video&&!temporary)IconButton(tooltip:t('التعديل والرسم','Edit and draw'),onPressed:()async{try{final bytes=localFile!=null?await localFile.readAsBytes():await _downloadImage(url!);if(!dialogContext.mounted)return;Navigator.pop(dialogContext);await showDialog<void>(context:context,builder:(_)=>_ImageMarkupDialog(bytes:bytes,skin:skin,ar:ar));}catch(_){_show(t('تعذر فتح أدوات التعديل','Could not open image editor'));}},padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:42,height:42),icon:Icon(Icons.draw_rounded,color:skin.accent,size:22)),
    PopupMenuButton<String>(tooltip:t('المزيد','More'),color:skin.partner,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17),side:BorderSide(color:skin.accent.withValues(alpha:.24))),icon:const Icon(Icons.more_vert_rounded,color:Colors.white,size:24),onSelected:(value)=>unawaited(_mediaViewerAction(value,message,video:video,url:url,localFile:localFile,close:close)),itemBuilder:(_)=>items),
   ]));
  }
