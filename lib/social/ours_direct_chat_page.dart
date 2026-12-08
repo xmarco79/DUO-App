@@ -994,7 +994,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    try{await db.from('duo_direct_messages').insert(payload);}catch(_){await db.storage.from(_bucket).remove([remotePath]);rethrow;}
    if(optimisticAdded&&mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index>=0){setState(()=>messages[index]={...payload,'local_file_path':localPreview!.path});await _persistChatCache();}}
   }catch(e){
-   if(optimisticAdded&&mounted)setState(()=>messages.removeWhere((m)=>m['id'].toString()==id));
    try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews,messageId:id,createdAt:createdAt);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}finally{if(localPreview!=null&&await localPreview.exists())await localPreview.delete();}
   }finally{if(mounted)setState(()=>uploading=false);}
  }
