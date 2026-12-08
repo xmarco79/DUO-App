@@ -851,7 +851,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final rows=await db.from('duo_direct_messages').select().eq('conversation_id',widget.conversationId).order('created_at',ascending:true).timeout(const Duration(seconds:10));
    if(!mounted)return;
    final merged=<String,Map<String,dynamic>>{for(final row in messages)row['id'].toString():Map<String,dynamic>.from(row)};
-   for(final raw in rows){final row=Map<String,dynamic>.from(raw),id=row['id'].toString();if(!hiddenIds.contains(id)){final previous=merged[id];if(previous?['local_file_path']!=null&&previous?['local_file_path'].toString().isNotEmpty)row['local_file_path']=previous!['local_file_path'];merged[id]=row;}}
+   for(final raw in rows){final row=Map<String,dynamic>.from(raw),id=row['id'].toString();if(!hiddenIds.contains(id)){final previous=merged[id];if(previous!=null&&previous['local_file_path']!=null&&previous['local_file_path'].toString().isNotEmpty)row['local_file_path']=previous['local_file_path'];merged[id]=row;}}
    final pending=await _readOutbox();
    for(final row in pending){if(!hiddenIds.contains(row['id'].toString()))merged[row['id'].toString()]=row;}
    if(!mounted)return;
