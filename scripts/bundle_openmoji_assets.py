@@ -16,7 +16,6 @@ allowed_groups = {
     "people-body",
     "animals-nature",
     "travel-places",
-    "activities",
     "symbols",
     "flags",
 }
