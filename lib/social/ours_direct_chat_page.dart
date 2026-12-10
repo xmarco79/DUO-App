@@ -3382,7 +3382,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
  Color outlineColor=Colors.white,doodleColor=const Color(0xFFFFD66B),textColor=Colors.white;
  double textScale=1.0;
  bool textBold=true;
- static const symbolSet=['✦','✧','★','☆','♡','♥','❥','❖','✿','❀','☾','☼','⚡','✓','✪','♛','♕','∞','☁','☻','!','?','♫','➳'];
+ static const symbolSet=['✦','✧','★','☆','♡','♥','❥','❖','✿','❀','☾','☼','⚡','✓','✪','♛','♕','∞','☁','☻','!','?','♫','➳','واو ✦','تمام ✓','شكراً ♡','رائع ★','أحبها ♥','ممتاز ✧','يا سلام ❖','حلوة ✿','تم ✓','أبدعت ✦','WOW ★','NICE ✧','LOVE ♡','THANKS ❀','GREAT ❖'];
  double outline=5,shadow=5,brush=4;
  bool exporting=false,showOutline=true,showShadow=true;
  late Future<ui.Image> decoded;
@@ -3603,7 +3603,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
             final picked=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
              backgroundColor:widget.skin.bg,
              title:Text(t('رموز وزخارف','Symbols & ornaments'),style:TextStyle(color:widget.skin.accent)),
-             content:SizedBox(width:320,child:Wrap(spacing:12,runSpacing:12,children:[for(final symbol in symbolSet)InkWell(onTap:()=>Navigator.pop(ctx,symbol),child:Container(width:42,height:42,alignment:Alignment.center,decoration:BoxDecoration(color:widget.skin.partner,borderRadius:BorderRadius.circular(12)),child:Text(symbol,style:TextStyle(color:widget.skin.accent,fontSize:25,fontWeight:FontWeight.w900))))])),
+             content:SizedBox(width:320,child:SingleChildScrollView(child:Wrap(spacing:9,runSpacing:9,children:[for(final symbol in symbolSet)InkWell(onTap:()=>Navigator.pop(ctx,symbol),child:Container(minWidth:48,height:44,padding:const EdgeInsets.symmetric(horizontal:9),alignment:Alignment.center,decoration:BoxDecoration(color:widget.skin.partner,borderRadius:BorderRadius.circular(12),border:Border.all(color:widget.skin.accent.withValues(alpha:.18))),child:Text(symbol,style:TextStyle(color:widget.skin.accent,fontSize:symbol.length>3?13:25,fontWeight:FontWeight.w900))))]))),
             ));
             if(picked!=null)setState(()=>overlayEmoji=picked);
            },
