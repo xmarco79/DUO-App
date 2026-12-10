@@ -915,7 +915,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }finally{if(mounted)setState(()=>sending=false);}
  }
  String _mime(String name){
-  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
+  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
  String get _mediaOutboxKey=>'ours_chat_media_outbox_${uid}_${widget.conversationId}';
@@ -1158,7 +1158,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(picked==null)return;
    final file=File(picked.path),name=picked.name.isNotEmpty?picked.name:File(picked.path).uri.pathSegments.last;
    final ext=name.split('.').last.toLowerCase();
-   if(!['mp4','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
+   if(!['mp4','m4v','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
    if(await file.length()>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
    final mode=await _previewVideoFile(file.path);if(mode==null)return;
    await _uploadVideoFile(file,name,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
@@ -1402,11 +1402,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final originalPath=(media['body']??'').toString();
    if(originalPath.isEmpty||originalPath=='[viewed]'){_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final url=await _signed(originalPath);
-   if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:25));}
+   if(isVideo){videoController=VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:35));await videoController.setLooping(false);await videoController.setVolume(1.0);}
    final consumedPath=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
    if(consumedPath==null||consumedPath.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final player=videoController;
    if(!mounted)return;
+   if(isVideo&&player!=null){await player.play();}
    await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal)=>Dialog.fullscreen(
     backgroundColor:const Color(0xFF08070D),
      child:SafeArea(child:Column(children:[
@@ -1416,9 +1417,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        return Stack(fit:StackFit.expand,children:[
         Center(child:SizedBox(width:width,height:height,child:VideoPlayer(player))),
         Positioned(top:0,left:0,right:0,child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withValues(alpha:.72),Colors.transparent])),child:_mediaViewerHeader(dialogContext,media,video:true,url:url,close:()=>Navigator.pop(dialogContext)))),
-        Positioned(left:18,right:18,bottom:14,child:Container(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.66),borderRadius:BorderRadius.circular(28)),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-         IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent)),
-         IconButton(onPressed:()=>setModal(()=>player.value.isPlaying?player.pause():player.play()),icon:Icon(player.value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:skin.accent,size:40)),
+        Positioned(left:12,right:12,bottom:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.72),borderRadius:BorderRadius.circular(22),border:Border.all(color:skin.accent.withValues(alpha:.24))),child:Column(mainAxisSize:MainAxisSize.min,children:[
+         Row(children:[Text('${player.value.position.inMinutes.toString().padLeft(2,'0')}:${(player.value.position.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white,fontSize:10)),Expanded(child:Slider(value:player.value.duration.inMilliseconds>0?player.value.position.inMilliseconds.toDouble().clamp(0,player.value.duration.inMilliseconds.toDouble()):0,min:0,max:player.value.duration.inMilliseconds>0?player.value.duration.inMilliseconds.toDouble():1,onChanged:(v)=>setModal(()=>player.seekTo(Duration(milliseconds:v.round()))),activeColor:skin.accent,inactiveColor:Colors.white30)),Text('${player.value.duration.inMinutes.toString().padLeft(2,'0')}:${(player.value.duration.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:Colors.white.withValues(alpha:.72),fontSize:10))]),
+         Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>setModal(()=>player.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent)),IconButton(onPressed:()=>setModal(()=>player.value.isPlaying?player.pause():player.play()),icon:Icon(player.value.isPlaying?Icons.pause_circle_filled_rounded:Icons.play_circle_fill_rounded,color:skin.accent,size:40))])
         ]))),
        ]);
       })),
@@ -2870,7 +2871,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   }finally{if(mounted)setState(()=>sending=false);}
  }
  String _selfMime(String name){
-  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
+  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
  Future<void> _uploadSelfFile(File file,String name,String type,{bool showUploading=true})async{
