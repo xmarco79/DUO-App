@@ -35,7 +35,7 @@ Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
   final raw=await rootBundle.loadString('assets/ours_stickers/openmoji.json');
   final decoded=jsonDecode(raw);
   if(decoded is! List)throw const FormatException('Invalid bundled OpenMoji catalogue');
-  return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty).toList(growable:false);
+  return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty&&row['group']!='objects'&&row['group']!='food-drink').toList(growable:false);
  }();
 }
 String _oursOpenMojiAsset(String hex)=>'assets/ours_stickers/openmoji/$hex.png';
@@ -1291,11 +1291,11 @@ Future<void> _sendOpenMojiSticker()async{
      final group=(item['group']??'').toString(),hex=(item['hexcode']??'').toString();
      return (query.isEmpty||name.contains(query)||tags.contains(query)||hex.toLowerCase().contains(query))&&(category=='all'||(category=='favorites'?favorites.contains(hex):group==category));
     }).toList(growable:false);
-    const categories=['all','favorites','smileys-emotion','people-body','animals-nature','food-drink','travel-places','activities','objects','symbols','flags'];
+    const categories=['all','favorites','smileys-emotion','people-body','animals-nature','travel-places','activities','symbols','flags'];
     String categoryLabel(String v)=>switch(v){
      'all'=>t('الكل','All'),'favorites'=>t('المفضلة','Favorites'),'smileys-emotion'=>t('وجوه ومشاعر','Smileys'),
      'people-body'=>t('أشخاص','People'),'animals-nature'=>t('حيوانات وطبيعة','Animals & nature'),'food-drink'=>t('طعام','Food & drink'),
-     'travel-places'=>t('أماكن وسفر','Travel'),'activities'=>t('أنشطة','Activities'),'objects'=>t('أشياء','Objects'),
+     'travel-places'=>t('أماكن وسفر','Travel'),'activities'=>t('أنشطة','Activities'),
      'symbols'=>t('رموز','Symbols'),'flags'=>t('أعلام','Flags'),_=>v};
     return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
      Padding(padding:const EdgeInsets.fromLTRB(14,10,14,7),child:Row(children:[Expanded(child:Text(t('ملصقات OpenMoji','OpenMoji stickers'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),Icon(Icons.verified_outlined,color:skin.accent,size:18)])),
