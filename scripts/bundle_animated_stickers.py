@@ -20,7 +20,7 @@ PACKS = {
     "tiny-adventures": "Tiny Adventures",
     "daily-life": "Daily Life",
     "play-and-move": "Play & Move",
-    "game-mode": "Game Mode",
+    "seasonal-joy": "Seasonal Joy",
 }
 
 ROOT = Path("assets/ours_stickers/animated")
