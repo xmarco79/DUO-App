@@ -3378,8 +3378,9 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
  final List<List<Offset>> doodles=[];
  final List<Color> doodleStrokeColors=[];
  List<Offset> activeDoodle=[];
- String mode='lasso',shape='circle',overlayText='',overlayEmoji='';
+ String mode='lasso',shape='circle',overlayText='',overlayEmoji='',textFontFamily='System';
  Color outlineColor=Colors.white,doodleColor=const Color(0xFFFFD66B),textColor=Colors.white;
+ static const stickerFonts=['System','Cairo','Tajawal','Amiri','Noto Sans Arabic','Almarai','Changa','Lemonada','Roboto','Lobster','Playfair Display','Pacifico','Oswald','Merriweather'];
  double textScale=1.0;
  bool textBold=true;
  static const symbolSet=['✦','✧','★','☆','♡','♥','❥','❖','✿','❀','☾','☼','⚡','✓','✪','♛','♕','∞','☁','☻','!','?','♫','➳','واو ✦','تمام ✓','شكراً ♡','رائع ★','أحبها ♥','ممتاز ✧','يا سلام ❖','حلوة ✿','تم ✓','أبدعت ✦','WOW ★','NICE ✧','LOVE ♡','THANKS ❀','GREAT ❖'];
@@ -3445,7 +3446,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    canvas.restore();
    if(showOutline&&outline>0){canvas.drawPath(paintPath,Paint()..color=outlineColor..style=PaintingStyle.stroke..strokeWidth=outline*2..strokeJoin=StrokeJoin.round..isAntiAlias=true);}
    for(final stroke in doodles){if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*sw,stroke.first.dy*sh);for(final v in stroke.skip(1)){p.lineTo(v.dx*sw,v.dy*sh);}canvas.drawPath(p,Paint()..color=doodleColor..strokeWidth=brush*2..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke..isAntiAlias=true);}
-   if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:TextStyle(color:textColor,fontSize:math.max(18,sw*.055)*textScale,fontWeight:textBold?FontWeight.w900:FontWeight.w500,shadows:[Shadow(color:Colors.black.withValues(alpha:.8),blurRadius:5,offset:const Offset(1,2))])),textDirection:widget.ar?ui.TextDirection.rtl:ui.TextDirection.ltr,textAlign:TextAlign.center,maxLines:3);tp.layout(maxWidth:bounds.width*.9);tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.bottom-tp.height-bounds.height*.08));}
+   if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:(textFontFamily=='System'?const TextStyle():GoogleFonts.getFont(textFontFamily)).copyWith(color:textColor,fontSize:math.max(18,sw*.055)*textScale,fontWeight:textBold?FontWeight.w900:FontWeight.w500,shadows:[Shadow(color:Colors.black.withValues(alpha:.8),blurRadius:5,offset:const Offset(1,2))])),textDirection:widget.ar?ui.TextDirection.rtl:ui.TextDirection.ltr,textAlign:TextAlign.center,maxLines:3);tp.layout(maxWidth:bounds.width*.9);tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.bottom-tp.height-bounds.height*.08));}
    if(overlayEmoji.isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayEmoji,style:TextStyle(color:doodleColor,fontSize:math.min(bounds.width,bounds.height)*.24,fontWeight:FontWeight.w900)),textDirection:ui.TextDirection.ltr);tp.layout();tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.top+bounds.height*.08));}
    final rendered=await recorder.endRecording().toImage(outW,outH);
    final data=await rendered.toByteData(format:ui.ImageByteFormat.png);rendered.dispose();source.dispose();
@@ -3507,7 +3508,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
               fit:StackFit.expand,
               children:[
                Image.memory(workingBytes,fit:BoxFit.contain),
-               if(overlayText.isNotEmpty)Positioned(left:12,right:12,bottom:16,child:IgnorePointer(child:Text(overlayText,textAlign:TextAlign.center,maxLines:3,style:TextStyle(color:textColor,fontSize:math.max(18,width*.055)*textScale,fontWeight:textBold?FontWeight.w900:FontWeight.w500,shadows:const [Shadow(color:Colors.black,blurRadius:5)])))),
+               if(overlayText.isNotEmpty)Positioned(left:12,right:12,bottom:16,child:IgnorePointer(child:Text(overlayText,textAlign:TextAlign.center,maxLines:3,style:(textFontFamily=='System'?const TextStyle():GoogleFonts.getFont(textFontFamily)).copyWith(color:textColor,fontSize:math.max(18,width*.055)*textScale,fontWeight:textBold?FontWeight.w900:FontWeight.w500,shadows:const [Shadow(color:Colors.black,blurRadius:5)])))),
                if(overlayEmoji.isNotEmpty)Positioned(top:12,left:0,right:0,child:IgnorePointer(child:Text(overlayEmoji,textAlign:TextAlign.center,style:TextStyle(color:doodleColor,fontSize:math.min(width,height)*.18,fontWeight:FontWeight.w900)))),
                if(mode=='lasso'&&points.length>1)CustomPaint(painter:_StickerTracePainter(points)),
                if(mode=='shape')CustomPaint(painter:_StickerShapePainter(shape,widget.skin.accent)),
@@ -3579,12 +3580,14 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
            tooltip:t('إضافة نص','Add text'),
            onPressed:()async{
             final ctrl=TextEditingController(text:overlayText);
-            var pickedColor=textColor;var pickedScale=textScale;var pickedBold=textBold;
+            var pickedColor=textColor;var pickedScale=textScale;var pickedBold=textBold;var pickedFont=textFontFamily;
             final result=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
              backgroundColor:widget.skin.bg,
              title:Text(t('تنسيق النص','Text styling'),style:TextStyle(color:widget.skin.accent)),
              content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
               TextField(controller:ctrl,maxLength:80,maxLines:2,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:t('اكتب النص الذي سيظهر على الملصق','Type text to place on your sticker'),hintStyle:const TextStyle(color:Colors.white38))),
+              const SizedBox(height:10),
+              DropdownButtonFormField<String>(value:pickedFont,dropdownColor:widget.skin.partner,decoration:InputDecoration(labelText:t('نوع الخط','Font family'),labelStyle:TextStyle(color:widget.skin.accent),enabledBorder:OutlineInputBorder(borderSide:BorderSide(color:widget.skin.accent.withValues(alpha:.35)),borderRadius:BorderRadius.circular(12))),items:[for(final font in stickerFonts)DropdownMenuItem(value:font,child:Text(font=='System'?t('الافتراضي','System'):font,style:TextStyle(color:Colors.white,fontFamily:font=='System'?null:font)))],onChanged:(value){if(value!=null)refresh(()=>pickedFont=value);}),
               const SizedBox(height:10),
               Wrap(spacing:7,runSpacing:7,children:[for(final color in palette)GestureDetector(onTap:()=>refresh(()=>pickedColor=color),child:Container(width:25,height:25,decoration:BoxDecoration(color:color,shape:BoxShape.circle,border:Border.all(color:pickedColor==color?widget.skin.accent:Colors.white30,width:pickedColor==color?3:1))))]),
               Row(children:[Text(t('الحجم','Size'),style:const TextStyle(color:Colors.white70)),Expanded(child:Slider(value:pickedScale,min:.65,max:2.2,onChanged:(v)=>refresh(()=>pickedScale=v),activeColor:widget.skin.accent))]),
@@ -3592,7 +3595,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
              ])),
              actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(t('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(t('تطبيق','Apply')))],
             )));
-            if(result==true&&mounted)setState((){overlayText=ctrl.text.trim();textColor=pickedColor;textScale=pickedScale;textBold=pickedBold;});
+            if(result==true&&mounted)setState((){overlayText=ctrl.text.trim();textColor=pickedColor;textScale=pickedScale;textBold=pickedBold;textFontFamily=pickedFont;});
             ctrl.dispose();
            },
            icon:Icon(Icons.text_fields_rounded,color:widget.skin.accent),
@@ -3603,7 +3606,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
             final picked=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
              backgroundColor:widget.skin.bg,
              title:Text(t('رموز وزخارف','Symbols & ornaments'),style:TextStyle(color:widget.skin.accent)),
-             content:SizedBox(width:320,child:SingleChildScrollView(child:Wrap(spacing:9,runSpacing:9,children:[for(final symbol in symbolSet)InkWell(onTap:()=>Navigator.pop(ctx,symbol),child:Container(minWidth:48,height:44,padding:const EdgeInsets.symmetric(horizontal:9),alignment:Alignment.center,decoration:BoxDecoration(color:widget.skin.partner,borderRadius:BorderRadius.circular(12),border:Border.all(color:widget.skin.accent.withValues(alpha:.18))),child:Text(symbol,style:TextStyle(color:widget.skin.accent,fontSize:symbol.length>3?13:25,fontWeight:FontWeight.w900))))]))),
+             content:SizedBox(width:320,child:SingleChildScrollView(child:Wrap(spacing:9,runSpacing:9,children:[for(final symbol in symbolSet)InkWell(onTap:()=>Navigator.pop(ctx,symbol),child:Container(height:44,padding:const EdgeInsets.symmetric(horizontal:9),alignment:Alignment.center,decoration:BoxDecoration(color:widget.skin.partner,borderRadius:BorderRadius.circular(12),border:Border.all(color:widget.skin.accent.withValues(alpha:.18))),child:Text(symbol,style:TextStyle(color:widget.skin.accent,fontSize:symbol.length>3?13:25,fontWeight:FontWeight.w900))))]))),
             ));
             if(picked!=null)setState(()=>overlayEmoji=picked);
            },
