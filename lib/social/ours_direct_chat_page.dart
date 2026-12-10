@@ -1347,7 +1347,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   try{
    if(localFile==null&&(path.isEmpty||path=='[viewed]'))throw Exception('Video is unavailable');
    controller=localFile!=null?VideoPlayerController.file(localFile):VideoPlayerController.networkUrl(Uri.parse(await _signed(path)));
-   await controller.initialize();
+   await controller.initialize().timeout(const Duration(seconds:35));
    final player=controller;
    if(!mounted){await player.dispose();return;}
    await player.setLooping(false);
