@@ -23,6 +23,7 @@ on:
       - feature/ours-polish-20261206
       - feature/ours-polish-fixes-20261206
       - feature/ours-media-viewer-redesign-20261207
+      - feature/ours-sticker-library-openmoji
       - feature/ours-watch-together-fullscreen-20261203
       - feature/ours-studio-ibis-mini-20261203
   pull_request:
@@ -37,6 +38,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Bundle licensed offline OpenMoji stickers
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse --branch 17.0.0 https://github.com/hfg-gmuend/openmoji.git /tmp/openmoji
+          git -C /tmp/openmoji sparse-checkout set data color/72x72
+          mkdir -p assets/ours_stickers/openmoji
+          cp /tmp/openmoji/data/openmoji.json assets/ours_stickers/openmoji.json
+          cp /tmp/openmoji/color/72x72/*.png assets/ours_stickers/openmoji/
+          echo "Bundled $(find assets/ours_stickers/openmoji -maxdepth 1 -name '*.png' | wc -l) OpenMoji PNG stickers into the app."
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
