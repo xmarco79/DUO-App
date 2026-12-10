@@ -258,6 +258,21 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet Pillow
 
+      - name: Bundle licensed animated sticker packs for offline use
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ours-sticker-zips
+          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move game-mode)
+          for pack in "${packs[@]}"; do
+            echo "Downloading licensed sticker pack: $pack"
+            curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+              "https://mssgs-stickers.com/download/${pack}.zip" \
+              --output "/tmp/ours-sticker-zips/${pack}.zip"
+            unzip -tq "/tmp/ours-sticker-zips/${pack}.zip"
+          done
+          python3 scripts/bundle_animated_stickers.py
+
       - name: Install original OURS launcher artwork
         shell: bash
         run: |
