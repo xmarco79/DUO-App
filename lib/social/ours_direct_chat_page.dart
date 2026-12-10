@@ -1193,6 +1193,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     }
     // ONNX session is process-wide; initialize once and do not dispose after
     // every tap, which can race with another editor invocation.
+    BackgroundRemover.instance.maxWorkingDimension=1280;
     await _oursStickerModelReady;
     resultImage=await BackgroundRemover.instance.removeBg(
      input,threshold:0.5,smoothMask:true,enhanceEdges:true);
@@ -3375,6 +3376,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
  bool aiProcessing=false;
  final List<Offset> points=[];
  final List<List<Offset>> doodles=[];
+ final List<Color> doodleStrokeColors=[];
  List<Offset> activeDoodle=[];
  String mode='lasso',shape='circle',overlayText='',overlayEmoji='';
  Color outlineColor=Colors.white,doodleColor=const Color(0xFFFFD66B),textColor=Colors.white;
@@ -3509,7 +3511,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
                if(overlayEmoji.isNotEmpty)Positioned(top:12,left:0,right:0,child:IgnorePointer(child:Text(overlayEmoji,textAlign:TextAlign.center,style:TextStyle(color:doodleColor,fontSize:math.min(width,height)*.18,fontWeight:FontWeight.w900)))),
                if(mode=='lasso'&&points.length>1)CustomPaint(painter:_StickerTracePainter(points)),
                if(mode=='shape')CustomPaint(painter:_StickerShapePainter(shape,widget.skin.accent)),
-               if(mode=='brush')CustomPaint(painter:_StickerDoodlePainter(doodles,activeDoodle,doodleColor,brush)),
+               if(mode=='brush')CustomPaint(painter:_StickerDoodlePainter(doodles,activeDoodle,doodleStrokeColors,doodleColor,brush)),
                GestureDetector(
                 behavior:HitTestBehavior.opaque,
                 onPanStart:(e)=>setState(()=>mode=='lasso'?points.add(_normalized(e.localPosition,width,height)):mode=='brush'?activeDoodle=[_normalized(e.localPosition,width,height)]:null),
@@ -3518,6 +3520,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
                  if(mode=='brush'&&activeDoodle.length>1){
                   setState((){
                    doodles.add(List<Offset>.from(activeDoodle));
+                   doodleStrokeColors.add(doodleColor);
                    activeDoodle=[];
                   });
                  }
@@ -3555,7 +3558,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
           Align(alignment:AlignmentDirectional.centerStart,child:Text(t('لون الرسم','Drawing color'),style:TextStyle(color:Colors.white70,fontSize:10))),
           SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:[for(final color in palette)GestureDetector(onTap:()=>setState(()=>doodleColor=color),child:Container(width:26,height:26,margin:const EdgeInsetsDirectional.only(end:8,top:4),decoration:BoxDecoration(color:color,shape:BoxShape.circle,border:Border.all(color:doodleColor==color?widget.skin.accent:Colors.white38,width:doodleColor==color?3:1))))])),
           Row(children:[Expanded(child:Text(t('ارسم خطوطًا وزخارف فوق الملصق','Draw freehand decorations'),style:TextStyle(color:Colors.white70,fontSize:10))),
-          IconButton(onPressed:()=>setState(()=>doodles.clear()),icon:Icon(Icons.delete_outline,color:widget.skin.accent)),
+          IconButton(onPressed:()=>setState((){doodles.clear();doodleStrokeColors.clear();}),icon:Icon(Icons.delete_outline,color:widget.skin.accent)),
           ]),
          ]),
          Row(children:[
@@ -3692,19 +3695,21 @@ class _StickerShapePainter extends CustomPainter {
 class _StickerDoodlePainter extends CustomPainter {
  final List<List<Offset>> strokes;
  final List<Offset> active;
- final Color color;
+ final List<Color> colors;
+ final Color activeColor;
  final double width;
- const _StickerDoodlePainter(this.strokes,this.active,this.color,this.width);
+ const _StickerDoodlePainter(this.strokes,this.active,this.colors,this.activeColor,this.width);
  @override
  void paint(Canvas canvas,Size size) {
-  for(final stroke in [...strokes,active]) {
+  for(var i=0;i<strokes.length+1;i++) {
+   final stroke=i<strokes.length?strokes[i]:active;
    if(stroke.length<2)continue;
    final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);
    for(final point in stroke.skip(1)) {
     path.lineTo(point.dx*size.width,point.dy*size.height);
    }
    final paint=Paint()
-    ..color=color
+    ..color=i<strokes.length&&i<colors.length?colors[i]:activeColor
     ..strokeWidth=width
     ..strokeCap=StrokeCap.round
     ..style=PaintingStyle.stroke;
@@ -3712,7 +3717,7 @@ class _StickerDoodlePainter extends CustomPainter {
   }
  }
  @override
- bool shouldRepaint(covariant _StickerDoodlePainter old)=>old.strokes!=strokes||old.active!=active||old.color!=color||old.width!=width;
+ bool shouldRepaint(covariant _StickerDoodlePainter old)=>old.strokes!=strokes||old.active!=active||old.colors!=colors||old.activeColor!=activeColor||old.width!=width;
 }
 
 class _ImageMarkupDialog extends StatefulWidget{
