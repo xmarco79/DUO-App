@@ -27,6 +27,25 @@ import 'ours_profile_page.dart';
 import 'ours_music_page.dart';
 
 final Future<void> _oursStickerModelReady=BackgroundRemover.instance.initializeOrt();
+
+// OpenMoji is an openly licensed external sticker catalogue (CC BY-SA 4.0).
+Future<List<Map<String,dynamic>>>? _oursOpenMojiCatalogFuture;
+Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
+ return _oursOpenMojiCatalogFuture??=()async{
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
+  try{
+   final request=await client.getUrl(Uri.parse('https://openmoji.org/data/openmoji.json')).timeout(const Duration(seconds:15));
+   final response=await request.close().timeout(const Duration(seconds:20));
+   if(response.statusCode!=HttpStatus.ok)throw HttpException('OpenMoji catalogue unavailable');
+   final raw=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:25));
+   final decoded=jsonDecode(raw);
+   if(decoded is! List)throw const FormatException('Invalid OpenMoji catalogue');
+   return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty).toList(growable:false);
+  }catch(_){_oursOpenMojiCatalogFuture=null;rethrow;}
+  finally{client.close(force:true);}
+ }();
+}
+String _oursOpenMojiUrl(String hex)=>'https://openmoji.org/data/color/618x618/$hex.png';
 const _navy=Color(0xFF10101C),_gold=Color(0xFFD9BC86),_lavender=Color(0xFFB9A2D5),_bucket='ours-direct-media';
 class OursMessageFonts{static const names=<String>['Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro','Roboto','Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'];}
 class _ChatSkin{
@@ -1165,6 +1184,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(e){_show(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
  }
  Future<String> _signedSticker(String path){
+   if(path.startsWith('openmoji:'))return Future.value(_oursOpenMojiUrl(path.substring(9)));
    return urls.putIfAbsent('sticker:$path',(){
     if(widget.spaceId!=null&&path.startsWith('${widget.spaceId}/'))return db.storage.from('ours-stickers').createSignedUrl(path,900);
     return _signed(path);
@@ -1251,7 +1271,51 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     }catch(_){await db.storage.from('ours-stickers').remove([path]);rethrow;}
    }catch(e){_show(t('تعذر إضافة الملصق: $e','Could not add sticker: $e'));}
   }
-  Future<void> _sendSticker() async{
+  
+Future<void> _sendOpenMojiSticker()async{
+   final search=TextEditingController();
+   List<Map<String,dynamic>> catalogue;
+   try{catalogue=await _loadOursOpenMojiCatalog();}
+   catch(_){_show(t('تعذر تحميل مكتبة OpenMoji. تحقق من اتصال الإنترنت.','Could not load OpenMoji. Check your internet connection.'));search.dispose();return;}
+   final prefs=await SharedPreferences.getInstance();
+   final favoriteKey='ours_openmoji_favorites_${uid}';
+   final favorites=(prefs.getStringList(favoriteKey)??<String>[]).toSet();
+   var category='all';
+   final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModal){
+    final query=search.text.trim().toLowerCase();
+    final visible=catalogue.where((item){
+     final name=(item['annotation']??'').toString().toLowerCase(),tags=(item['tags']??'').toString().toLowerCase();
+     final group=(item['group']??'').toString(),hex=(item['hexcode']??'').toString();
+     return (query.isEmpty||name.contains(query)||tags.contains(query)||hex.toLowerCase().contains(query))&&(category=='all'||(category=='favorites'?favorites.contains(hex):group==category));
+    }).toList(growable:false);
+    const categories=['all','favorites','smileys-emotion','people-body','animals-nature','food-drink','travel-places','activities','objects','symbols','flags'];
+    String categoryLabel(String v)=>switch(v){
+     'all'=>t('الكل','All'),'favorites'=>t('المفضلة','Favorites'),'smileys-emotion'=>t('وجوه ومشاعر','Smileys'),
+     'people-body'=>t('أشخاص','People'),'animals-nature'=>t('حيوانات وطبيعة','Animals & nature'),'food-drink'=>t('طعام','Food & drink'),
+     'travel-places'=>t('أماكن وسفر','Travel'),'activities'=>t('أنشطة','Activities'),'objects'=>t('أشياء','Objects'),
+     'symbols'=>t('رموز','Symbols'),'flags'=>t('أعلام','Flags'),_=>v};
+    return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
+     Padding(padding:const EdgeInsets.fromLTRB(14,10,14,7),child:Row(children:[Expanded(child:Text(t('ملصقات OpenMoji','OpenMoji stickers'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),Icon(Icons.verified_outlined,color:skin.accent,size:18)])),
+     Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:search,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق','Search stickers'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:categories.map((v)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(categoryLabel(v)),selected:category==v,onSelected:(_)=>setModal(()=>category=v),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:category==v?skin.bg:Colors.white,fontSize:10)))).toList())),
+     Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد نتائج','No results'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:.9,crossAxisSpacing:8,mainAxisSpacing:8),itemCount:visible.length,itemBuilder:(ctx,i){
+      final item=visible[i],hex=item['hexcode'].toString(),name=item['annotation'].toString(),favorite=favorites.contains(hex);
+      return Container(decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(13),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Stack(children:[
+       Positioned.fill(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>Navigator.pop(ctx,item),child:Padding(padding:const EdgeInsets.fromLTRB(7,8,7,24),child:Image.network(_oursOpenMojiUrl(hex),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent))))),
+       Positioned(left:3,right:3,bottom:3,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:8))),
+       Positioned(top:0,right:0,child:IconButton(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:26),onPressed:()async{if(favorite){favorites.remove(hex);}else{favorites.add(hex);}await prefs.setStringList(favoriteKey,favorites.toList());setModal((){});},icon:Icon(favorite?Icons.star_rounded:Icons.star_border_rounded,color:favorite?const Color(0xFFFFD66B):skin.accent,size:16))),
+      ]));
+     })),
+     Padding(padding:const EdgeInsets.fromLTRB(12,3,12,8),child:Text('OpenMoji • CC BY-SA 4.0',style:TextStyle(color:skin.accent.withValues(alpha:.7),fontSize:10))),
+    ])));
+   }));
+   search.dispose();
+   if(chosen==null)return;
+   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':'openmoji:${chosen['hexcode']}','message_type':'sticker','file_name':chosen['annotation']??'OpenMoji','mime_type':'image/png'});}
+   catch(e){_show(t('تعذر إرسال الملصق: $e','Could not send sticker: $e'));}
+  }
+
+Future<void> _sendSticker() async{
    if(widget.spaceId==null){
     final recent=messages.where((m)=>m['message_type']=='sticker'&&(m['body']??'').toString().isNotEmpty&&m['body']!='[viewed]').toList().reversed.toList();
     final chosen=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
