@@ -1407,8 +1407,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(consumedPath==null||consumedPath.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final player=videoController;
    if(!mounted)return;
-   if(isVideo&&player!=null){await player.play();}
-   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal)=>Dialog.fullscreen(
+   StateSetter? refreshTemporaryVideo;
+   if(isVideo&&player!=null){player.addListener((){if(mounted)refreshTemporaryVideo?.call((){});});await player.play();}
+   await showDialog<void>(context:context,barrierColor:Colors.black,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setModal){refreshTemporaryVideo=setModal;return Dialog.fullscreen(
     backgroundColor:const Color(0xFF08070D),
      child:SafeArea(child:Column(children:[
       Expanded(child:LayoutBuilder(builder:(ctx,c){
@@ -1425,7 +1426,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       })),
      _mediaReplyComposer(controller:replyController,message:media,onSend:(){final text=replyController.text.trim();if(text.isEmpty||sending)return;Navigator.pop(dialogContext);if(!mounted)return;setState(()=>replyTo=Map<String,dynamic>.from(media));input.text=text;_sendText();}),
     ])),
-   )));
+   );}),);
    final row=await db.from('duo_direct_messages').select('view_count,max_views').eq('id',messageId).maybeSingle();
    final count=(row?['view_count'] as num?)?.toInt()??1,limit=(row?['max_views'] as num?)?.toInt()??1;
    if(count>=limit)await db.storage.from(_bucket).remove([consumedPath]);
