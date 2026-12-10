@@ -1310,7 +1310,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    try{final result=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['png','jpg','jpeg','webp','gif'],withData:true);if(result==null||result.files.isEmpty)return;final file=result.files.single,bytes=file.bytes??(file.path==null?null:await File(file.path!).readAsBytes());if(bytes==null)return;await _upload(bytes,'sticker_'+DateTime.now().millisecondsSinceEpoch.toString()+'.'+file.name.split('.').last.toLowerCase(),'sticker');}
    catch(e){_show(t('تعذر إضافة الملصق: $e','Could not add sticker: $e'));}
   }
- Future<void> _saveVideoLocally(String path,{void Function(double?)? onProgress}) async {
+ Future<void> _saveVideoLocally(String path,{String? fileName,void Function(double?)? onProgress}) async {
   try {
    if(path.isEmpty||path=='[viewed]')return;
    onProgress?.call(0);
@@ -1329,7 +1329,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    }finally{client.close();}
    if(bytes.isEmpty)throw Exception('Empty video');
    final tempDir=await getTemporaryDirectory();
-   final tempFile=File('${tempDir.path}/OURS_video_${DateTime.now().millisecondsSinceEpoch}.mp4');
+   final ext=(fileName??path.split('/').last).split('.').last.toLowerCase();
+   final safeExt=RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext)?ext:'mp4';
+   final tempFile=File('${tempDir.path}/OURS_video_${DateTime.now().millisecondsSinceEpoch}.$safeExt');
    await tempFile.writeAsBytes(bytes,flush:true);
    try{await Gal.putVideo(tempFile.path);}finally{if(await tempFile.exists())await tempFile.delete();}
    if(!mounted)return;
@@ -1950,7 +1952,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
    if(action=='save'){
     if(video){
      if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'mp4');final tempDir=await getTemporaryDirectory();final temp=File('${tempDir.path}/OURS_video_${DateTime.now().millisecondsSinceEpoch}.$ext');await temp.writeAsBytes(bytes,flush:true);try{await Gal.putVideo(temp.path);}finally{if(await temp.exists())await temp.delete();}_show(t('تم حفظ الفيديو في معرض الجهاز','Video saved to device gallery'));}
-     else{await _saveVideoLocally(path);}
+     else{await _saveVideoLocally(path,fileName:message['file_name']?.toString());}
     }else if(localFile!=null){final bytes=await localFile.readAsBytes();final ext=(message['file_name']?.toString().split('.').last??'jpg');await Gal.putImageBytes(bytes,name:'OURS_image_${DateTime.now().millisecondsSinceEpoch}');_show(t('تم حفظ الصورة في معرض الجهاز','Image saved to device gallery'));}
     else if(url!=null){await _saveImageLocally(url);}
     return;
