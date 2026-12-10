@@ -39,6 +39,16 @@ Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
  }();
 }
 String _oursOpenMojiAsset(String hex)=>'assets/ours_stickers/openmoji/$hex.png';
+
+Future<List<Map<String,dynamic>>>? _oursAnimatedStickerCatalogFuture;
+Future<List<Map<String,dynamic>>> _loadOursAnimatedStickerCatalog(){
+ return _oursAnimatedStickerCatalogFuture??=()async{
+  final raw=await rootBundle.loadString('assets/ours_stickers/animated/manifest.json');
+  final decoded=jsonDecode(raw);
+  if(decoded is! Map||decoded['stickers'] is! List)throw const FormatException('Invalid animated sticker catalogue');
+  return (decoded['stickers'] as List).whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).toList(growable:false);
+ }();
+}
 const _navy=Color(0xFF10101C),_gold=Color(0xFFD9BC86),_lavender=Color(0xFFB9A2D5),_bucket='ours-direct-media';
 class OursMessageFonts{static const names=<String>['Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro','Roboto','Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'];}
 class _ChatSkin{
@@ -566,7 +576,7 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
   if(type=='image'||type=='sticker'||(_temporary&&!_temporaryVideo)){
    final local=(widget.message['local_file_path']??widget.message['local_path']??'').toString();
    final stickerBody=(widget.message['body']??'').toString();
-   Widget image=type=='sticker'&&stickerBody.startsWith('openmoji:')?Image.asset(_oursOpenMojiAsset(stickerBody.substring(9)),width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
+   Widget image=type=='sticker'&&stickerBody.startsWith('mssgs:')?Image.asset('assets/ours_stickers/animated/${stickerBody.substring(6)}.webp',width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):type=='sticker'&&stickerBody.startsWith('openmoji:')?Image.asset(_oursOpenMojiAsset(stickerBody.substring(9)),width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
    if(_temporary)image=ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:8,sigmaY:8),child:image);
    return ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:46,height:42,child:Stack(fit:StackFit.expand,children:[image,if(_temporary)DecoratedBox(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.22))),if(_temporary)Center(child:Icon(Icons.timer_outlined,color:Colors.white.withValues(alpha:.95),size:17))])));
   }
@@ -1308,15 +1318,55 @@ Future<void> _sendOpenMojiSticker()async{
    catch(e){_show(t('تعذر إرسال الملصق: $e','Could not send sticker: $e'));}
   }
 
+Future<void> _sendAnimatedSticker()async{
+   List<Map<String,dynamic>> catalogue;
+   try{catalogue=await _loadOursAnimatedStickerCatalog();}
+   catch(e){_show(t('تعذر فتح مكتبة الملصقات المتحركة','Could not open animated sticker library'));return;}
+   final search=TextEditingController();
+   final prefs=await SharedPreferences.getInstance();
+   final favoriteKey='ours_animated_sticker_favorites_${uid}';
+   final favorites=(prefs.getStringList(favoriteKey)??<String>[]).toSet();
+   var selectedPack='all';
+   final packs=<String>{'all','favorites',...catalogue.map((x)=>(x['pack_name']??'OURS').toString())}.toList();
+   final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModal){
+    final query=search.text.trim().toLowerCase();
+    final visible=catalogue.where((item){
+     final name=(item['name']??'').toString().toLowerCase();
+     final pack=(item['pack_name']??'OURS').toString();
+     final id=(item['id']??'').toString();
+     return (query.isEmpty||name.contains(query)||pack.toLowerCase().contains(query)||id.contains(query))&&(selectedPack=='all'||(selectedPack=='favorites'?favorites.contains(id):pack==selectedPack));
+    }).toList(growable:false);
+    return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.80,child:Column(children:[
+     Padding(padding:const EdgeInsets.fromLTRB(14,10,14,7),child:Row(children:[Expanded(child:Text(t('الملصقات المتحركة','Animated stickers'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),Icon(Icons.animation_rounded,color:skin.accent,size:21)])),
+     Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:search,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق أو حزمة','Search stickers or packs'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:packs.map((pack)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(pack=='all'?t('الكل','All'):pack=='favorites'?t('المفضلة','Favorites'):pack),selected:selectedPack==pack,onSelected:(_)=>setModal(()=>selectedPack=pack),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:selectedPack==pack?skin.bg:Colors.white,fontSize:10)))).toList())),
+     Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد نتائج','No results'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,childAspectRatio:.9,crossAxisSpacing:8,mainAxisSpacing:8),itemCount:visible.length,itemBuilder:(ctx,i){
+      final item=visible[i],id=item['id'].toString(),favorite=favorites.contains(id);
+      return Container(decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(14),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Stack(children:[
+       Positioned.fill(child:InkWell(borderRadius:BorderRadius.circular(14),onTap:()=>Navigator.pop(ctx,item),child:Padding(padding:const EdgeInsets.fromLTRB(5,7,5,25),child:Image.asset(item['asset'].toString(),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent))))),
+       Positioned(left:3,right:3,bottom:3,child:Text((item['name']??'Sticker').toString(),maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:8))),
+       Positioned(top:0,right:0,child:IconButton(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:26),onPressed:()async{if(favorite){favorites.remove(id);}else{favorites.add(id);}await prefs.setStringList(favoriteKey,favorites.toList());setModal((){});},icon:Icon(favorite?Icons.star_rounded:Icons.star_border_rounded,color:favorite?const Color(0xFFFFD66B):skin.accent,size:16))),
+      ]));
+     })),
+     Padding(padding:const EdgeInsets.fromLTRB(12,3,12,8),child:Text('Stickers by mssgs-stickers.com',style:TextStyle(color:skin.accent.withValues(alpha:.7),fontSize:10))),
+    ])));
+   }));
+   search.dispose();
+   if(chosen==null)return;
+   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':'mssgs:${chosen['id']}','message_type':'sticker','file_name':chosen['name']??'Animated sticker','mime_type':'image/webp'});}
+   catch(e){_show(t('تعذر إرسال الملصق المتحرك: $e','Could not send animated sticker: $e'));}
+  }
+
 Future<void> _sendSticker() async{
    if(widget.spaceId==null){
     final recent=messages.where((m)=>m['message_type']=='sticker'&&(m['body']??'').toString().isNotEmpty&&m['body']!='[viewed]').toList().reversed.toList();
     final chosen=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
      ListTile(leading:Icon(Icons.add_photo_alternate_outlined,color:skin.accent),title:Text(t('إضافة ملصق','Add sticker')),onTap:()=>Navigator.pop(ctx,'__add__')),
      ListTile(leading:Icon(Icons.emoji_emotions_outlined,color:skin.accent),title:Text(t('ملصقات OpenMoji','OpenMoji stickers')),onTap:()=>Navigator.pop(ctx,'__openmoji__')),
+     ListTile(leading:Icon(Icons.animation_rounded,color:skin.accent),title:Text(t('الملصقات المتحركة','Animated stickers')),onTap:()=>Navigator.pop(ctx,'__animated__')),
      ...recent.map((m)=>ListTile(leading:Icon(Icons.sticky_note_2_outlined,color:skin.accent),title:Text((m['file_name']??m['body']).toString()),onTap:()=>Navigator.pop(ctx,m['body'].toString())))
     ])));
-    if(chosen==null)return;if(chosen=='__openmoji__'){await _sendOpenMojiSticker();return;}if(chosen=='__add__'){await _uploadSelfStickerFallback();return;}
+    if(chosen==null)return;if(chosen=='__openmoji__'){await _sendOpenMojiSticker();return;}if(chosen=='__animated__'){await _sendAnimatedSticker();return;}if(chosen=='__add__'){await _uploadSelfStickerFallback();return;}
     await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':chosen,'message_type':'sticker'});return;
    }
    final searchController=TextEditingController();
@@ -1340,7 +1390,7 @@ Future<void> _sendSticker() async{
      return matchesQuery&&matchesPack;
     }).toList();
     return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.72,child:Column(children:[
-     Padding(padding:const EdgeInsets.fromLTRB(14,12,14,6),child:Row(children:[Expanded(child:Text(t('مكتبة ملصقات OURS','OURS Sticker Library'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(tooltip:'OpenMoji',onPressed:()=>Navigator.pop(ctx,'__openmoji__'),icon:Icon(Icons.emoji_emotions_outlined,color:skin.accent)),IconButton(onPressed:()=>Navigator.pop(ctx,'__add__'),icon:Icon(Icons.add_photo_alternate_outlined,color:skin.accent))])),
+     Padding(padding:const EdgeInsets.fromLTRB(14,12,14,6),child:Row(children:[Expanded(child:Text(t('مكتبة ملصقات OURS','OURS Sticker Library'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(tooltip:'OpenMoji',onPressed:()=>Navigator.pop(ctx,'__openmoji__'),icon:Icon(Icons.emoji_emotions_outlined,color:skin.accent)),IconButton(tooltip:'Animated stickers',onPressed:()=>Navigator.pop(ctx,'__animated__'),icon:Icon(Icons.animation_rounded,color:skin.accent)),IconButton(onPressed:()=>Navigator.pop(ctx,'__add__'),icon:Icon(Icons.add_photo_alternate_outlined,color:skin.accent))])),
       Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:searchController,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق أو حزمة','Search stickers or packs'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
      SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:packs.map((pack)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(pack=='all'?t('الكل','All'):pack=='recent'?t('الأحدث','Recent'):pack=='favorites'?t('المفضلة','Favorites'):pack),selected:selectedPack==pack,onSelected:(_)=>setModal(()=>selectedPack=pack),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:selectedPack==pack?skin.bg:Colors.white,fontSize:11)))).toList())),
      Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد ملصقات في هذه الحزمة بعد','No stickers in this pack yet'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,childAspectRatio:.82,crossAxisSpacing:9,mainAxisSpacing:9),itemCount:visible.length,itemBuilder:(ctx,i){
@@ -1358,6 +1408,7 @@ Future<void> _sendSticker() async{
    searchController.dispose();
    if(chosen==null)return;
    if(chosen=='__openmoji__'){await _sendOpenMojiSticker();return;}
+   if(chosen=='__animated__'){await _sendAnimatedSticker();return;}
    if(chosen=='__add__'){await _createSharedSticker();return;}
    if(chosen.startsWith('send:')){
     final id=chosen.substring(5),sticker=stickers.firstWhere((x)=>x['id'].toString()==id);
@@ -2258,7 +2309,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker'&&path.startsWith('openmoji:'))Center(child:Image.asset(_oursOpenMojiAsset(path.substring(9)),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          if(type=='sticker'&&path.startsWith('mssgs:'))Center(child:Image.asset('assets/ours_stickers/animated/${path.substring(6)}.webp',width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          else if(type=='sticker'&&path.startsWith('openmoji:'))Center(child:Image.asset(_oursOpenMojiAsset(path.substring(9)),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
