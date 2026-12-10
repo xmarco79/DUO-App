@@ -34,7 +34,7 @@ Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
  return _oursOpenMojiCatalogFuture??=()async{
   final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
   try{
-   final request=await client.getUrl(Uri.parse('https://openmoji.org/data/openmoji.json')).timeout(const Duration(seconds:15));
+   final request=await client.getUrl(Uri.parse('https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@17.0.0/data/openmoji.json')).timeout(const Duration(seconds:15));
    final response=await request.close().timeout(const Duration(seconds:20));
    if(response.statusCode!=HttpStatus.ok)throw HttpException('OpenMoji catalogue unavailable');
    final raw=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:25));
@@ -45,7 +45,7 @@ Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
   finally{client.close(force:true);}
  }();
 }
-String _oursOpenMojiUrl(String hex)=>'https://openmoji.org/data/color/618x618/$hex.png';
+String _oursOpenMojiUrl(String hex)=>'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@17.0.0/color/618x618/$hex.png';
 const _navy=Color(0xFF10101C),_gold=Color(0xFFD9BC86),_lavender=Color(0xFFB9A2D5),_bucket='ours-direct-media';
 class OursMessageFonts{static const names=<String>['Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro','Roboto','Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'];}
 class _ChatSkin{
@@ -1284,7 +1284,7 @@ Future<void> _sendOpenMojiSticker()async{
    final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModal){
     final query=search.text.trim().toLowerCase();
     final visible=catalogue.where((item){
-     final name=(item['annotation']??'').toString().toLowerCase(),tags=(item['tags']??'').toString().toLowerCase();
+     final name=(item['annotation']??'').toString().toLowerCase(),tags='${item['tags']??''} ${item['openmoji_tags']??''}'.toLowerCase();
      final group=(item['group']??'').toString(),hex=(item['hexcode']??'').toString();
      return (query.isEmpty||name.contains(query)||tags.contains(query)||hex.toLowerCase().contains(query))&&(category=='all'||(category=='favorites'?favorites.contains(hex):group==category));
     }).toList(growable:false);
