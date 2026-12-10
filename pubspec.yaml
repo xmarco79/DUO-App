@@ -49,4 +49,5 @@ flutter:
   assets:
     - assets/ours_stickers/openmoji.json
     - assets/ours_stickers/openmoji/
+    - assets/ours_stickers/animated/
   
