@@ -3445,7 +3445,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
    canvas.drawImage(source,Offset.zero,Paint()..filterQuality=FilterQuality.high..isAntiAlias=true);
    canvas.restore();
    if(showOutline&&outline>0){canvas.drawPath(paintPath,Paint()..color=outlineColor..style=PaintingStyle.stroke..strokeWidth=outline*2..strokeJoin=StrokeJoin.round..isAntiAlias=true);}
-   for(final stroke in doodles){if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*sw,stroke.first.dy*sh);for(final v in stroke.skip(1)){p.lineTo(v.dx*sw,v.dy*sh);}canvas.drawPath(p,Paint()..color=doodleColor..strokeWidth=brush*2..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke..isAntiAlias=true);}
+   for(var i=0;i<doodles.length;i++){final stroke=doodles[i];if(stroke.length<2)continue;final p=Path()..moveTo(stroke.first.dx*sw,stroke.first.dy*sh);for(final v in stroke.skip(1)){p.lineTo(v.dx*sw,v.dy*sh);}canvas.drawPath(p,Paint()..color:i<doodleStrokeColors.length?doodleStrokeColors[i]:doodleColor..strokeWidth=brush*2..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke..isAntiAlias=true);}
    if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:(textFontFamily=='System'?const TextStyle():GoogleFonts.getFont(textFontFamily)).copyWith(color:textColor,fontSize:math.max(18,sw*.055)*textScale,fontWeight:textBold?FontWeight.w900:FontWeight.w500,shadows:[Shadow(color:Colors.black.withValues(alpha:.8),blurRadius:5,offset:const Offset(1,2))])),textDirection:widget.ar?ui.TextDirection.rtl:ui.TextDirection.ltr,textAlign:TextAlign.center,maxLines:3);tp.layout(maxWidth:bounds.width*.9);tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.bottom-tp.height-bounds.height*.08));}
    if(overlayEmoji.isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayEmoji,style:TextStyle(color:doodleColor,fontSize:math.min(bounds.width,bounds.height)*.24,fontWeight:FontWeight.w900)),textDirection:ui.TextDirection.ltr);tp.layout();tp.paint(canvas,Offset(bounds.center.dx-tp.width/2,bounds.top+bounds.height*.08));}
    final rendered=await recorder.endRecording().toImage(outW,outH);
@@ -3566,11 +3566,7 @@ class _StickerMakerDialogState extends State<_StickerMakerDialog>{
           Text(t('الإطار','Outline'),style:const TextStyle(color:Colors.white70,fontSize:10)),
           Switch(value:showOutline,onChanged:(v)=>setState(()=>showOutline=v),activeColor:widget.skin.accent),
           Expanded(child:Slider(value:outline,min:1,max:14,onChanged:(v)=>setState(()=>outline=v),activeColor:widget.skin.accent)),
-          for(final color in palette)
-           GestureDetector(
-            onTap:()=>setState(()=>outlineColor=color),
-            child:Container(width:19,height:19,margin:const EdgeInsets.symmetric(horizontal:2),decoration:BoxDecoration(color:color,shape:BoxShape.circle,border:Border.all(color:outlineColor==color?widget.skin.accent:Colors.white54,width:outlineColor==color?3:1))),
-           ),
+          SizedBox(width:104,height:30,child:ListView(scrollDirection:Axis.horizontal,children:[for(final color in palette)GestureDetector(onTap:()=>setState(()=>outlineColor=color),child:Container(width:19,height:19,margin:const EdgeInsets.symmetric(horizontal:3,vertical:5),decoration:BoxDecoration(color:color,shape:BoxShape.circle,border:Border.all(color:outlineColor==color?widget.skin.accent:Colors.white54,width:outlineColor==color?3:1))))])),
          ]),
          Row(children:[
           Text(t('الظل','Shadow'),style:const TextStyle(color:Colors.white70,fontSize:10)),
