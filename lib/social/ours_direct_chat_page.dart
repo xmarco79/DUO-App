@@ -28,24 +28,17 @@ import 'ours_music_page.dart';
 
 final Future<void> _oursStickerModelReady=BackgroundRemover.instance.initializeOrt();
 
-// OpenMoji is an openly licensed external sticker catalogue (CC BY-SA 4.0).
+// OpenMoji assets and catalogue are bundled into the APK at build time (CC BY-SA 4.0).
 Future<List<Map<String,dynamic>>>? _oursOpenMojiCatalogFuture;
 Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
  return _oursOpenMojiCatalogFuture??=()async{
-  final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
-  try{
-   final request=await client.getUrl(Uri.parse('https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@17.0.0/data/openmoji.json')).timeout(const Duration(seconds:15));
-   final response=await request.close().timeout(const Duration(seconds:20));
-   if(response.statusCode!=HttpStatus.ok)throw HttpException('OpenMoji catalogue unavailable');
-   final raw=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:25));
-   final decoded=jsonDecode(raw);
-   if(decoded is! List)throw const FormatException('Invalid OpenMoji catalogue');
-   return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty).toList(growable:false);
-  }catch(_){_oursOpenMojiCatalogFuture=null;rethrow;}
-  finally{client.close(force:true);}
+  final raw=await rootBundle.loadString('assets/ours_stickers/openmoji.json');
+  final decoded=jsonDecode(raw);
+  if(decoded is! List)throw const FormatException('Invalid bundled OpenMoji catalogue');
+  return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty).toList(growable:false);
  }();
 }
-String _oursOpenMojiUrl(String hex)=>'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@17.0.0/color/618x618/$hex.png';
+String _oursOpenMojiAsset(String hex)=>'assets/ours_stickers/openmoji/$hex.png';
 const _navy=Color(0xFF10101C),_gold=Color(0xFFD9BC86),_lavender=Color(0xFFB9A2D5),_bucket='ours-direct-media';
 class OursMessageFonts{static const names=<String>['Noto Sans Arabic','Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Alexandria','Readex Pro','Roboto','Inter','Nunito','Lato','Open Sans','Manrope','DM Sans'];}
 class _ChatSkin{
@@ -572,7 +565,8 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
   if(type=='text')return ConstrainedBox(constraints:const BoxConstraints(maxWidth:170),child:Text(widget.label,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white.withValues(alpha:.78),fontSize:11)));
   if(type=='image'||type=='sticker'||(_temporary&&!_temporaryVideo)){
    final local=(widget.message['local_file_path']??widget.message['local_path']??'').toString();
-   Widget image=local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
+   final stickerBody=(widget.message['body']??'').toString();
+   Widget image=type=='sticker'&&stickerBody.startsWith('openmoji:')?Image.asset(_oursOpenMojiAsset(stickerBody.substring(9)),width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
    if(_temporary)image=ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:8,sigmaY:8),child:image);
    return ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:46,height:42,child:Stack(fit:StackFit.expand,children:[image,if(_temporary)DecoratedBox(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.22))),if(_temporary)Center(child:Icon(Icons.timer_outlined,color:Colors.white.withValues(alpha:.95),size:17))])));
   }
@@ -1184,7 +1178,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(e){_show(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
  }
  Future<String> _signedSticker(String path){
-   if(path.startsWith('openmoji:'))return Future.value(_oursOpenMojiUrl(path.substring(9)));
    return urls.putIfAbsent('sticker:$path',(){
     if(widget.spaceId!=null&&path.startsWith('${widget.spaceId}/'))return db.storage.from('ours-stickers').createSignedUrl(path,900);
     return _signed(path);
@@ -2265,7 +2258,8 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          if(type=='sticker'&&path.startsWith('openmoji:'))Center(child:Image.asset(_oursOpenMojiAsset(path.substring(9)),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          else if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
             ((m['view_count'] as num?)?.toInt()??0)>=((m['max_views'] as num?)?.toInt()??1)||m['viewed_at']!=null
