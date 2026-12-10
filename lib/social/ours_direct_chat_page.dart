@@ -1269,7 +1269,7 @@ Future<void> _sendOpenMojiSticker()async{
    final search=TextEditingController();
    List<Map<String,dynamic>> catalogue;
    try{catalogue=await _loadOursOpenMojiCatalog();}
-   catch(_){_show(t('تعذر تحميل مكتبة OpenMoji. تحقق من اتصال الإنترنت.','Could not load OpenMoji. Check your internet connection.'));search.dispose();return;}
+   catch(_){_show(t('تعذر فتح مكتبة OpenMoji المضمنة.','Could not open the bundled OpenMoji library.'));search.dispose();return;}
    final prefs=await SharedPreferences.getInstance();
    final favoriteKey='ours_openmoji_favorites_${uid}';
    final favorites=(prefs.getStringList(favoriteKey)??<String>[]).toSet();
@@ -1294,7 +1294,7 @@ Future<void> _sendOpenMojiSticker()async{
      Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد نتائج','No results'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:.9,crossAxisSpacing:8,mainAxisSpacing:8),itemCount:visible.length,itemBuilder:(ctx,i){
       final item=visible[i],hex=item['hexcode'].toString(),name=item['annotation'].toString(),favorite=favorites.contains(hex);
       return Container(decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(13),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Stack(children:[
-       Positioned.fill(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>Navigator.pop(ctx,item),child:Padding(padding:const EdgeInsets.fromLTRB(7,8,7,24),child:Image.network(_oursOpenMojiAsset(hex),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent))))),
+       Positioned.fill(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>Navigator.pop(ctx,item),child:Padding(padding:const EdgeInsets.fromLTRB(7,8,7,24),child:Image.asset(_oursOpenMojiAsset(hex),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent))))),
        Positioned(left:3,right:3,bottom:3,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:8))),
        Positioned(top:0,right:0,child:IconButton(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:26),onPressed:()async{if(favorite){favorites.remove(hex);}else{favorites.add(hex);}await prefs.setStringList(favoriteKey,favorites.toList());setModal((){});},icon:Icon(favorite?Icons.star_rounded:Icons.star_border_rounded,color:favorite?const Color(0xFFFFD66B):skin.accent,size:16))),
       ]));
