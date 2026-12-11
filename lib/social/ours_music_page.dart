@@ -261,7 +261,13 @@ class OursMusicPage extends StatefulWidget {
 class _OursMusicPageState extends State<OursMusicPage> {
   AudioPlayer get player => OursMusicPlayback.player;
   final TextEditingController search = TextEditingController();
+  final TextEditingController onlineSearch = TextEditingController();
+  final List<Map<String, dynamic>> onlineTracks = [];
   final List<Map<String, dynamic>> tracks = [];
+  Map<String, dynamic>? onlineCurrent;
+  bool onlineLoading = false;
+  String? onlineError;
+  static const String _jamendoClientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
   final List<Map<String, dynamic>> playlists = [];
 
   int current = -1;
@@ -280,6 +286,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
   void initState() {
     super.initState();
     _restore();
+    if (_jamendoClientId.isNotEmpty) _loadJamendo();
     player.onPositionChanged.listen((value) {
       OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
       OursMusicPlayback.position.value = value;
@@ -294,6 +301,13 @@ class _OursMusicPageState extends State<OursMusicPage> {
       if (mounted) setState(() {});
     });
     player.onPlayerComplete.listen((_) {
+      if (onlineCurrent != null) {
+        onlineCurrent = null;
+        OursMusicPlayback.currentTrack.value = null;
+        OursMusicPlayback.isPlaying.value = false;
+        if (mounted) setState(() {});
+        return;
+      }
       if (!mounted || tracks.isEmpty) return;
       if (repeatOne && selected != null) {
         player.seek(Duration.zero);
@@ -398,11 +412,91 @@ class _OursMusicPageState extends State<OursMusicPage> {
     }
   }
 
+  Future<void> _loadJamendo({String query = ''}) async {
+    if (_jamendoClientId.isEmpty || onlineLoading) return;
+    setState(() { onlineLoading = true; onlineError = null; });
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+      final endpoint = query.trim().isEmpty ? 'charts/track' : 'tracks';
+      final params = <String, String>{
+        'client_id': _jamendoClientId,
+        'format': 'json',
+        'limit': '20',
+        'audioformat': 'mp32',
+        'include': 'licenses',
+        if (query.trim().isNotEmpty) 'search': query.trim(),
+        if (query.trim().isNotEmpty) 'order': 'popularity_month',
+      };
+      final uri = Uri.https('api.jamendo.com', '/v3.0/$endpoint/', params);
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 18));
+      final response = await request.close().timeout(const Duration(seconds: 18));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 18));
+      if (response.statusCode != 200) throw HttpException('Jamendo HTTP ${response.statusCode}');
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final headers = decoded['headers'] as Map<String, dynamic>? ?? {};
+      if (headers['status'] != 'success') {
+        throw Exception(headers['error_message']?.toString().isNotEmpty == true
+            ? headers['error_message'].toString() : 'Jamendo API request failed');
+      }
+      final results = (decoded['results'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .where((item) => (item['audio']?.toString() ?? '').startsWith('http'))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        onlineTracks
+          ..clear()
+          ..addAll(results);
+      });
+    } catch (error) {
+      if (mounted) setState(() => onlineError = error.toString());
+    } finally {
+      client?.close(force: true);
+      if (mounted) setState(() => onlineLoading = false);
+    }
+  }
+
+  Future<void> _playOnline(Map<String, dynamic> track) async {
+    if (busy) return;
+    final audio = track['audio']?.toString() ?? '';
+    if (!audio.startsWith('https://')) {
+      _notice(t('رابط البث غير متاح لهذا المقطع', 'This track has no valid stream URL'));
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await player.stop();
+      onlineCurrent = track;
+      current = -1;
+      OursMusicPlayback.currentTrack.value = {
+        'name': track['name'] ?? '',
+        'artist': track['artist_name'] ?? '',
+        'source': 'Jamendo',
+      };
+      OursMusicPlayback.position.value = Duration.zero;
+      OursMusicPlayback.duration.value = Duration.zero;
+      position = Duration.zero;
+      duration = Duration.zero;
+      await player.play(UrlSource(audio));
+      OursMusicPlayback.isPlaying.value = true;
+      if (mounted) setState(() {});
+    } catch (error) {
+      onlineCurrent = null;
+      OursMusicPlayback.currentTrack.value = null;
+      _notice(t('تعذر تشغيل البث: $error', 'Could not start stream: $error'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _play(int index) async {
     if (index < 0 || index >= tracks.length || busy) return;
     setState(() => busy = true);
     try {
       await player.stop();
+      onlineCurrent = null;
       setState(() {
         current = index;
         OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(tracks[index]);
@@ -421,6 +515,13 @@ class _OursMusicPageState extends State<OursMusicPage> {
   }
 
   Future<void> _togglePlayback() async {
+    if (onlineCurrent != null) {
+      try {
+        if (playing) { await player.pause(); } else { await player.resume(); }
+        OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
+      } catch (error) { _notice(error.toString()); }
+      return;
+    }
     if (selected == null) {
       if (tracks.isNotEmpty) await _play(0);
       return;
@@ -625,6 +726,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
   @override
   void dispose() {
     search.dispose();
+    onlineSearch.dispose();
     super.dispose();
   }
 
@@ -739,6 +841,81 @@ class _OursMusicPageState extends State<OursMusicPage> {
                     fillColor: _mp,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                   ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: _mp, borderRadius: BorderRadius.circular(18), border: Border.all(color: _mg.withValues(alpha: .22))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.public_rounded, color: _mg, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(t('اكتشف موسيقى مستقلة', 'DISCOVER INDEPENDENT MUSIC'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: .7))),
+                      if (onlineLoading) const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _mg)),
+                    ]),
+                    const SizedBox(height: 5),
+                    Text(t('مقاطع مرخّصة من Jamendo تُبث داخل OURS، مع إظهار بيانات الفنان والترخيص.', 'Licensed Jamendo tracks stream inside OURS with artist and license attribution.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Expanded(child: TextField(
+                        controller: onlineSearch,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (value) => _loadJamendo(query: value),
+                        decoration: InputDecoration(
+                          isDense: true, filled: true, fillColor: _mn,
+                          hintText: t('ابحث في Jamendo', 'Search Jamendo'),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        ),
+                      )),
+                      const SizedBox(width: 7),
+                      IconButton.filledTonal(
+                        onPressed: onlineLoading ? null : () => _loadJamendo(query: onlineSearch.text),
+                        icon: const Icon(Icons.search_rounded), tooltip: t('بحث', 'Search'),
+                      ),
+                      IconButton(
+                        onPressed: onlineLoading ? null : () { onlineSearch.clear(); _loadJamendo(); },
+                        icon: const Icon(Icons.trending_up_rounded, color: _mg), tooltip: t('الرائج', 'Trending'),
+                      ),
+                    ]),
+                    if (_jamendoClientId.isEmpty)
+                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('خدمة الاكتشاف غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
+                    else if (onlineError != null)
+                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
+                    else if (!onlineLoading && onlineTracks.isEmpty)
+                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('ما لقينا مقاطع. جرّب بحثًا آخر.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
+                    for (final track in onlineTracks.take(8))
+                      ListTile(
+                        dense: true, contentPadding: EdgeInsets.zero,
+                        leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: (track['image']?.toString().isNotEmpty ?? false)
+                            ? Image.network(track['image'].toString(), width: 42, height: 42, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
+                            : const SizedBox(width: 42, height: 42, child: Icon(Icons.music_note, color: _mg))),
+                        title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                        subtitle: Text('${track['artist_name'] ?? ''} · Jamendo', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ml, fontSize: 9)),
+                        trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 28)),
+                      ),
+                    if (onlineTracks.isNotEmpty)
+                      Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context, backgroundColor: _mp, isScrollControlled: true,
+                          builder: (sheetContext) => SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+                            Text(t('تفاصيل الترخيص والمصدر', 'License and source details'), style: const TextStyle(color: _mg, fontWeight: FontWeight.bold)),
+                            for (final item in onlineTracks)
+                              ListTile(
+                                title: Text(item['name']?.toString() ?? '', style: const TextStyle(color: Colors.white)),
+                                subtitle: Text('${item['artist_name'] ?? ''}\n${item['license_ccurl'] ?? t('بيانات الترخيص غير متاحة', 'License information unavailable')}\nJamendo', style: const TextStyle(color: _ml, fontSize: 10)),
+                                isThreeLine: true,
+                                onTap: () { final link = item['shareurl']?.toString() ?? ''; if (link.startsWith('https://')) launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication); },
+                              ),
+                          ])),
+                        ),
+                        icon: const Icon(Icons.info_outline_rounded, size: 16), label: Text(t('عرض بيانات التراخيص', 'View license attribution')),
+                      )),
+                  ]),
                 ),
               ),
             ),
