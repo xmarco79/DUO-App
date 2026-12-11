@@ -28,18 +28,6 @@ import 'ours_music_page.dart';
 
 final Future<void> _oursStickerModelReady=BackgroundRemover.instance.initializeOrt();
 
-// OpenMoji assets and catalogue are bundled into the APK at build time (CC BY-SA 4.0).
-Future<List<Map<String,dynamic>>>? _oursOpenMojiCatalogFuture;
-Future<List<Map<String,dynamic>>> _loadOursOpenMojiCatalog(){
- return _oursOpenMojiCatalogFuture??=()async{
-  final raw=await rootBundle.loadString('assets/ours_stickers/openmoji.json');
-  final decoded=jsonDecode(raw);
-  if(decoded is! List)throw const FormatException('Invalid bundled OpenMoji catalogue');
-  return decoded.whereType<Map>().map((row)=>Map<String,dynamic>.from(row)).where((row)=>(row['hexcode']??'').toString().isNotEmpty&&(row['annotation']??'').toString().isNotEmpty&&row['group']!='objects'&&row['group']!='food-drink').toList(growable:false);
- }();
-}
-String _oursOpenMojiAsset(String hex)=>'assets/ours_stickers/openmoji/$hex.png';
-
 Future<List<Map<String,dynamic>>>? _oursAnimatedStickerCatalogFuture;
 Future<List<Map<String,dynamic>>> _loadOursAnimatedStickerCatalog(){
  return _oursAnimatedStickerCatalogFuture??=()async{
@@ -576,7 +564,7 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
   if(type=='image'||type=='sticker'||(_temporary&&!_temporaryVideo)){
    final local=(widget.message['local_file_path']??widget.message['local_path']??'').toString();
    final stickerBody=(widget.message['body']??'').toString();
-   Widget image=type=='sticker'&&stickerBody.startsWith('mssgs:')?Image.asset('assets/ours_stickers/animated/${stickerBody.substring(6)}.webp',width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):type=='sticker'&&stickerBody.startsWith('openmoji:')?Image.asset(_oursOpenMojiAsset(stickerBody.substring(9)),width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
+   Widget image=type=='sticker'&&stickerBody.startsWith('mssgs:')?Image.asset('assets/ours_stickers/animated/${stickerBody.substring(6)}.webp',width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
    if(_temporary)image=ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:8,sigmaY:8),child:image);
    return ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:46,height:42,child:Stack(fit:StackFit.expand,children:[image,if(_temporary)DecoratedBox(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.22))),if(_temporary)Center(child:Icon(Icons.timer_outlined,color:Colors.white.withValues(alpha:.95),size:17))])));
   }
@@ -1275,49 +1263,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    }catch(e){_show(t('تعذر إضافة الملصق: $e','Could not add sticker: $e'));}
   }
   
-Future<void> _sendOpenMojiSticker()async{
-   final search=TextEditingController();
-   List<Map<String,dynamic>> catalogue;
-   try{catalogue=await _loadOursOpenMojiCatalog();}
-   catch(_){_show(t('تعذر فتح مكتبة OpenMoji المضمنة.','Could not open the bundled OpenMoji library.'));search.dispose();return;}
-   final prefs=await SharedPreferences.getInstance();
-   final favoriteKey='ours_openmoji_favorites_${uid}';
-   final favorites=(prefs.getStringList(favoriteKey)??<String>[]).toSet();
-   var category='all';
-   final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:skin.bg,showDragHandle:true,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setModal){
-    final query=search.text.trim().toLowerCase();
-    final visible=catalogue.where((item){
-     final name=(item['annotation']??'').toString().toLowerCase(),tags='${item['tags']??''} ${item['openmoji_tags']??''}'.toLowerCase();
-     final group=(item['group']??'').toString(),hex=(item['hexcode']??'').toString();
-     return (query.isEmpty||name.contains(query)||tags.contains(query)||hex.toLowerCase().contains(query))&&(category=='all'||(category=='favorites'?favorites.contains(hex):group==category));
-    }).toList(growable:false);
-    const categories=['all','favorites','smileys-emotion','people-body','animals-nature','travel-places','symbols','flags'];
-    String categoryLabel(String v)=>switch(v){
-     'all'=>t('الكل','All'),'favorites'=>t('المفضلة','Favorites'),'smileys-emotion'=>t('وجوه ومشاعر','Smileys'),
-     'people-body'=>t('أشخاص','People'),'animals-nature'=>t('حيوانات وطبيعة','Animals & nature'),'food-drink'=>t('طعام','Food & drink'),
-     'travel-places'=>t('أماكن وسفر','Travel'),
-     'symbols'=>t('رموز','Symbols'),'flags'=>t('أعلام','Flags'),_=>v};
-    return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
-     Padding(padding:const EdgeInsets.fromLTRB(14,10,14,7),child:Row(children:[Expanded(child:Text(t('ملصقات OpenMoji','OpenMoji stickers'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),Icon(Icons.verified_outlined,color:skin.accent,size:18)])),
-     Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:search,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق','Search stickers'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
-     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:categories.map((v)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(categoryLabel(v)),selected:category==v,onSelected:(_)=>setModal(()=>category=v),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:category==v?skin.bg:Colors.white,fontSize:10)))).toList())),
-     Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد نتائج','No results'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,childAspectRatio:.9,crossAxisSpacing:8,mainAxisSpacing:8),itemCount:visible.length,itemBuilder:(ctx,i){
-      final item=visible[i],hex=item['hexcode'].toString(),name=item['annotation'].toString(),favorite=favorites.contains(hex);
-      return Container(decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(13),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Stack(children:[
-       Positioned.fill(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>Navigator.pop(ctx,item),child:Padding(padding:const EdgeInsets.fromLTRB(7,8,7,24),child:Image.asset(_oursOpenMojiAsset(hex),fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent))))),
-       Positioned(left:3,right:3,bottom:3,child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:8))),
-       Positioned(top:0,right:0,child:IconButton(padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:26),onPressed:()async{if(favorite){favorites.remove(hex);}else{favorites.add(hex);}await prefs.setStringList(favoriteKey,favorites.toList());setModal((){});},icon:Icon(favorite?Icons.star_rounded:Icons.star_border_rounded,color:favorite?const Color(0xFFFFD66B):skin.accent,size:16))),
-      ]));
-     })),
-     Padding(padding:const EdgeInsets.fromLTRB(12,3,12,8),child:Text('OpenMoji • CC BY-SA 4.0',style:TextStyle(color:skin.accent.withValues(alpha:.7),fontSize:10))),
-    ])));
-   }));
-   search.dispose();
-   if(chosen==null)return;
-   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':'openmoji:${chosen['hexcode']}','message_type':'sticker','file_name':chosen['annotation']??'OpenMoji','mime_type':'image/png'});}
-   catch(e){_show(t('تعذر إرسال الملصق: $e','Could not send sticker: $e'));}
-  }
-
 Future<void> _sendAnimatedSticker()async{
    List<Map<String,dynamic>> catalogue;
    try{catalogue=await _loadOursAnimatedStickerCatalog();}
@@ -1362,11 +1307,10 @@ Future<void> _sendSticker() async{
     final recent=messages.where((m)=>m['message_type']=='sticker'&&(m['body']??'').toString().isNotEmpty&&m['body']!='[viewed]').toList().reversed.toList();
     final chosen=await showModalBottomSheet<String>(context:context,backgroundColor:skin.bg,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
      ListTile(leading:Icon(Icons.add_photo_alternate_outlined,color:skin.accent),title:Text(t('إضافة ملصق','Add sticker')),onTap:()=>Navigator.pop(ctx,'__add__')),
-     ListTile(leading:Icon(Icons.emoji_emotions_outlined,color:skin.accent),title:Text(t('ملصقات OpenMoji','OpenMoji stickers')),onTap:()=>Navigator.pop(ctx,'__openmoji__')),
      ListTile(leading:Icon(Icons.animation_rounded,color:skin.accent),title:Text(t('الملصقات المتحركة','Animated stickers')),onTap:()=>Navigator.pop(ctx,'__animated__')),
      ...recent.map((m)=>ListTile(leading:Icon(Icons.sticky_note_2_outlined,color:skin.accent),title:Text((m['file_name']??m['body']).toString()),onTap:()=>Navigator.pop(ctx,m['body'].toString())))
     ])));
-    if(chosen==null)return;if(chosen=='__openmoji__'){await _sendOpenMojiSticker();return;}if(chosen=='__animated__'){await _sendAnimatedSticker();return;}if(chosen=='__add__'){await _uploadSelfStickerFallback();return;}
+    if(chosen==null)return;if(chosen=='__animated__'){await _sendAnimatedSticker();return;}if(chosen=='__add__'){await _uploadSelfStickerFallback();return;}
     await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':chosen,'message_type':'sticker'});return;
    }
    final searchController=TextEditingController();
@@ -1390,7 +1334,7 @@ Future<void> _sendSticker() async{
      return matchesQuery&&matchesPack;
     }).toList();
     return SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.72,child:Column(children:[
-     Padding(padding:const EdgeInsets.fromLTRB(14,12,14,6),child:Row(children:[Expanded(child:Text(t('مكتبة ملصقات OURS','OURS Sticker Library'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(tooltip:'OpenMoji',onPressed:()=>Navigator.pop(ctx,'__openmoji__'),icon:Icon(Icons.emoji_emotions_outlined,color:skin.accent)),IconButton(tooltip:'Animated stickers',onPressed:()=>Navigator.pop(ctx,'__animated__'),icon:Icon(Icons.animation_rounded,color:skin.accent)),IconButton(onPressed:()=>Navigator.pop(ctx,'__add__'),icon:Icon(Icons.add_photo_alternate_outlined,color:skin.accent))])),
+     Padding(padding:const EdgeInsets.fromLTRB(14,12,14,6),child:Row(children:[Expanded(child:Text(t('مكتبة ملصقات OURS','OURS Sticker Library'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(tooltip:'Animated stickers',onPressed:()=>Navigator.pop(ctx,'__animated__'),icon:Icon(Icons.animation_rounded,color:skin.accent)),IconButton(onPressed:()=>Navigator.pop(ctx,'__add__'),icon:Icon(Icons.add_photo_alternate_outlined,color:skin.accent))])),
       Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:TextField(controller:searchController,onChanged:(_)=>setModal((){}),decoration:InputDecoration(hintText:t('ابحث عن ملصق أو حزمة','Search stickers or packs'),prefixIcon:Icon(Icons.search,color:skin.accent),filled:true,fillColor:skin.partner,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
      SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:packs.map((pack)=>Padding(padding:const EdgeInsetsDirectional.only(end:7),child:ChoiceChip(label:Text(pack=='all'?t('الكل','All'):pack=='recent'?t('الأحدث','Recent'):pack=='favorites'?t('المفضلة','Favorites'):pack),selected:selectedPack==pack,onSelected:(_)=>setModal(()=>selectedPack=pack),selectedColor:skin.accent,backgroundColor:skin.partner,labelStyle:TextStyle(color:selectedPack==pack?skin.bg:Colors.white,fontSize:11)))).toList())),
      Expanded(child:visible.isEmpty?Center(child:Text(t('لا توجد ملصقات في هذه الحزمة بعد','No stickers in this pack yet'),style:TextStyle(color:skin.accent))):GridView.builder(padding:const EdgeInsets.all(12),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,childAspectRatio:.82,crossAxisSpacing:9,mainAxisSpacing:9),itemCount:visible.length,itemBuilder:(ctx,i){
@@ -1407,7 +1351,6 @@ Future<void> _sendSticker() async{
    }));
    searchController.dispose();
    if(chosen==null)return;
-   if(chosen=='__openmoji__'){await _sendOpenMojiSticker();return;}
    if(chosen=='__animated__'){await _sendAnimatedSticker();return;}
    if(chosen=='__add__'){await _createSharedSticker();return;}
    if(chosen.startsWith('send:')){
@@ -2255,14 +2198,14 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     if(wallpaperPath!=null)Positioned.fill(child:IgnorePointer(child:ColoredBox(color:skin.bg.withValues(alpha:wallpaperDim)))),
     Positioned.fill(child:IgnorePointer(child:_oursAtmosphereDepth(skin))),
     Column(children:[
-    if(pinnedMessageIds.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(10,6,10,2),child:InkWell(onTap:(){final pinned=messages.where((m)=>pinnedMessageIds.contains(m['id'].toString())).toList();if(pinned.isNotEmpty)_jumpToMessage(pinned.last['id'].toString());},borderRadius:BorderRadius.circular(13),child:Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.96),borderRadius:BorderRadius.circular(13),border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Row(children:[Icon(Icons.push_pin_rounded,color:skin.accent,size:16),const SizedBox(width:7),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(t('رسالة مثبتة','Pinned message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),Builder(builder:(ctx){final pinned=messages.firstWhere((m)=>pinnedMessageIds.contains(m['id'].toString()),orElse:()=>{});final type=(pinned['message_type']??'text').toString();final mime=(pinned['mime_type']??'').toString().toLowerCase();final media=(type=='view_once'||type=='view_twice')?type:(type=='image'?'image':(type=='video'||(type=='file'&&mime.startsWith('video/')))?'video':(type=='audio'||(type=='file'&&mime.startsWith('audio/')))?'audio':type=='sticker'?'sticker':'text');final label=media=='image'?t('صورة','Photo'):media=='video'?t('مقطع فيديو','Video'):media=='audio'?t('رسالة صوتية','Voice message'):media=='sticker'?t('ملصق','Sticker'):(pinned['file_name']??pinned['body']??'').toString();return _OursMessageMiniPreview(message:pinned,mediaType:media,label:label,signedUrl:media=='image'||media=='video'||media=='sticker'||media=='view_once'||media=='view_twice'?_signed((pinned['body']??'').toString()):null,accent:skin.accent);} )])),Icon(Icons.keyboard_arrow_down_rounded,color:skin.accent)])))),
+    if(pinnedMessageIds.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(10,6,10,2),child:InkWell(onTap:(){final pinned=messages.where((m)=>pinnedMessageIds.contains(m['id'].toString())).toList();if(pinned.isNotEmpty)_jumpToMessage(pinned.last['id'].toString());},borderRadius:BorderRadius.circular(13),child:Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:skin.partner.withValues(alpha:.96),borderRadius:BorderRadius.circular(13),border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Row(children:[Icon(Icons.push_pin_rounded,color:skin.accent,size:16),const SizedBox(width:7),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(t('رسالة مثبتة','Pinned message'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),Builder(builder:(ctx){final pinned=messages.firstWhere((m)=>pinnedMessageIds.contains(m['id'].toString()),orElse:()=>{});final type=(pinned['message_type']??'text').toString();final mime=(pinned['mime_type']??'').toString().toLowerCase();final media=(type=='view_once'||type=='view_twice')?type:(type=='image'?'image':(type=='video'||(type=='file'&&mime.startsWith('video/')))?'video':(type=='audio'||(type=='file'&&mime.startsWith('audio/')))?'audio':type=='sticker'?'sticker':'text');final label=media=='image'?t('صورة','Photo'):media=='video'?t('مقطع فيديو','Video'):media=='audio'?t('رسالة صوتية','Voice message'):media=='sticker'?t('ملصق','Sticker'):(pinned['file_name']??pinned['body']??'').toString();return _OursMessageMiniPreview(message:pinned,mediaType:media,label:label,signedUrl:media=='image'||media=='video'||(media=='sticker'&&!((pinned['body']??'').toString().startsWith('mssgs:')))||media=='view_once'||media=='view_twice'?_signed((pinned['body']??'').toString()):null,accent:skin.accent);} )])),Icon(Icons.keyboard_arrow_down_rounded,color:skin.accent)])))),
     Expanded(child:loading?Center(child:CircularProgressIndicator(color:skin.accent)):messages.isEmpty
      ?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Icon(Icons.forum_outlined,color:skin.accent,size:52),const SizedBox(height:12),Text(t('ابدأ محادثتكما الخاصة','Start your private conversation'),style:const TextStyle(fontSize:19)),
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isVisualMessage=type=='image'||isVideoMessage||type=='sticker'||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -2302,15 +2245,14 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          final originalMedia=originalType=='image'||originalType=='view_once'||originalType=='view_twice'?'image':(originalType=='video'||(originalType=='file'&&originalMime.startsWith('video/')))?'video':(originalType=='audio'||(originalType=='file'&&originalMime.startsWith('audio/')))?'audio':originalType=='sticker'?'sticker':'text';
          final originalPreviewType=(originalType=='view_once'||originalType=='view_twice')?originalType:originalMedia;
          final originalText=originalMedia=='image'?t('صورة','Photo'):originalMedia=='video'?t('مقطع فيديو','Video'):originalMedia=='audio'?t('رسالة صوتية','Voice message'):originalMedia=='sticker'?t('ملصق','Sticker'):(original['file_name']??original['body']??'').toString();
-         return InkWell(onTap:()=>_jumpToMessage(original['id'].toString()),borderRadius:BorderRadius.circular(10),child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.of(ctx).size.width*.70),margin:const EdgeInsets.only(bottom:4),padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.68),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Row(mainAxisSize:MainAxisSize.min,children:[Text(original['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(width:6),_OursMessageMiniPreview(message:original,mediaType:originalPreviewType,label:originalText,signedUrl:originalMedia=='image'||originalMedia=='video'||(originalMedia=='sticker'&&!original['body'].toString().startsWith('openmoji:')&&!original['body'].toString().startsWith('mssgs:'))?_signed(original['body'].toString()):null,accent:skin.accent)])));}),PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper()),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
-         constraints:BoxConstraints(minWidth:0,maxWidth:MediaQuery.of(context).size.width*.78),padding:isOutlinedMedia?EdgeInsets.zero: (isVisualMessage?const EdgeInsets.all(2):const EdgeInsets.symmetric(horizontal:12,vertical:8)),
-         decoration:BoxDecoration(color:isVisualMessage?Colors.transparent:(highlightedMessageId==m['id'].toString()?Color.lerp(skin.accent,skin.mine,.55):(mine?skin.mine:skin.partner)),border:Border.all(color:highlightedMessageId==m['id'].toString()?skin.accent:(isOutlinedMedia?const Color(0xFFB9B4C6).withValues(alpha:.58):(mine?skin.accent.withValues(alpha:.20):_lavender.withValues(alpha:.14))),width:highlightedMessageId==m['id'].toString()?1.5:(isOutlinedMedia ? .8 : (isVisualMessage ? 0 : .55))),borderRadius:isOutlinedMedia?BorderRadius.circular(18):(isVisualMessage?BorderRadius.circular(15):null)),
+         return InkWell(onTap:()=>_jumpToMessage(original['id'].toString()),borderRadius:BorderRadius.circular(10),child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.of(ctx).size.width*.70),margin:const EdgeInsets.only(bottom:4),padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.68),borderRadius:BorderRadius.circular(10),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Row(mainAxisSize:MainAxisSize.min,children:[Text(original['sender_id']==uid?t('أنت','You'):(localPartnerName??widget.partnerName),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w800)),const SizedBox(width:6),_OursMessageMiniPreview(message:original,mediaType:originalPreviewType,label:originalText,signedUrl:originalMedia=='image'||originalMedia=='video'||(originalMedia=='sticker'&&!original['body'].toString().startsWith('mssgs:'))?_signed(original['body'].toString()):null,accent:skin.accent)])));}),PhysicalShape(clipper:isOutlinedMedia?_RoundedMediaMessageClipper():(isVisualMessage?_MediaMessageClipper():_MessageBubbleClipper()),color:isOutlinedMedia||isVisualMessage?Colors.transparent:(mine?skin.mine:skin.partner),elevation:isOutlinedMedia||isVisualMessage?0:2.5,shadowColor:Colors.black.withValues(alpha:.22),clipBehavior:Clip.antiAlias,child:Container(
+         constraints:BoxConstraints(minWidth:0,maxWidth:MediaQuery.of(context).size.width*.78),padding:isOutlinedMedia||isStickerMessage?EdgeInsets.zero:(isVisualMessage?const EdgeInsets.all(2):const EdgeInsets.symmetric(horizontal:12,vertical:8)),
+         decoration:isStickerMessage?null:BoxDecoration(color:isVisualMessage?Colors.transparent:(highlightedMessageId==m['id'].toString()?Color.lerp(skin.accent,skin.mine,.55):(mine?skin.mine:skin.partner)),border:Border.all(color:highlightedMessageId==m['id'].toString()?skin.accent:(isOutlinedMedia?const Color(0xFFB9B4C6).withValues(alpha:.58):(mine?skin.accent.withValues(alpha:.20):_lavender.withValues(alpha:.14))),width:highlightedMessageId==m['id'].toString()?1.5:(isOutlinedMedia ? .8 : (isVisualMessage ? 0 : .55))),borderRadius:isOutlinedMedia?BorderRadius.circular(18):(isVisualMessage?BorderRadius.circular(15):null)),
          child:IntrinsicWidth(child:Column(crossAxisAlignment:CrossAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
 
 
 
           if(type=='sticker'&&path.startsWith('mssgs:'))Center(child:Image.asset('assets/ours_stickers/animated/${path.substring(6)}.webp',width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
-          else if(type=='sticker'&&path.startsWith('openmoji:'))Center(child:Image.asset(_oursOpenMojiAsset(path.substring(9)),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
