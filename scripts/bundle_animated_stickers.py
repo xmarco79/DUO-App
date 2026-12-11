@@ -36,7 +36,8 @@ seen: set[str] = set()
 for pack, pack_title in PACKS.items():
     archive = Path("/tmp/ours-sticker-zips") / f"{pack}.zip"
     if not archive.is_file():
-        raise SystemExit(f"Missing sticker pack archive: {archive}")
+        print(f"Skipping unavailable sticker pack: {pack}")
+        continue
     with zipfile.ZipFile(archive) as zf:
         members = [name for name in zf.namelist() if name.lower().endswith(".apng") and not name.startswith("__MACOSX/")]
         if not members:
