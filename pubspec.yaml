@@ -47,7 +47,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/ours_stickers/openmoji.json
-    - assets/ours_stickers/openmoji/
     - assets/ours_stickers/animated/
   
