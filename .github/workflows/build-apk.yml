@@ -252,7 +252,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ours-sticker-zips
-          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy)
+          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy little-bear-playtime bright-eyes tiny-drama hello-replies love-kindness streaks)
           for pack in "${packs[@]}"; do
             echo "Downloading licensed sticker pack: $pack"
             curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
