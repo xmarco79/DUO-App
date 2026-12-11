@@ -21,6 +21,12 @@ PACKS = {
     "daily-life": "Daily Life",
     "play-and-move": "Play & Move",
     "seasonal-joy": "Seasonal Joy",
+    "little-bear-playtime": "Little Bear Playtime",
+    "bright-eyes": "Bright Eyes",
+    "tiny-drama": "Tiny Drama",
+    "hello-replies": "Hello & Replies",
+    "love-kindness": "Love & Kindness",
+    "streaks": "Streaks",
 }
 
 ROOT = Path("assets/ours_stickers/animated")
@@ -54,12 +60,12 @@ for pack, pack_title in PACKS.items():
                 for frame_index in range(getattr(source, "n_frames", 1)):
                     source.seek(frame_index)
                     frame = source.convert("RGBA")
-                    frame.thumbnail((300, 300), Image.Resampling.LANCZOS)
+                    frame.thumbnail((240, 240), Image.Resampling.LANCZOS)
                     # Animated WebP requires the same canvas size for every frame.
-                    canvas = Image.new("RGBA", (320, 320), (0, 0, 0, 0))
+                    canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
                     canvas.alpha_composite(
                         frame,
-                        ((320 - frame.width) // 2, (320 - frame.height) // 2),
+                        ((256 - frame.width) // 2, (256 - frame.height) // 2),
                     )
                     frames.append(canvas)
                     durations.append(max(35, int(source.info.get("duration", 100))))
@@ -73,7 +79,7 @@ for pack, pack_title in PACKS.items():
                     append_images=frames[1:],
                     duration=durations,
                     loop=0,
-                    quality=78,
+                    quality=72,
                     method=6,
                     lossless=False,
                     exact=True,
