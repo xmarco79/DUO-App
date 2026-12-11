@@ -54,8 +54,14 @@ for pack, pack_title in PACKS.items():
                 for frame_index in range(getattr(source, "n_frames", 1)):
                     source.seek(frame_index)
                     frame = source.convert("RGBA")
-                    frame.thumbnail((320, 320), Image.Resampling.LANCZOS)
-                    frames.append(frame.copy())
+                    frame.thumbnail((300, 300), Image.Resampling.LANCZOS)
+                    # Animated WebP requires the same canvas size for every frame.
+                    canvas = Image.new("RGBA", (320, 320), (0, 0, 0, 0))
+                    canvas.alpha_composite(
+                        frame,
+                        ((320 - frame.width) // 2, (320 - frame.height) // 2),
+                    )
+                    frames.append(canvas)
                     durations.append(max(35, int(source.info.get("duration", 100))))
                 if not frames:
                     continue
@@ -72,6 +78,13 @@ for pack, pack_title in PACKS.items():
                     lossless=False,
                     exact=True,
                 )
+                with Image.open(target) as verification:
+                    actual_frames = getattr(verification, "n_frames", 1)
+                    if actual_frames != len(frames):
+                        raise ValueError(
+                            f"Animated WebP frame count mismatch for {member}: "
+                            f"{actual_frames} != {len(frames)}"
+                        )
                 title = re.sub(r"[-_]+", " ", stem).strip().title()
                 records.append({
                     "id": sticker_id,
