@@ -8,7 +8,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 const _mn = Color(0xFF10101C);
 const _mp = Color(0xFF29213D);
@@ -419,7 +418,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-      final endpoint = query.trim().isEmpty ? 'charts/track' : 'tracks';
+      final endpoint = query.trim().isEmpty ? 'charts/tracks' : 'tracks';
       final params = <String, String>{
         'client_id': _jamendoClientId,
         'format': 'json',
@@ -910,7 +909,21 @@ class _OursMusicPageState extends State<OursMusicPage> {
                                 title: Text(item['name']?.toString() ?? '', style: const TextStyle(color: Colors.white)),
                                 subtitle: Text('${item['artist_name'] ?? ''}\n${item['license_ccurl'] ?? t('بيانات الترخيص غير متاحة', 'License information unavailable')}\nJamendo', style: const TextStyle(color: _ml, fontSize: 10)),
                                 isThreeLine: true,
-                                onTap: () { final link = item['shareurl']?.toString() ?? ''; if (link.startsWith('https://')) launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication); },
+                                onTap: () {
+                                  final link = item['shareurl']?.toString() ?? '';
+                                  showDialog<void>(
+                                    context: sheetContext,
+                                    builder: (dialogContext) => AlertDialog(
+                                      backgroundColor: _mn,
+                                      title: Text(item['name']?.toString() ?? '', style: const TextStyle(color: _mg)),
+                                      content: SelectableText(
+                                        '${item['artist_name'] ?? ''}\\n\\n${item['license_ccurl'] ?? t('بيانات الترخيص غير متاحة', 'License information unavailable')}\\n\\n${t('صفحة المقطع في Jamendo:', 'Jamendo track page:')}\\n${link.isNotEmpty ? link : 'Jamendo'}',
+                                        style: const TextStyle(color: _ml, fontSize: 12, height: 1.6),
+                                      ),
+                                      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(t('إغلاق', 'Close')))],
+                                    ),
+                                  );
+                                },
                               ),
                           ])),
                         ),
