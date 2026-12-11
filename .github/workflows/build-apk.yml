@@ -530,7 +530,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3; do
             echo "Release build attempt $attempt/3"
-            if flutter build apk --release --split-per-abi; then
+            if flutter build apk --release --split-per-abi --dart-define=JAMENDO_CLIENT_ID="${{ secrets.JAMENDO_CLIENT_ID }}"; then
               echo "Generated ABI-specific APKs:"
               ls -lh build/app/outputs/flutter-apk/app-*-release.apk
               exit 0
