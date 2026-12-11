@@ -247,6 +247,11 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet Pillow
 
+      - name: Restore cached licensed sticker archives
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ours-sticker-zips
+          key: ours-animated-stickers-v1
       - name: Bundle licensed animated sticker packs for offline use
         shell: bash
         run: |
@@ -254,14 +259,20 @@ jobs:
           mkdir -p /tmp/ours-sticker-zips
           packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy little-bear-playtime bright-eyes tiny-drama love-kindness streaks)
           for pack in "${packs[@]}"; do
-            echo "Downloading licensed sticker pack: $pack"
-            if curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+            archive="/tmp/ours-sticker-zips/${pack}.zip"
+            if [ -s "$archive" ] && unzip -tq "$archive" >/dev/null 2>&1; then
+              echo "Using cached licensed sticker pack: $pack"
+              continue
+            fi
+            rm -f "$archive"
+            echo "Downloading licensed sticker pack with a strict timeout: $pack"
+            if curl --fail --location --connect-timeout 8 --max-time 30 --retry 0 --silent --show-error \
               "https://mssgs-stickers.com/download/${pack}.zip" \
-              --output "/tmp/ours-sticker-zips/${pack}.zip"; then
-              unzip -tq "/tmp/ours-sticker-zips/${pack}.zip"
+              --output "$archive" && unzip -tq "$archive" >/dev/null 2>&1; then
+              echo "Downloaded and validated: $pack"
             else
-              echo "Skipping unavailable sticker pack: ${pack}; continuing with the remaining licensed packs."
-              rm -f "/tmp/ours-sticker-zips/${pack}.zip"
+              echo "Skipping unavailable or slow sticker pack: ${pack}; continuing."
+              rm -f "$archive"
             fi
           done
           python3 scripts/bundle_animated_stickers.py
