@@ -39,15 +39,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Bundle licensed offline OpenMoji stickers
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --filter=blob:none --sparse --branch 17.0.0 https://github.com/hfg-gmuend/openmoji.git /tmp/openmoji
-          git -C /tmp/openmoji sparse-checkout set data color/72x72
-          mkdir -p assets/ours_stickers/openmoji
-          python3 scripts/bundle_openmoji_assets.py
-
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
