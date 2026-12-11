@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const _mn = Color(0xFF10101C);
 const _mp = Color(0xFF29213D);
@@ -1030,6 +1031,10 @@ class _OursMusicPageState extends State<OursMusicPage> {
   );
 
   Widget _nowPlayingCard(int maxDuration, int currentPosition) {
+    final activeTrack = onlineCurrent ?? selected;
+    final activeArtist = onlineCurrent?['artist_name']?.toString() ??
+        selected?['artist']?.toString() ?? '';
+    final hasActiveTrack = activeTrack != null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1051,8 +1056,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('يعمل الآن', 'NOW PLAYING'), style: const TextStyle(color: _mg, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
             const SizedBox(height: 4),
-            _OursMarqueeText(selected?['name']?.toString() ?? t('اختر مقطعًا من مكتبتك', 'Choose a track from your library'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            Text(selected?['artist']?.toString().isNotEmpty == true ? selected!['artist'].toString() : t('OURS PLAYER', 'OURS PLAYER'),
+            _OursMarqueeText(activeTrack?['name']?.toString() ?? t('اختر مقطعًا من مكتبتك', 'Choose a track from your library'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            Text(activeArtist.isNotEmpty ? activeArtist : (onlineCurrent != null ? 'Jamendo' : t('OURS PLAYER', 'OURS PLAYER')),
               style: const TextStyle(color: _ml, fontSize: 10)),
           ])),
           IconButton(onPressed: selected == null ? null : () => _toggleFavorite(current),
@@ -1063,8 +1068,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
           max: maxDuration.toDouble(),
           activeColor: _mg,
           inactiveColor: _ml.withValues(alpha: .2),
-          onChanged: selected == null ? null : (value) => setState(() => position = Duration(milliseconds: value.round())),
-          onChangeEnd: selected == null ? null : (value) => player.seek(Duration(milliseconds: value.round())),
+          onChanged: !hasActiveTrack ? null : (value) => setState(() => position = Duration(milliseconds: value.round())),
+          onChangeEnd: !hasActiveTrack ? null : (value) => player.seek(Duration(milliseconds: value.round())),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(_formatTime(position), style: const TextStyle(color: _ml, fontSize: 10)),
@@ -1077,7 +1082,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
           SizedBox(
             width: 54, height: 54,
             child: FilledButton(
-              onPressed: busy || tracks.isEmpty ? null : _togglePlayback,
+              onPressed: busy || !hasActiveTrack ? null : _togglePlayback,
               style: FilledButton.styleFrom(backgroundColor: _mg, foregroundColor: _mn, shape: const CircleBorder(), padding: EdgeInsets.zero),
               child: busy ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2))
                   : Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
