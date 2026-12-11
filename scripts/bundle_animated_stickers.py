@@ -24,7 +24,6 @@ PACKS = {
     "little-bear-playtime": "Little Bear Playtime",
     "bright-eyes": "Bright Eyes",
     "tiny-drama": "Tiny Drama",
-    "hello-replies": "Hello & Replies",
     "love-kindness": "Love & Kindness",
     "streaks": "Streaks",
 }
