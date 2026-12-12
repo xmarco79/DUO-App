@@ -538,7 +538,7 @@ bool _oursMessageIsVideo(Map<String,dynamic> message) {
  final mime=(message['mime_type']??'').toString().toLowerCase();
  final name=(message['file_name']??message['body']??'').toString().toLowerCase();
  return mime.startsWith('video/') || message['message_type']=='video' ||
-  RegExp(r'\\.(mp4|m4v|mov|webm|mkv|3gp|avi)
+  RegExp(r'\.(mp4|m4v|mov|webm|mkv|3gp|avi)
  final Map<String,dynamic> message;final String mediaType,label;final Future<String>? signedUrl;final Color accent;
  const _OursMessageMiniPreview({required this.message,required this.mediaType,required this.label,required this.signedUrl,required this.accent});
  @override State<_OursMessageMiniPreview> createState()=>_OursMessageMiniPreviewState();
