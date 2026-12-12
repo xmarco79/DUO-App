@@ -2103,7 +2103,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=_oursMessageIsVideo(m)||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
@@ -2125,7 +2125,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      itemCount:found.length,itemBuilder:(context,index){
       final m=found[index],type=(m['message_type']??'').toString(),path=(m['body']??'').toString();
       final temporary=type=='view_once'||type=='view_twice';
-      final video=type=='video'||m['mime_type']?.toString().startsWith('video/')==true;
+      final video=type=='video'||_oursMessageIsVideo(m);
       return Material(color:const Color(0xFF302A40),borderRadius:BorderRadius.circular(15),clipBehavior:Clip.antiAlias,child:InkWell(
        onTap:(){Navigator.pop(ctx);_openLibraryItem(m);},
        child:Stack(fit:StackFit.expand,children:[
@@ -2221,7 +2221,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&_oursMessageIsVideo(m))||((type=='view_once'||type=='view_twice')&&_oursMessageIsVideo(m));final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -2304,15 +2304,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
                ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-                if(m['mime_type']?.toString().startsWith('video/')==true)
+                if(_oursMessageIsVideo(m))
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
                  ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
                 Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                 Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                  const SizedBox(height:8),
-                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                 Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
@@ -5533,7 +5533,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=_oursMessageIsVideo(m)||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
@@ -5555,7 +5555,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      itemCount:found.length,itemBuilder:(context,index){
       final m=found[index],type=(m['message_type']??'').toString(),path=(m['body']??'').toString();
       final temporary=type=='view_once'||type=='view_twice';
-      final video=type=='video'||m['mime_type']?.toString().startsWith('video/')==true;
+      final video=type=='video'||_oursMessageIsVideo(m);
       return Material(color:const Color(0xFF302A40),borderRadius:BorderRadius.circular(15),clipBehavior:Clip.antiAlias,child:InkWell(
        onTap:(){Navigator.pop(ctx);_openLibraryItem(m);},
        child:Stack(fit:StackFit.expand,children:[
@@ -5651,7 +5651,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&_oursMessageIsVideo(m));final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -5717,15 +5717,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 child:ClipRRect(
                  borderRadius:BorderRadius.circular(16),
                  child:Stack(children:[
-                  if(m['mime_type']?.toString().startsWith('video/')==true)
+                  if(_oursMessageIsVideo(m))
                    _TemporaryVideoAspectPreview(url:'',accent:skin.accent,file:File(localImagePath))
                   else
                    ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.file(File(localImagePath),fit:BoxFit.contain)),
                   Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                   Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                   Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                   Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                    const SizedBox(height:8),
-                   Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                   Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                   ])))),
                   
                  ]),
@@ -5734,15 +5734,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
                ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-                if(m['mime_type']?.toString().startsWith('video/')==true)
+                if(_oursMessageIsVideo(m))
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
                  ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
                 Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                 Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                  const SizedBox(height:8),
-                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                 Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
@@ -8965,7 +8965,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=_oursMessageIsVideo(m)||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
@@ -8987,7 +8987,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      itemCount:found.length,itemBuilder:(context,index){
       final m=found[index],type=(m['message_type']??'').toString(),path=(m['body']??'').toString();
       final temporary=type=='view_once'||type=='view_twice';
-      final video=type=='video'||m['mime_type']?.toString().startsWith('video/')==true;
+      final video=type=='video'||_oursMessageIsVideo(m);
       return Material(color:const Color(0xFF302A40),borderRadius:BorderRadius.circular(15),clipBehavior:Clip.antiAlias,child:InkWell(
        onTap:(){Navigator.pop(ctx);_openLibraryItem(m);},
        child:Stack(fit:StackFit.expand,children:[
@@ -9083,7 +9083,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&_oursMessageIsVideo(m));final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -9166,15 +9166,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
                ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-                if(m['mime_type']?.toString().startsWith('video/')==true)
+                if(_oursMessageIsVideo(m))
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
                  ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
                 Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                 Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                  const SizedBox(height:8),
-                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                 Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
@@ -12395,7 +12395,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=_oursMessageIsVideo(m)||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
@@ -12417,7 +12417,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
      itemCount:found.length,itemBuilder:(context,index){
       final m=found[index],type=(m['message_type']??'').toString(),path=(m['body']??'').toString();
       final temporary=type=='view_once'||type=='view_twice';
-      final video=type=='video'||m['mime_type']?.toString().startsWith('video/')==true;
+      final video=type=='video'||_oursMessageIsVideo(m);
       return Material(color:const Color(0xFF302A40),borderRadius:BorderRadius.circular(15),clipBehavior:Clip.antiAlias,child:InkWell(
        onTap:(){Navigator.pop(ctx);_openLibraryItem(m);},
        child:Stack(fit:StackFit.expand,children:[
@@ -12513,7 +12513,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&_oursMessageIsVideo(m));final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
@@ -12579,15 +12579,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 child:ClipRRect(
                  borderRadius:BorderRadius.circular(16),
                  child:Stack(children:[
-                  if(m['mime_type']?.toString().startsWith('video/')==true)
+                  if(_oursMessageIsVideo(m))
                    _TemporaryVideoAspectPreview(url:'',accent:skin.accent,file:File(localImagePath))
                   else
                    ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.file(File(localImagePath),fit:BoxFit.contain)),
                   Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                   Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                   Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                   Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                    const SizedBox(height:8),
-                   Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                   Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                   ])))),
                   
                  ]),
@@ -12596,15 +12596,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
                ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-                if(m['mime_type']?.toString().startsWith('video/')==true)
+                if(_oursMessageIsVideo(m))
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
                  ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
                 Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                 Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                  const SizedBox(height:8),
-                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                 Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                 ]))))
                ]))))
                :SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
