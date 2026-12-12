@@ -63,14 +63,27 @@ for pack, pack_title in PACKS.items():
                     source.seek(frame_index)
                     frame = source.convert("RGBA")
                     frame.thumbnail((144, 144), Image.Resampling.LANCZOS)
-                    # Animated WebP requires the same canvas size for every frame.
+                    # Preserve transparent pixels instead of letting GIF's default
+                    # palette turn them into opaque black.
                     canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
                     canvas.alpha_composite(
                         frame,
                         ((160 - frame.width) // 2, (160 - frame.height) // 2),
                     )
-                    frames.append(canvas)
-                    durations.append(max(35, int(source.info.get("duration", 100))))
+                    alpha = canvas.getchannel("A")
+                    rgb = canvas.convert("RGB")
+                    palette_frame = rgb.quantize(
+                        colors=255, method=Image.Quantize.MEDIANCUT,
+                        dither=Image.Dither.FLOYDSTEINBERG,
+                    )
+                    palette_frame.paste(255, mask=alpha.point(lambda value: 255 if value < 128 else 0))
+                    palette = palette_frame.getpalette() or []
+                    palette.extend([0] * (768 - len(palette)))
+                    palette[255 * 3:255 * 3 + 3] = [0, 0, 0]
+                    palette_frame.putpalette(palette)
+                    palette_frame.info["transparency"] = 255
+                    frames.append(palette_frame)
+                    durations.append(max(50, int(source.info.get("duration", 100))))
                 if not frames:
                     continue
                 target = ROOT / f"{sticker_id}.gif"
@@ -82,8 +95,8 @@ for pack, pack_title in PACKS.items():
                     duration=durations,
                     loop=0,
                     disposal=2,
-                    optimize=True,
-                    transparency=0,
+                    optimize=False,
+                    transparency=255,
                 )
                 with Image.open(target) as verification:
                     actual_frames = getattr(verification, "n_frames", 1)
