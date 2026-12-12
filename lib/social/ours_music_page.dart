@@ -868,48 +868,109 @@ class _OursMusicPageState extends State<OursMusicPage> {
                     Text('${onlineTracks.length}', style: const TextStyle(color: _ml, fontSize: 10)),
                   ]),
                   const SizedBox(height: 5),
-                  Text(t('كل المقاطع المتاحة مرتبة حسب الفنان. ابحث من خانة البحث الوحيدة بالأعلى.', 'Browse the available tracks by artist. Use the single search field above.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
+                  Text(t('تصفّح المقاطع كبطاقات، أو افتح قائمة الفنان للاستماع إلى أعماله.', 'Browse tracks as cards or open an artist collection to explore their music.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
                   if (_jamendoClientId.isEmpty)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('خدمة الموسيقى غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
                   else if (onlineError != null)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
                   else if (onlineTracks.isEmpty && !onlineLoading)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('ما لقينا مقاطع. جرّب كلمة بحث ثانية.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
-                  for (final artist in () {
-                    final grouped = <String, List<Map<String, dynamic>>>{};
-                    for (final item in onlineTracks) {
-                      final name = (item['artist_name'] ?? t('فنان غير معروف', 'Unknown artist')).toString().trim();
-                      grouped.putIfAbsent(name.isEmpty ? t('فنان غير معروف', 'Unknown artist') : name, () => []).add(item);
-                    }
-                    return grouped.entries;
-                  }()) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 13, bottom: 4),
-                      child: Row(children: [
-                        const Icon(Icons.person_pin_circle_outlined, color: _ml, size: 17),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(artist.key, style: const TextStyle(color: _mg, fontSize: 12, fontWeight: FontWeight.w800))),
-                        Text('${artist.value.length} ${t('مقاطع', 'tracks')}', style: const TextStyle(color: _ml, fontSize: 9)),
-                      ]),
-                    ),
-                    for (final track in artist.value)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 4),
-                        decoration: BoxDecoration(color: _mp.withValues(alpha: .72), borderRadius: BorderRadius.circular(13)),
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: (track['image']?.toString().isNotEmpty ?? false)
-                              ? Image.network(track['image'].toString(), width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
-                              : const SizedBox(width: 38, height: 38, child: Icon(Icons.music_note, color: _mg)),
-                          ),
-                          title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                          subtitle: Text('Jamendo · ${track['license_ccurl']?.toString().isNotEmpty == true ? 'Creative Commons' : t('ترخيص غير محدد', 'License not specified')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ml, fontSize: 9)),
-                          trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 27)),
-                        ),
+                  if (onlineTracks.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: onlineTracks.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        crossAxisSpacing: 9,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: .69,
                       ),
+                      itemBuilder: (context, index) {
+                        final track = onlineTracks[index];
+                        final image = track['image']?.toString() ?? '';
+                        final isCurrent = onlineCurrent?['id']?.toString() == track['id']?.toString();
+                        return Material(
+                          color: _mp.withValues(alpha: .86),
+                          borderRadius: BorderRadius.circular(15),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: busy ? null : () => _playOnline(track),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Expanded(
+                                child: Stack(fit: StackFit.expand, children: [
+                                  image.startsWith('http')
+                                    ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)))
+                                    : Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)),
+                                  PositionedDirectional(
+                                    end: 7, bottom: 7,
+                                    child: Container(
+                                      width: 32, height: 32,
+                                      decoration: const BoxDecoration(color: _mg, shape: BoxShape.circle),
+                                      child: Icon(isCurrent && playing ? Icons.equalizer_rounded : Icons.play_arrow_rounded, color: _mn, size: 22),
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(7, 7, 7, 8),
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(track['name']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.2)),
+                                  const SizedBox(height: 3),
+                                  Text(track['artist_name']?.toString() ?? t('فنان غير معروف', 'Unknown artist'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: _ml, fontSize: 9)),
+                                ]),
+                              ),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    Text(t('قوائم الفنانين', 'ARTIST COLLECTIONS'), style: const TextStyle(color: _mg, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    const SizedBox(height: 7),
+                    ...(() {
+                      final grouped = <String, List<Map<String, dynamic>>>{};
+                      for (final item in onlineTracks) {
+                        final raw = (item['artist_name'] ?? '').toString().trim();
+                        final name = raw.isEmpty ? t('فنان غير معروف', 'Unknown artist') : raw;
+                        grouped.putIfAbsent(name, () => []).add(item);
+                      }
+                      return grouped.entries.map((artist) => Container(
+                        margin: const EdgeInsets.only(bottom: 7),
+                        decoration: BoxDecoration(color: _mp.withValues(alpha: .72), borderRadius: BorderRadius.circular(15)),
+                        child: Theme(
+                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                            childrenPadding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
+                            leading: const Icon(Icons.album_rounded, color: _mg),
+                            title: Text(artist.key, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            subtitle: Text('${artist.value.length} ${t('مقاطع', 'tracks')}', style: const TextStyle(color: _ml, fontSize: 9)),
+                            iconColor: _mg,
+                            collapsedIconColor: _ml,
+                            children: [
+                              for (final track in artist.value)
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 5),
+                                  leading: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: (track['image']?.toString().isNotEmpty ?? false)
+                                      ? Image.network(track['image'].toString(), width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
+                                      : const SizedBox(width: 40, height: 40, child: Icon(Icons.music_note, color: _mg)),
+                                  ),
+                                  title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                  subtitle: Text(t('من Jamendo', 'From Jamendo'), style: const TextStyle(color: _ml, fontSize: 9)),
+                                  trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 27)),
+                                ),
+                            ],
+                          ),
+                        ),
+                      )).toList();
+                    })(),
                   ],
                 ]),
               ),
@@ -995,6 +1056,25 @@ class _OursMusicPageState extends State<OursMusicPage> {
                   },
                 ),
               ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: _mp.withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _mg.withValues(alpha: .16)),
+                  ),
+                  child: Text(
+                    t('المقاطع المتاحة عبر Jamendo تخضع لترخيص كل فنان على حدة. تُعرض بيانات الفنان والترخيص احترامًا لحقوق أصحاب الأعمال.', 'Tracks provided through Jamendo are subject to each artist’s individual license. Artist and license information is provided to respect creators’ rights.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: _ml, fontSize: 9, height: 1.5),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
