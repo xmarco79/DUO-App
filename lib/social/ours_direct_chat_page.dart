@@ -543,9 +543,9 @@ bool _oursMessageIsVideo(Map<String,dynamic> message) {
   (message['local_file_path']??'').toString().toLowerCase(),
   (message['local_path']??'').toString().toLowerCase(),
  ];
- // Check every available path: temporary uploads may not have a MIME type.\n final videoExtension=RegExp(r'\.(mp4|m4v|mov|webm|mkv|3gp|avi)
+ // Temporary uploads may not carry a useful MIME type, so inspect every path.
+ final videoExtension=RegExp(r'\.(mp4|m4v|mov|webm|mkv|3gp|avi)$');
  return mime.startsWith('video/')||messageType=='video'||names.any(videoExtension.hasMatch);
-}
 }
 
 class _OursMessageMiniPreview extends StatefulWidget {
