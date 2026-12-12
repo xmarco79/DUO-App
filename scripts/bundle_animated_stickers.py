@@ -24,7 +24,6 @@ PACKS = {
     "little-bear-playtime": "Little Bear Playtime",
     "bright-eyes": "Bright Eyes",
     "tiny-drama": "Tiny Drama",
-    "love-kindness": "Love & Kindness",
     "streaks": "Streaks",
     "trending-picks": "Trending Picks",
     "chat-reactions": "Chat Reactions",
@@ -110,5 +109,5 @@ if not records:
     json.dumps({"provider": "mssgs-stickers.com", "credit": "Stickers by mssgs-stickers.com", "stickers": records}, ensure_ascii=False, separators=(",", ":")),
     encoding="utf-8",
 )
-total_bytes = sum((ROOT / f"{row['id']}.webp").stat().st_size for row in records)
+total_bytes = sum((ROOT / f"{row['id']}.gif").stat().st_size for row in records)
 print(f"Bundled {len(records)} animated stickers from {len(PACKS)} licensed packs; optimized WebP total: {total_bytes / 1024 / 1024:.1f} MiB")
