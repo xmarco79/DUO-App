@@ -261,7 +261,8 @@ class OursMusicPage extends StatefulWidget {
 class _OursMusicPageState extends State<OursMusicPage> {
   AudioPlayer get player => OursMusicPlayback.player;
   final TextEditingController search = TextEditingController();
-  final TextEditingController onlineSearch = TextEditingController();
+  Timer? _jamendoDebounce;
+  int _jamendoRequest = 0;
   final List<Map<String, dynamic>> onlineTracks = [];
   final List<Map<String, dynamic>> tracks = [];
   Map<String, dynamic>? onlineCurrent;
@@ -413,8 +414,9 @@ class _OursMusicPageState extends State<OursMusicPage> {
   }
 
   Future<void> _loadJamendo({String query = ''}) async {
-    if (_jamendoClientId.isEmpty || onlineLoading) return;
-    setState(() { onlineLoading = true; onlineError = null; });
+    if (_jamendoClientId.isEmpty) return;
+    final requestId = ++_jamendoRequest;
+    if (mounted) setState(() { onlineLoading = true; onlineError = null; });
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
@@ -422,7 +424,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
       final params = <String, String>{
         'client_id': _jamendoClientId,
         'format': 'json',
-        'limit': '20',
+        'limit': '200',
         'audioformat': 'mp32',
         'include': 'licenses',
         if (query.trim().isNotEmpty) 'search': query.trim(),
@@ -444,17 +446,17 @@ class _OursMusicPageState extends State<OursMusicPage> {
           .map((item) => Map<String, dynamic>.from(item))
           .where((item) => (item['audio']?.toString() ?? '').startsWith('http'))
           .toList();
-      if (!mounted) return;
+      if (!mounted || requestId != _jamendoRequest) return;
       setState(() {
         onlineTracks
           ..clear()
           ..addAll(results);
       });
     } catch (error) {
-      if (mounted) setState(() => onlineError = error.toString());
+      if (mounted && requestId == _jamendoRequest) setState(() => onlineError = error.toString());
     } finally {
       client?.close(force: true);
-      if (mounted) setState(() => onlineLoading = false);
+      if (mounted && requestId == _jamendoRequest) setState(() => onlineLoading = false);
     }
   }
 
@@ -716,6 +718,16 @@ class _OursMusicPageState extends State<OursMusicPage> {
     }).toList();
   }
 
+  void _scheduleJamendoSearch(String value) {
+    _jamendoDebounce?.cancel();
+    setState(() {});
+    if (value.trim().isEmpty) {
+      _loadJamendo();
+      return;
+    }
+    _jamendoDebounce = Timer(const Duration(milliseconds: 450), () => _loadJamendo(query: value));
+  }
+
   void _notice(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -726,7 +738,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
   @override
   void dispose() {
     search.dispose();
-    onlineSearch.dispose();
+    _jamendoDebounce?.cancel();
     super.dispose();
   }
 
@@ -833,7 +845,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
                 child: TextField(
                   controller: search,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _scheduleJamendoSearch,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search_rounded),
                     hintText: t('ابحث بالاسم أو الفنان أو الألبوم', 'Search title, artist or album'),
@@ -846,91 +858,60 @@ class _OursMusicPageState extends State<OursMusicPage> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: _mp, borderRadius: BorderRadius.circular(18), border: Border.all(color: _mg.withValues(alpha: .22))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Icon(Icons.public_rounded, color: _mg, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(t('اكتشف موسيقى مستقلة', 'DISCOVER INDEPENDENT MUSIC'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: .7))),
-                      if (onlineLoading) const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _mg)),
-                    ]),
-                    const SizedBox(height: 5),
-                    Text(t('مقاطع مرخّصة من Jamendo تُبث داخل OURS، مع إظهار بيانات الفنان والترخيص.', 'Licensed Jamendo tracks stream inside OURS with artist and license attribution.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      Expanded(child: TextField(
-                        controller: onlineSearch,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (value) => _loadJamendo(query: value),
-                        decoration: InputDecoration(
-                          isDense: true, filled: true, fillColor: _mn,
-                          hintText: t('ابحث في Jamendo', 'Search Jamendo'),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                        ),
-                      )),
-                      const SizedBox(width: 7),
-                      IconButton.filledTonal(
-                        onPressed: onlineLoading ? null : () => _loadJamendo(query: onlineSearch.text),
-                        icon: const Icon(Icons.search_rounded), tooltip: t('بحث', 'Search'),
-                      ),
-                      IconButton(
-                        onPressed: onlineLoading ? null : () { onlineSearch.clear(); _loadJamendo(); },
-                        icon: const Icon(Icons.trending_up_rounded, color: _mg), tooltip: t('الرائج', 'Trending'),
-                      ),
-                    ]),
-                    if (_jamendoClientId.isEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('خدمة الاكتشاف غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
-                    else if (onlineError != null)
-                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
-                    else if (!onlineLoading && onlineTracks.isEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('ما لقينا مقاطع. جرّب بحثًا آخر.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
-                    for (final track in onlineTracks.take(8))
-                      ListTile(
-                        dense: true, contentPadding: EdgeInsets.zero,
-                        leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: (track['image']?.toString().isNotEmpty ?? false)
-                            ? Image.network(track['image'].toString(), width: 42, height: 42, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
-                            : const SizedBox(width: 42, height: 42, child: Icon(Icons.music_note, color: _mg))),
-                        title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                        subtitle: Text('${track['artist_name'] ?? ''} · Jamendo', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ml, fontSize: 9)),
-                        trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 28)),
-                      ),
-                    if (onlineTracks.isNotEmpty)
-                      Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
-                        onPressed: () => showModalBottomSheet<void>(
-                          context: context, backgroundColor: _mp, isScrollControlled: true,
-                          builder: (sheetContext) => SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-                            Text(t('تفاصيل الترخيص والمصدر', 'License and source details'), style: const TextStyle(color: _mg, fontWeight: FontWeight.bold)),
-                            for (final item in onlineTracks)
-                              ListTile(
-                                title: Text(item['name']?.toString() ?? '', style: const TextStyle(color: Colors.white)),
-                                subtitle: Text('${item['artist_name'] ?? ''}\n${item['license_ccurl'] ?? t('بيانات الترخيص غير متاحة', 'License information unavailable')}\nJamendo', style: const TextStyle(color: _ml, fontSize: 10)),
-                                isThreeLine: true,
-                                onTap: () {
-                                  final link = item['shareurl']?.toString() ?? '';
-                                  showDialog<void>(
-                                    context: sheetContext,
-                                    builder: (dialogContext) => AlertDialog(
-                                      backgroundColor: _mn,
-                                      title: Text(item['name']?.toString() ?? '', style: const TextStyle(color: _mg)),
-                                      content: SelectableText(
-                                        '${item['artist_name'] ?? ''}\\n\\n${item['license_ccurl'] ?? t('بيانات الترخيص غير متاحة', 'License information unavailable')}\\n\\n${t('صفحة المقطع في Jamendo:', 'Jamendo track page:')}\\n${link.isNotEmpty ? link : 'Jamendo'}',
-                                        style: const TextStyle(color: _ml, fontSize: 12, height: 1.6),
-                                      ),
-                                      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(t('إغلاق', 'Close')))],
-                                    ),
-                                  );
-                                },
-                              ),
-                          ])),
-                        ),
-                        icon: const Icon(Icons.info_outline_rounded, size: 16), label: Text(t('عرض بيانات التراخيص', 'View license attribution')),
-                      )),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.public_rounded, color: _mg, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(t('مكتبة Jamendo', 'JAMENDO LIBRARY'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: .8))),
+                    if (onlineLoading) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _mg)),
+                    Text('${onlineTracks.length}', style: const TextStyle(color: _ml, fontSize: 10)),
                   ]),
-                ),
+                  const SizedBox(height: 5),
+                  Text(t('كل المقاطع المتاحة مرتبة حسب الفنان. ابحث من خانة البحث الوحيدة بالأعلى.', 'Browse the available tracks by artist. Use the single search field above.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
+                  if (_jamendoClientId.isEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('خدمة الموسيقى غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
+                  else if (onlineError != null)
+                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
+                  else if (onlineTracks.isEmpty && !onlineLoading)
+                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('ما لقينا مقاطع. جرّب كلمة بحث ثانية.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
+                  for (final artist in () {
+                    final grouped = <String, List<Map<String, dynamic>>>{};
+                    for (final item in onlineTracks) {
+                      final name = (item['artist_name'] ?? t('فنان غير معروف', 'Unknown artist')).toString().trim();
+                      grouped.putIfAbsent(name.isEmpty ? t('فنان غير معروف', 'Unknown artist') : name, () => []).add(item);
+                    }
+                    return grouped.entries;
+                  }()) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 13, bottom: 4),
+                      child: Row(children: [
+                        const Icon(Icons.person_pin_circle_outlined, color: _ml, size: 17),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(artist.key, style: const TextStyle(color: _mg, fontSize: 12, fontWeight: FontWeight.w800))),
+                        Text('${artist.value.length} ${t('مقاطع', 'tracks')}', style: const TextStyle(color: _ml, fontSize: 9)),
+                      ]),
+                    ),
+                    for (final track in artist.value)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        decoration: BoxDecoration(color: _mp.withValues(alpha: .72), borderRadius: BorderRadius.circular(13)),
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: (track['image']?.toString().isNotEmpty ?? false)
+                              ? Image.network(track['image'].toString(), width: 38, height: 38, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
+                              : const SizedBox(width: 38, height: 38, child: Icon(Icons.music_note, color: _mg)),
+                          ),
+                          title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                          subtitle: Text('Jamendo · ${track['license_ccurl']?.toString().isNotEmpty == true ? 'Creative Commons' : t('ترخيص غير محدد', 'License not specified')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ml, fontSize: 9)),
+                          trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 27)),
+                        ),
+                      ),
+                  ],
+                ]),
               ),
             ),
             if (loading)
