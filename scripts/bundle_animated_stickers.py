@@ -26,6 +26,9 @@ PACKS = {
     "tiny-drama": "Tiny Drama",
     "love-kindness": "Love & Kindness",
     "streaks": "Streaks",
+    "trending-picks": "Trending Picks",
+    "chat-reactions": "Chat Reactions",
+    "chat-signs": "Chat Signs",
 }
 
 ROOT = Path("assets/ours_stickers/animated")
@@ -39,7 +42,7 @@ for pack, pack_title in PACKS.items():
         print(f"Skipping unavailable sticker pack: {pack}")
         continue
     with zipfile.ZipFile(archive) as zf:
-        members = [name for name in zf.namelist() if name.lower().endswith(".apng") and not name.startswith("__MACOSX/")]
+        members = [name for name in zf.namelist() if name.lower().endswith(".apng") and not name.startswith("__MACOSX/")][:18]
         if not members:
             raise SystemExit(f"No APNG files found in {archive}")
         for member in members:
