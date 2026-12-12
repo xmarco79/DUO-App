@@ -71,18 +71,17 @@ for pack, pack_title in PACKS.items():
                     durations.append(max(35, int(source.info.get("duration", 100))))
                 if not frames:
                     continue
-                target = ROOT / f"{sticker_id}.webp"
+                target = ROOT / f"{sticker_id}.gif"
                 frames[0].save(
                     target,
-                    format="WEBP",
+                    format="GIF",
                     save_all=True,
                     append_images=frames[1:],
                     duration=durations,
                     loop=0,
-                    quality=72,
-                    method=6,
-                    lossless=False,
-                    exact=True,
+                    disposal=2,
+                    optimize=True,
+                    transparency=0,
                 )
                 with Image.open(target) as verification:
                     actual_frames = getattr(verification, "n_frames", 1)
@@ -97,7 +96,7 @@ for pack, pack_title in PACKS.items():
                     "name": title,
                     "pack": pack,
                     "pack_name": pack_title,
-                    "asset": f"assets/ours_stickers/animated/{sticker_id}.webp",
+                    "asset": f"assets/ours_stickers/animated/{sticker_id}.gif",
                 })
             except Exception as exc:
                 raise SystemExit(f"Could not convert {member} from {pack}: {exc}") from exc
