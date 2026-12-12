@@ -257,7 +257,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ours-sticker-zips
-          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy little-bear-playtime bright-eyes tiny-drama love-kindness streaks trending-picks chat-reactions chat-signs)
+          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy little-bear-playtime bright-eyes tiny-drama streaks trending-picks chat-reactions chat-signs)
           for pack in "${packs[@]}"; do
             archive="/tmp/ours-sticker-zips/${pack}.zip"
             if [ -s "$archive" ] && unzip -tq "$archive" >/dev/null 2>&1; then
