@@ -1463,12 +1463,7 @@ Future<void> _sendSticker() async{
    final localPath=(media['local_file_path']??media['local_path']??'').toString();
    final localFile=localPath.isNotEmpty&&File(localPath).existsSync()?File(localPath):null;
    final url=localFile==null?await _signed(originalPath):'';
-   if(isVideo){
-    videoController=localFile!=null?VideoPlayerController.file(localFile):VideoPlayerController.networkUrl(Uri.parse(url));
-    await videoController.initialize().timeout(const Duration(seconds:35));
-    await videoController.setLooping(false);
-    await videoController.setVolume(1.0);
-   }
+   if(isVideo){videoController=localFile!=null?VideoPlayerController.file(localFile):VideoPlayerController.networkUrl(Uri.parse(url));await videoController.initialize().timeout(const Duration(seconds:35));await videoController.setLooping(false);await videoController.setVolume(1.0);}
    final consumedPath=await db.rpc('consume_ours_temporary_media',params:{'p_message_id':messageId}) as String?;
    if(consumedPath==null||consumedPath.isEmpty){await videoController?.dispose();videoController=null;_show(t('انتهت مرات مشاهدة هذه الوسائط','No views left for this media'));await _load();return;}
    final player=videoController;
@@ -2098,7 +2093,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
   await _openFile(path);
  }
  Future<void> _showChatLibrary(String kind) async{
-  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=_oursMessageIsVideo(m)||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
+  final found=messages.where((m){final type=m['message_type']?.toString()??'';final video=m['mime_type']?.toString().startsWith('video/')==true||type=='video';return kind=='media'?(['image','view_once','view_twice'].contains(type)||video):(!video&&['file','audio'].contains(type));}).toList().reversed.toList();
   await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>SafeArea(child:Container(
    height:MediaQuery.of(ctx).size.height*.80,margin:const EdgeInsets.fromLTRB(8,0,8,8),
    decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(26),border:Border.all(color:skin.accent.withValues(alpha:.22))),
