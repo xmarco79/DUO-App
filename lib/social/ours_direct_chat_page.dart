@@ -564,7 +564,7 @@ class _OursMessageMiniPreviewState extends State<_OursMessageMiniPreview>{
   if(type=='image'||type=='sticker'||(_temporary&&!_temporaryVideo)){
    final local=(widget.message['local_file_path']??widget.message['local_path']??'').toString();
    final stickerBody=(widget.message['body']??'').toString();
-   Widget image=type=='sticker'&&stickerBody.startsWith('mssgs:')?Image.asset('assets/ours_stickers/animated/${stickerBody.substring(6)}.webp',width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
+   Widget image=type=='sticker'&&stickerBody.startsWith('mssgs:')?Image.asset('assets/ours_stickers/animated/${stickerBody.substring(6)}.gif',width:46,height:42,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):local.isNotEmpty&&File(local).existsSync()?Image.file(File(local),width:46,height:42,fit:BoxFit.cover):widget.signedUrl==null?const SizedBox(width:46,height:42):FutureBuilder<String>(future:widget.signedUrl,builder:(ctx,s)=>s.hasData?Image.network(s.data!,width:46,height:42,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(Icons.image_outlined,color:accent,size:20)):SizedBox(width:46,height:42,child:Center(child:CircularProgressIndicator(color:accent,strokeWidth:1.5))));
    if(_temporary)image=ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:8,sigmaY:8),child:image);
    return ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:46,height:42,child:Stack(fit:StackFit.expand,children:[image,if(_temporary)DecoratedBox(decoration:BoxDecoration(color:Colors.black.withValues(alpha:.22))),if(_temporary)Center(child:Icon(Icons.timer_outlined,color:Colors.white.withValues(alpha:.95),size:17))])));
   }
@@ -926,7 +926,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }finally{if(mounted)setState(()=>sending=false);}
  }
  String _mime(String name){
-  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
+  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/gif','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
  String get _mediaOutboxKey=>'ours_chat_media_outbox_${uid}_${widget.conversationId}';
@@ -1298,7 +1298,7 @@ Future<void> _sendAnimatedSticker()async{
    }));
    search.dispose();
    if(chosen==null)return;
-   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':'mssgs:${chosen['id']}','message_type':'sticker','file_name':chosen['name']??'Animated sticker','mime_type':'image/webp'});}
+   try{await db.from('duo_direct_messages').insert({'conversation_id':widget.conversationId,'sender_id':uid,'body':'mssgs:${chosen['id']}','message_type':'sticker','file_name':chosen['name']??'Animated sticker','mime_type':'image/gif'});}
    catch(e){_show(t('تعذر إرسال الملصق المتحرك: $e','Could not send animated sticker: $e'));}
   }
 
@@ -2252,7 +2252,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
 
 
 
-          if(type=='sticker'&&path.startsWith('mssgs:'))Center(child:Image.asset('assets/ours_stickers/animated/${path.substring(6)}.webp',width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
+          if(type=='sticker'&&path.startsWith('mssgs:'))Center(child:Image.asset('assets/ours_stickers/animated/${path.substring(6)}.gif',width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker'&&localImagePath!=null&&File(localImagePath).existsSync())Center(child:Image.file(File(localImagePath),width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42)))
           else if(type=='sticker')FutureBuilder<String>(future:_signedSticker(path),builder:(c,s)=>s.hasData?Center(child:Image.network(s.data!,width:108,height:108,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Icon(Icons.broken_image_outlined,color:skin.accent,size:42))):SizedBox(width:110,height:90,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
           else if(type=='view_once'||type=='view_twice')
@@ -2928,7 +2928,7 @@ class _OursSelfChatPageState extends State<OursSelfChatPage>{
   }finally{if(mounted)setState(()=>sending=false);}
  }
  String _selfMime(String name){
-  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
+  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/gif','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
  Future<void> _uploadSelfFile(File file,String name,String type,{bool showUploading=true})async{
