@@ -536,9 +536,16 @@ Widget _oursWallpaperSliderLabel(String label,String value,_ChatSkin skin)=>Row(
 
 bool _oursMessageIsVideo(Map<String,dynamic> message) {
  final mime=(message['mime_type']??'').toString().toLowerCase();
- final name=(message['file_name']??message['body']??'').toString().toLowerCase();
- return mime.startsWith('video/') || message['message_type']=='video' ||
-  RegExp(r'\.(mp4|m4v|mov|webm|mkv|3gp|avi);
+ final messageType=(message['message_type']??'').toString().toLowerCase();
+ final names=[
+  (message['file_name']??'').toString().toLowerCase(),
+  (message['body']??'').toString().toLowerCase(),
+  (message['local_file_path']??'').toString().toLowerCase(),
+  (message['local_path']??'').toString().toLowerCase(),
+ ];
+ final videoExtension=RegExp(r'\.(mp4|m4v|mov|webm|mkv|3gp|avi)$');
+ return mime.startsWith('video/')||messageType=='video'||names.any(videoExtension.hasMatch);
+}
 }
 
 class _OursMessageMiniPreview extends StatefulWidget {
