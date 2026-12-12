@@ -257,7 +257,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ours-sticker-zips
-          packs=(little-moods party-time snack-break cozy-days work-and-play garden-friends tiny-adventures daily-life play-and-move seasonal-joy little-bear-playtime bright-eyes tiny-drama streaks trending-picks chat-reactions chat-signs)
+          packs=(trending-picks chat-reactions chat-signs little-moods)
           for pack in "${packs[@]}"; do
             archive="/tmp/ours-sticker-zips/${pack}.zip"
             if [ -s "$archive" ] && unzip -tq "$archive" >/dev/null 2>&1; then
@@ -597,7 +597,7 @@ jobs:
           test -x "$AAPT"
           test -x "$APKSIGNER"
           shopt -s nullglob
-          APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+          APKS=(build/app/outputs/flutter-apk/app-release.apk)
           test "${#APKS[@]}" -gt 0
           for APK in "${APKS[@]}"; do
             echo "Validating $APK ($(du -h "$APK" | cut -f1))"
@@ -611,7 +611,7 @@ jobs:
             echo "$VERIFY_OUTPUT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
             echo "$VERIFY_OUTPUT" | grep -F "Verified using v3 scheme (APK Signature Scheme v3): true"
           done
-          echo "All ABI-specific APKs passed package and signature validation."
+          echo "The single universal APK passed package and signature validation."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
