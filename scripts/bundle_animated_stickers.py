@@ -41,7 +41,7 @@ for pack, pack_title in PACKS.items():
         print(f"Skipping unavailable sticker pack: {pack}")
         continue
     with zipfile.ZipFile(archive) as zf:
-        members = [name for name in zf.namelist() if name.lower().endswith(".apng") and not name.startswith("__MACOSX/")][:18]
+        members = [name for name in zf.namelist() if name.lower().endswith(".apng") and not name.startswith("__MACOSX/")][:6]
         if not members:
             raise SystemExit(f"No APNG files found in {archive}")
         for member in members:
@@ -59,15 +59,15 @@ for pack, pack_title in PACKS.items():
                 source = Image.open(io.BytesIO(zf.read(member)))
                 frames: list[Image.Image] = []
                 durations: list[int] = []
-                for frame_index in range(getattr(source, "n_frames", 1)):
+                for frame_index in range(min(getattr(source, "n_frames", 1), 14)):
                     source.seek(frame_index)
                     frame = source.convert("RGBA")
-                    frame.thumbnail((240, 240), Image.Resampling.LANCZOS)
+                    frame.thumbnail((144, 144), Image.Resampling.LANCZOS)
                     # Animated WebP requires the same canvas size for every frame.
-                    canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+                    canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
                     canvas.alpha_composite(
                         frame,
-                        ((256 - frame.width) // 2, (256 - frame.height) // 2),
+                        ((160 - frame.width) // 2, (160 - frame.height) // 2),
                     )
                     frames.append(canvas)
                     durations.append(max(35, int(source.info.get("duration", 100))))
@@ -110,4 +110,4 @@ if not records:
     encoding="utf-8",
 )
 total_bytes = sum((ROOT / f"{row['id']}.gif").stat().st_size for row in records)
-print(f"Bundled {len(records)} animated stickers from {len(PACKS)} licensed packs; optimized WebP total: {total_bytes / 1024 / 1024:.1f} MiB")
+print(f"Bundled {len(records)} animated stickers from {len(PACKS)} licensed packs; optimized GIF total: {total_bytes / 1024 / 1024:.1f} MiB")
