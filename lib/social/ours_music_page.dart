@@ -1172,13 +1172,24 @@ class _OursMusicPageState extends State<OursMusicPage> {
       ),
       child: Column(children: [
         Row(children: [
-          Container(
-            width: 62, height: 62,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF8B6BB3), Color(0xFF2F6374)]),
-              borderRadius: BorderRadius.circular(16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              width: 62, height: 62,
+              child: (activeTrack?['image'] ?? activeTrack?['album_image'] ?? activeTrack?['cover'])?.toString().startsWith('http') == true
+                ? Image.network(
+                    (activeTrack?['image'] ?? activeTrack?['album_image'] ?? activeTrack?['cover']).toString(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8B6BB3), Color(0xFF2F6374)])),
+                      child: const Icon(Icons.album_rounded, color: Colors.white, size: 38),
+                    ),
+                  )
+                : Container(
+                    decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8B6BB3), Color(0xFF2F6374)])),
+                    child: const Icon(Icons.album_rounded, color: Colors.white, size: 38),
+                  ),
             ),
-            child: const Icon(Icons.album_rounded, color: Colors.white, size: 38),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
