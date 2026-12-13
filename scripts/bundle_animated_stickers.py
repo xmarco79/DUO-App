@@ -8,7 +8,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 PACKS = {
     "little-moods": "Little Moods",
@@ -59,39 +59,54 @@ for pack, pack_title in PACKS.items():
                 source = Image.open(io.BytesIO(zf.read(member)))
                 frames: list[Image.Image] = []
                 durations: list[int] = []
-                for frame_index in range(min(getattr(source, "n_frames", 1), 14)):
+                frame_count = min(getattr(source, "n_frames", 1), 24)
+                for frame_index in range(frame_count):
                     source.seek(frame_index)
                     frame = source.convert("RGBA")
                     frame.thumbnail((144, 144), Image.Resampling.LANCZOS)
-                    # Preserve transparent pixels instead of letting GIF's default
-                    # palette turn them into opaque black.
                     canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
                     canvas.alpha_composite(
                         frame,
                         ((160 - frame.width) // 2, (160 - frame.height) // 2),
                     )
-                    alpha = canvas.getchannel("A")
-                    rgb = canvas.convert("RGB")
-                    palette_frame = rgb.quantize(
-                        colors=255, method=Image.Quantize.MEDIANCUT,
+                    frames.append(canvas)
+                    durations.append(max(60, int(source.info.get("duration", 100))))
+                if len(frames) < 2:
+                    print(f"Skipping non-animated sticker source: {member}")
+                    continue
+
+                # Build one shared palette for every frame. Per-frame palettes
+                # can be interpreted inconsistently by GIF decoders and make
+                # animated stickers appear frozen or with black backgrounds.
+                contact_sheet = Image.new("RGB", (160, 160 * len(frames)), (0, 0, 0))
+                for index, frame in enumerate(frames):
+                    contact_sheet.paste(frame.convert("RGB"), (0, index * 160))
+                palette_image = contact_sheet.quantize(
+                    colors=255,
+                    method=Image.Quantize.MEDIANCUT,
+                    dither=Image.Dither.FLOYDSTEINBERG,
+                )
+                palette = palette_image.getpalette() or []
+                palette.extend([0] * (768 - len(palette)))
+                palette[255 * 3:255 * 3 + 3] = [0, 0, 0]
+                indexed_frames: list[Image.Image] = []
+                for frame in frames:
+                    indexed = frame.convert("RGB").quantize(
+                        palette=palette_image,
                         dither=Image.Dither.FLOYDSTEINBERG,
                     )
-                    palette_frame.paste(255, mask=alpha.point(lambda value: 255 if value < 128 else 0))
-                    palette = palette_frame.getpalette() or []
-                    palette.extend([0] * (768 - len(palette)))
-                    palette[255 * 3:255 * 3 + 3] = [0, 0, 0]
-                    palette_frame.putpalette(palette)
-                    palette_frame.info["transparency"] = 255
-                    frames.append(palette_frame)
-                    durations.append(max(50, int(source.info.get("duration", 100))))
-                if not frames:
-                    continue
+                    indexed.putpalette(palette)
+                    alpha = frame.getchannel("A")
+                    indexed.paste(255, mask=alpha.point(lambda value: 255 if value < 128 else 0))
+                    indexed.info["transparency"] = 255
+                    indexed_frames.append(indexed)
+
                 target = ROOT / f"{sticker_id}.gif"
-                frames[0].save(
+                indexed_frames[0].save(
                     target,
                     format="GIF",
                     save_all=True,
-                    append_images=frames[1:],
+                    append_images=indexed_frames[1:],
                     duration=durations,
                     loop=0,
                     disposal=2,
@@ -100,11 +115,20 @@ for pack, pack_title in PACKS.items():
                 )
                 with Image.open(target) as verification:
                     actual_frames = getattr(verification, "n_frames", 1)
-                    if actual_frames != len(frames):
+                    if actual_frames != len(indexed_frames):
                         raise ValueError(
-                            f"Animated WebP frame count mismatch for {member}: "
-                            f"{actual_frames} != {len(frames)}"
+                            f"Animated GIF frame count mismatch for {member}: "
+                            f"{actual_frames} != {len(indexed_frames)}"
                         )
+                    first = verification.convert("RGBA")
+                    animated = False
+                    for frame_index in range(1, actual_frames):
+                        verification.seek(frame_index)
+                        if ImageChops.difference(first, verification.convert("RGBA")).getbbox():
+                            animated = True
+                            break
+                    if not animated:
+                        raise ValueError(f"GIF frames are visually identical for {member}")
                 title = re.sub(r"[-_]+", " ", stem).strip().title()
                 records.append({
                     "id": sticker_id,
