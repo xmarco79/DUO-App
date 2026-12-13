@@ -1006,26 +1006,19 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   return null;
  }
  Future<void> _uploadVideoFile(File source,String name,String type,{int? maxViews}) async{
-  if(!await source.exists()){_show(t('ملف الفيديو غير موجود','Video file is missing'));return;}
-  final size=await source.length(),mime=_mime(name);
-  if(size<=0||size>100*1024*1024){_show(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-  if(!mime.startsWith('video/')){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-  if(mounted)setState(()=>uploading=true);
-  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_'),id=_newLocalMessageId(),createdAt=DateTime.now().toUtc().toIso8601String();
-  final remotePath='${widget.conversationId}/${uid}/${id}_${safe}';
-  File? localPreview;var optimisticAdded=false;
   try{
-   final root=await getApplicationSupportDirectory(),dir=Directory('${root.path}/ours_media_cache/${widget.conversationId}');
-   await dir.create(recursive:true);localPreview=await source.copy('${dir.path}/${id}_${safe}');
-   final optimistic=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'body':remotePath,'message_type':type,'max_views':maxViews??1,'file_name':name,'file_size':size,'mime_type':mime,'created_at':createdAt,'local_file_path':localPreview.path,'local_pending':true};
-   if(mounted){setState(()=>messages.add(optimistic));messages.sort(_compareMessages);optimisticAdded=true;_bottom();}
-   await db.storage.from(_bucket).upload(remotePath,source,fileOptions:FileOptions(contentType:mime,upsert:false,cacheControl:'3600'));
-   final payload=<String,dynamic>{'id':id,'conversation_id':widget.conversationId,'sender_id':uid,'body':remotePath,'message_type':type,'max_views':maxViews??1,'file_name':name,'file_size':size,'mime_type':mime,'created_at':createdAt};
-   try{await db.from('duo_direct_messages').insert(payload);}catch(_){await db.storage.from(_bucket).remove([remotePath]);rethrow;}
-   if(optimisticAdded&&mounted){final index=messages.indexWhere((m)=>m['id'].toString()==id);if(index>=0){setState(()=>messages[index]={...payload,'local_file_path':localPreview!.path});await _persistChatCache();}}
+   if(!await source.exists()){_show(t('ملف الفيديو غير موجود','Video file is missing'));return;}
+   final size=await source.length(),mime=_mime(name);
+   if(size<=0||size>100*1024*1024){_show(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+   if(!mime.startsWith('video/')){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
+   // Use the same optimistic-send, durable outbox and local-cache pipeline as
+   // every other attachment. The previous separate File upload path could
+   // leave a temporary-video row pointing at a deleted preview after a retry.
+   final bytes=await source.readAsBytes();
+   await _upload(bytes,name,type,maxViews:maxViews);
   }catch(e){
-   try{await _queueMedia(await source.readAsBytes(),name,type,maxViews:maxViews,messageId:id,createdAt:createdAt);}catch(queueError){_show(t('تعذر إرسال الفيديو أو حفظه محليًا: $queueError','Could not send or save video locally: $queueError'));}finally{if(localPreview!=null&&await localPreview.exists())await localPreview.delete();}
-  }finally{if(mounted)setState(()=>uploading=false);}
+   _show(t('تعذر تجهيز الفيديو للإرسال: $e','Could not prepare video for sending: $e'));
+  }
  }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
   if(bytes.isEmpty)return;
@@ -2222,7 +2215,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       const SizedBox(height:7),Text(t('رسائل وصور وملفات وتسجيلات صوتية في مكان واحد.','Messages, photos, files and voice notes in one place.'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent))
      ])))
      :ListView.builder(controller:scroll,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(ctx,i){
-      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final localImagePath=m['local_file_path']?.toString();final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
+      final m=messages[i];final mine=m['sender_id']==me;final isRtl=Directionality.of(ctx)==ui.TextDirection.rtl;final swipeSign=mine?(isRtl?1.0:-1.0):(isRtl?-1.0:1.0);final type=m['message_type']?.toString()??'text';final path=m['body']?.toString()??'';final storedLocalPath=m['local_file_path']?.toString();final localImagePath=(storedLocalPath!=null&&storedLocalPath.isNotEmpty)?storedLocalPath:((type=='view_once'||type=='view_twice')&&path.isNotEmpty&&File(path).existsSync()?path:null);final isVideoMessage=type=='video'||(type=='file'&&m['mime_type']?.toString().startsWith('video/')==true);final isStickerMessage=type=='sticker';final isVisualMessage=type=='image'||isVideoMessage||isStickerMessage||type=='view_once'||type=='view_twice';final isReplySwipeable=type=='text'||type=='image'||isVideoMessage||type=='sticker'||type=='audio'||type=='view_once'||type=='view_twice';final isOutlinedMedia=type=='image'||isVideoMessage||type=='view_once'||type=='view_twice';
       final createdAt=DateTime.tryParse(m['created_at']?.toString()??'')?.toLocal();
       final previousAt=i>0?DateTime.tryParse(messages[i-1]['created_at']?.toString()??'')?.toLocal():null;
       final showDate=createdAt!=null&&(previousAt==null||DateUtils.dateOnly(createdAt)!=DateUtils.dateOnly(previousAt));
