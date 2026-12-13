@@ -270,11 +270,13 @@ class _OursMusicPageState extends State<OursMusicPage> {
   String? onlineError;
   static const String _jamendoClientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
   final List<Map<String, dynamic>> playlists = [];
+  final Set<String> onlineFavoriteIds = <String>{};
 
   int current = -1;
   bool loading = true, busy = false, shuffle = false, repeatAll = false, repeatOne = false;
   String view = 'all';
   String? activePlaylist;
+  String? activeArtist;
   Duration position = Duration.zero, duration = Duration.zero;
 
   bool get ar => Localizations.localeOf(context).languageCode == 'ar';
@@ -348,6 +350,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
         }
         tracks.addAll(restored);
       }
+      final rawOnlineFavorites = prefs.getString('ours_jamendo_favorites_v1');
+      if (rawOnlineFavorites != null) onlineFavoriteIds.addAll((jsonDecode(rawOnlineFavorites) as List).map((e) => e.toString()));
       final rawPlaylists = prefs.getString('ours_music_playlists_v1');
       if (rawPlaylists != null) {
         playlists.addAll((jsonDecode(rawPlaylists) as List)
@@ -364,6 +368,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ours_local_music_v2', jsonEncode(tracks));
     await prefs.setString('ours_music_playlists_v1', jsonEncode(playlists));
+    await prefs.setString('ours_jamendo_favorites_v1', jsonEncode(onlineFavoriteIds.toList()));
   }
 
   Future<void> _addTracks() async {
@@ -567,6 +572,28 @@ class _OursMusicPageState extends State<OursMusicPage> {
     tracks[index]['favorite'] = !(tracks[index]['favorite'] == true);
     setState(() {});
     await _persist();
+  }
+
+  Future<void> _toggleOnlineFavorite(Map<String, dynamic> track) async {
+    final id = track['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    if (!onlineFavoriteIds.add(id)) onlineFavoriteIds.remove(id);
+    setState(() {});
+    await _persist();
+  }
+
+  List<Map<String, dynamic>> get _visibleOnlineTracks {
+    final query = search.text.trim().toLowerCase();
+    return onlineTracks.where((track) {
+      final artist = (track['artist_name'] ?? '').toString().trim();
+      if (view == 'favorites' && !onlineFavoriteIds.contains(track['id']?.toString())) return false;
+      if (activeArtist != null && artist != activeArtist) return false;
+      if (query.isNotEmpty) {
+        final searchable = [track['name'], track['artist_name'], track['album_name']].join(' ').toLowerCase();
+        if (!searchable.contains(query)) return false;
+      }
+      return true;
+    }).toList();
   }
 
   Future<void> _createPlaylist() async {
@@ -822,6 +849,18 @@ class _OursMusicPageState extends State<OursMusicPage> {
                     _filterChip('all', t('كل المقاطع', 'All tracks'), Icons.library_music_outlined),
                     const SizedBox(width: 8),
                     _filterChip('favorites', t('المفضلة', 'Favorites'), Icons.favorite_border_rounded),
+                    for (final artist in onlineTracks.map((e) => (e['artist_name'] ?? '').toString().trim()).where((e) => e.isNotEmpty).toSet()) ...[
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.person_rounded, color: _mg, size: 16),
+                        label: Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        selected: activeArtist == artist,
+                        onSelected: (_) => setState(() { activeArtist = activeArtist == artist ? null : artist; activePlaylist = null; view = 'all'; }),
+                        selectedColor: _mg.withValues(alpha: .2), backgroundColor: _mp,
+                        side: BorderSide(color: activeArtist == artist ? _mg : Colors.transparent),
+                        labelStyle: const TextStyle(color: Colors.white, fontSize: 11),
+                      ),
+                    ],
                     for (final playlist in playlists) ...[
                       const SizedBox(width: 8),
                       ActionChip(
@@ -832,6 +871,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                         labelStyle: const TextStyle(color: Colors.white, fontSize: 11),
                         onPressed: () => setState(() {
                           activePlaylist = activePlaylist == playlist['id'].toString() ? null : playlist['id'].toString();
+                          activeArtist = null;
                           view = 'all';
                         }),
                       ),
@@ -861,26 +901,24 @@ class _OursMusicPageState extends State<OursMusicPage> {
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const Icon(Icons.public_rounded, color: _mg, size: 20),
+                    const Icon(Icons.library_music_rounded, color: _mg, size: 20),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(t('مكتبة Jamendo', 'JAMENDO LIBRARY'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: .8))),
+                    Expanded(child: Text(t('كل المقاطع', 'ALL TRACKS'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: .8))),
                     if (onlineLoading) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _mg)),
-                    Text('${onlineTracks.length}', style: const TextStyle(color: _ml, fontSize: 10)),
+                    Text('${_visibleOnlineTracks.length}', style: const TextStyle(color: _ml, fontSize: 10)),
                   ]),
-                  const SizedBox(height: 5),
-                  Text(t('تصفّح المقاطع كبطاقات، أو افتح قائمة الفنان للاستماع إلى أعماله.', 'Browse tracks as cards or open an artist collection to explore their music.'), style: const TextStyle(color: _ml, fontSize: 10, height: 1.45)),
                   if (_jamendoClientId.isEmpty)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('خدمة الموسيقى غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
                   else if (onlineError != null)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
                   else if (onlineTracks.isEmpty && !onlineLoading)
                     Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('ما لقينا مقاطع. جرّب كلمة بحث ثانية.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
-                  if (onlineTracks.isNotEmpty) ...[
+                  if (_visibleOnlineTracks.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: onlineTracks.length,
+                      itemCount: _visibleOnlineTracks.length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
                         crossAxisSpacing: 9,
@@ -888,7 +926,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                         childAspectRatio: .69,
                       ),
                       itemBuilder: (context, index) {
-                        final track = onlineTracks[index];
+                        final track = _visibleOnlineTracks[index];
                         final image = track['image']?.toString() ?? '';
                         final isCurrent = onlineCurrent?['id']?.toString() == track['id']?.toString();
                         return Material(
@@ -903,6 +941,20 @@ class _OursMusicPageState extends State<OursMusicPage> {
                                   image.startsWith('http')
                                     ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)))
                                     : Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)),
+                                  PositionedDirectional(
+                                    start: 7, top: 7,
+                                    child: Material(
+                                      color: Colors.black.withValues(alpha: .48),
+                                      shape: const CircleBorder(),
+                                      child: IconButton(
+                                        constraints: const BoxConstraints.tightFor(width: 31, height: 31),
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () => _toggleOnlineFavorite(track),
+                                        icon: Icon(onlineFavoriteIds.contains(track['id']?.toString()) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                          color: onlineFavoriteIds.contains(track['id']?.toString()) ? const Color(0xFFFF829F) : Colors.white, size: 17),
+                                      ),
+                                    ),
+                                  ),
                                   PositionedDirectional(
                                     end: 7, bottom: 7,
                                     child: Container(
@@ -929,8 +981,10 @@ class _OursMusicPageState extends State<OursMusicPage> {
                       },
                     ),
                     const SizedBox(height: 18),
-                    Text(t('قوائم الفنانين', 'ARTIST COLLECTIONS'), style: const TextStyle(color: _mg, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                    const SizedBox(height: 7),
+                    if (activeArtist == null) ...[
+                      Text(t('قوائم الفنانين', 'ARTIST COLLECTIONS'), style: const TextStyle(color: _mg, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                      const SizedBox(height: 7),
+                    ],
                     ...(() {
                       final grouped = <String, List<Map<String, dynamic>>>{};
                       for (final item in onlineTracks) {
@@ -938,7 +992,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                         final name = raw.isEmpty ? t('فنان غير معروف', 'Unknown artist') : raw;
                         grouped.putIfAbsent(name, () => []).add(item);
                       }
-                      return grouped.entries.map((artist) => Container(
+                      return grouped.entries.where((artist) => activeArtist == null || artist.key == activeArtist).map((artist) => Container(
                         margin: const EdgeInsets.only(bottom: 7),
                         decoration: BoxDecoration(color: _mp.withValues(alpha: .72), borderRadius: BorderRadius.circular(15)),
                         child: Theme(
@@ -1094,7 +1148,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
     padding: const EdgeInsetsDirectional.only(end: 8),
     child: ChoiceChip(
       selected: view == value && activePlaylist == null,
-      onSelected: (_) => setState(() { view = value; activePlaylist = null; }),
+      onSelected: (_) => setState(() { view = value; activePlaylist = null; activeArtist = null; }),
       avatar: Icon(icon, size: 16, color: _mg),
       label: Text(label),
       selectedColor: _mg.withValues(alpha: .2),
