@@ -63,12 +63,16 @@ jobs:
           kotlin_dsl = settings.suffix == ".kts"
           mirrors = (
               [
+                  'maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }',
+                  'maven { url = uri("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/") }',
                   'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }',
                   'maven { url = uri("https://maven.aliyun.com/repository/central/") }',
                   'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }',
               ]
               if kotlin_dsl else
               [
+                  "maven { url 'https://repo.huaweicloud.com/repository/maven/' }",
+                  "maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }",
                   "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }",
                   "maven { url 'https://maven.aliyun.com/repository/central/' }",
                   "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }",
@@ -90,7 +94,7 @@ jobs:
                       depth -= 1
                   i += 1
               block = source[match.start():i]
-              if "maven.aliyun.com/repository/central" in block:
+              if "repo.huaweicloud.com/repository/maven" in block:
                   return source, False
               repos = re.search(r"repositories\s*\{", block)
               if not repos:
@@ -106,7 +110,7 @@ jobs:
           if not changed:
               raise SystemExit("Could not add Maven mirror to Gradle repository configuration")
           settings.write_text(text)
-          print("Added Google-hosted Maven Central mirror before the default repositories.")
+          print("Added Huawei, Tencent, Aliyun and Google Maven mirrors before default repositories.")
           PY
 
       - name: Resolve Google Services plugin directly from Google Maven
