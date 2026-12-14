@@ -543,21 +543,36 @@ class _OursMusicPageState extends State<OursMusicPage> {
     final artist = TextEditingController(text: track['artist']?.toString() ?? '');
     final album = TextEditingController(text: track['album']?.toString() ?? '');
     final genre = TextEditingController(text: track['genre']?.toString() ?? '');
+    String? selectedCoverPath;
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _mp,
-        title: Text(t('تفاصيل المقطع', 'Track details')),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, decoration: InputDecoration(labelText: t('اسم المقطع', 'Track title'))),
-          TextField(controller: artist, decoration: InputDecoration(labelText: t('الفنان', 'Artist'))),
-          TextField(controller: album, decoration: InputDecoration(labelText: t('الألبوم', 'Album'))),
-          TextField(controller: genre, decoration: InputDecoration(labelText: t('التصنيف', 'Genre'))),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(t('حفظ', 'Save'))),
-        ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refreshDialog) => AlertDialog(
+          backgroundColor: _mp,
+          title: Text(t('تفاصيل المقطع', 'Track details')),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, decoration: InputDecoration(labelText: t('اسم المقطع', 'Track title'))),
+            TextField(controller: artist, decoration: InputDecoration(labelText: t('الفنان', 'Artist'))),
+            TextField(controller: album, decoration: InputDecoration(labelText: t('الألبوم', 'Album'))),
+            TextField(controller: genre, decoration: InputDecoration(labelText: t('التصنيف', 'Genre'))),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: false);
+                final path = picked?.files.single.path;
+                if (path != null) refreshDialog(() => selectedCoverPath = path);
+              },
+              icon: const Icon(Icons.image_outlined),
+              label: Text(selectedCoverPath == null
+                ? t('اختيار صورة الغلاف', 'Choose cover image')
+                : t('تم اختيار صورة الغلاف', 'Cover image selected')),
+            ),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t('إلغاء', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(t('حفظ', 'Save'))),
+          ],
+        ),
       ),
     );
     if (saved == true) {
@@ -565,6 +580,16 @@ class _OursMusicPageState extends State<OursMusicPage> {
       track['artist'] = artist.text.trim();
       track['album'] = album.text.trim();
       track['genre'] = genre.text.trim().isEmpty ? 'غير مصنف' : genre.text.trim();
+      if (selectedCoverPath != null) {
+        final source = File(selectedCoverPath!);
+        if (await source.exists()) {
+          final directory = await _musicDirectory();
+          final extension = source.path.contains('.') ? source.path.split('.').last : 'jpg';
+          final target = File('${directory.path}/cover_${track['id']}.$extension');
+          await source.copy(target.path);
+          track['coverPath'] = target.path;
+        }
+      }
       if (index == current) OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(track);
       setState(() {});
       await _persist();
