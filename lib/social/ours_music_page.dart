@@ -120,6 +120,15 @@ class _ScrollingTrackTitleState extends State<_ScrollingTrackTitle>
   }
 }
 
+Widget _trackCoverWidget(Map<String, dynamic> track, double size, double radius, Color accent) {
+  final localPath = track['coverPath']?.toString() ?? '';
+  final remoteUrl = (track['image'] ?? track['album_image'] ?? track['cover'])?.toString() ?? '';
+  Widget fallback() => Container(color: accent.withValues(alpha: .12), alignment: Alignment.center, child: Icon(Icons.music_note_rounded, color: accent, size: size * .62));
+  if (localPath.isNotEmpty && File(localPath).existsSync()) return Image.file(File(localPath), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+  if (remoteUrl.startsWith('http')) return Image.network(remoteUrl, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback());
+  return fallback();
+}
+
 class OursMusicMiniBar extends StatelessWidget {
   final VoidCallback? onOpen;
   final bool compact;
@@ -184,7 +193,8 @@ class OursMusicMiniBar extends StatelessWidget {
                               color: accent.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(compact ? 7 : 9),
                             ),
-                            child: Icon(Icons.music_note_rounded, color: accent, size: compact ? 13 : 18),
+                            clipBehavior: Clip.antiAlias,
+                            child: _trackCoverWidget(track, compact ? 21 : 31, compact ? 7 : 9, accent),
                           ),
                           SizedBox(width: compact ? 5 : 8),
                           Expanded(child: Column(
@@ -261,22 +271,13 @@ class OursMusicPage extends StatefulWidget {
 class _OursMusicPageState extends State<OursMusicPage> {
   AudioPlayer get player => OursMusicPlayback.player;
   final TextEditingController search = TextEditingController();
-  Timer? _jamendoDebounce;
-  int _jamendoRequest = 0;
-  final List<Map<String, dynamic>> onlineTracks = [];
   final List<Map<String, dynamic>> tracks = [];
-  Map<String, dynamic>? onlineCurrent;
-  bool onlineLoading = false;
-  String? onlineError;
-  static const String _jamendoClientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
   final List<Map<String, dynamic>> playlists = [];
-  final Set<String> onlineFavoriteIds = <String>{};
 
   int current = -1;
   bool loading = true, busy = false, shuffle = false, repeatAll = false, repeatOne = false;
   String view = 'all';
   String? activePlaylist;
-  String? activeArtist;
   Duration position = Duration.zero, duration = Duration.zero;
 
   bool get ar => Localizations.localeOf(context).languageCode == 'ar';
@@ -289,7 +290,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
   void initState() {
     super.initState();
     _restore();
-    if (_jamendoClientId.isNotEmpty) _loadJamendo();
     player.onPositionChanged.listen((value) {
       OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
       OursMusicPlayback.position.value = value;
@@ -304,13 +304,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
       if (mounted) setState(() {});
     });
     player.onPlayerComplete.listen((_) {
-      if (onlineCurrent != null) {
-        onlineCurrent = null;
-        OursMusicPlayback.currentTrack.value = null;
-        OursMusicPlayback.isPlaying.value = false;
-        if (mounted) setState(() {});
-        return;
-      }
       if (!mounted || tracks.isEmpty) return;
       if (repeatOne && selected != null) {
         player.seek(Duration.zero);
@@ -350,8 +343,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
         }
         tracks.addAll(restored);
       }
-      final rawOnlineFavorites = prefs.getString('ours_jamendo_favorites_v1');
-      if (rawOnlineFavorites != null) onlineFavoriteIds.addAll((jsonDecode(rawOnlineFavorites) as List).map((e) => e.toString()));
       final rawPlaylists = prefs.getString('ours_music_playlists_v1');
       if (rawPlaylists != null) {
         playlists.addAll((jsonDecode(rawPlaylists) as List)
@@ -368,7 +359,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ours_local_music_v2', jsonEncode(tracks));
     await prefs.setString('ours_music_playlists_v1', jsonEncode(playlists));
-    await prefs.setString('ours_jamendo_favorites_v1', jsonEncode(onlineFavoriteIds.toList()));
   }
 
   Future<void> _addTracks() async {
@@ -418,92 +408,11 @@ class _OursMusicPageState extends State<OursMusicPage> {
     }
   }
 
-  Future<void> _loadJamendo({String query = ''}) async {
-    if (_jamendoClientId.isEmpty) return;
-    final requestId = ++_jamendoRequest;
-    if (mounted) setState(() { onlineLoading = true; onlineError = null; });
-    HttpClient? client;
-    try {
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-      final endpoint = query.trim().isEmpty ? 'charts/tracks' : 'tracks';
-      final params = <String, String>{
-        'client_id': _jamendoClientId,
-        'format': 'json',
-        'limit': '200',
-        'audioformat': 'mp32',
-        'include': 'licenses',
-        if (query.trim().isNotEmpty) 'search': query.trim(),
-        if (query.trim().isNotEmpty) 'order': 'popularity_month',
-      };
-      final uri = Uri.https('api.jamendo.com', '/v3.0/$endpoint/', params);
-      final request = await client.getUrl(uri).timeout(const Duration(seconds: 18));
-      final response = await request.close().timeout(const Duration(seconds: 18));
-      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 18));
-      if (response.statusCode != 200) throw HttpException('Jamendo HTTP ${response.statusCode}');
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      final headers = decoded['headers'] as Map<String, dynamic>? ?? {};
-      if (headers['status'] != 'success') {
-        throw Exception(headers['error_message']?.toString().isNotEmpty == true
-            ? headers['error_message'].toString() : 'Jamendo API request failed');
-      }
-      final results = (decoded['results'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .where((item) => (item['audio']?.toString() ?? '').startsWith('http'))
-          .toList();
-      if (!mounted || requestId != _jamendoRequest) return;
-      setState(() {
-        onlineTracks
-          ..clear()
-          ..addAll(results);
-      });
-    } catch (error) {
-      if (mounted && requestId == _jamendoRequest) setState(() => onlineError = error.toString());
-    } finally {
-      client?.close(force: true);
-      if (mounted && requestId == _jamendoRequest) setState(() => onlineLoading = false);
-    }
-  }
-
-  Future<void> _playOnline(Map<String, dynamic> track) async {
-    if (busy) return;
-    final audio = track['audio']?.toString() ?? '';
-    if (!audio.startsWith('https://')) {
-      _notice(t('رابط البث غير متاح لهذا المقطع', 'This track has no valid stream URL'));
-      return;
-    }
-    setState(() => busy = true);
-    try {
-      await player.stop();
-      onlineCurrent = track;
-      current = -1;
-      OursMusicPlayback.currentTrack.value = {
-        'name': track['name'] ?? '',
-        'artist': track['artist_name'] ?? '',
-        'source': 'Jamendo',
-      };
-      OursMusicPlayback.position.value = Duration.zero;
-      OursMusicPlayback.duration.value = Duration.zero;
-      position = Duration.zero;
-      duration = Duration.zero;
-      await player.play(UrlSource(audio));
-      OursMusicPlayback.isPlaying.value = true;
-      if (mounted) setState(() {});
-    } catch (error) {
-      onlineCurrent = null;
-      OursMusicPlayback.currentTrack.value = null;
-      _notice(t('تعذر تشغيل البث: $error', 'Could not start stream: $error'));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   Future<void> _play(int index) async {
     if (index < 0 || index >= tracks.length || busy) return;
     setState(() => busy = true);
     try {
       await player.stop();
-      onlineCurrent = null;
       setState(() {
         current = index;
         OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(tracks[index]);
@@ -522,13 +431,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
   }
 
   Future<void> _togglePlayback() async {
-    if (onlineCurrent != null) {
-      try {
-        if (playing) { await player.pause(); } else { await player.resume(); }
-        OursMusicPlayback.isPlaying.value = player.state == PlayerState.playing;
-      } catch (error) { _notice(error.toString()); }
-      return;
-    }
     if (selected == null) {
       if (tracks.isNotEmpty) await _play(0);
       return;
@@ -572,28 +474,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
     tracks[index]['favorite'] = !(tracks[index]['favorite'] == true);
     setState(() {});
     await _persist();
-  }
-
-  Future<void> _toggleOnlineFavorite(Map<String, dynamic> track) async {
-    final id = track['id']?.toString() ?? '';
-    if (id.isEmpty) return;
-    if (!onlineFavoriteIds.add(id)) onlineFavoriteIds.remove(id);
-    setState(() {});
-    await _persist();
-  }
-
-  List<Map<String, dynamic>> get _visibleOnlineTracks {
-    final query = search.text.trim().toLowerCase();
-    return onlineTracks.where((track) {
-      final artist = (track['artist_name'] ?? '').toString().trim();
-      if (view == 'favorites' && !onlineFavoriteIds.contains(track['id']?.toString())) return false;
-      if (activeArtist != null && artist != activeArtist) return false;
-      if (query.isNotEmpty) {
-        final searchable = [track['name'], track['artist_name'], track['album_name']].join(' ').toLowerCase();
-        if (!searchable.contains(query)) return false;
-      }
-      return true;
-    }).toList();
   }
 
   Future<void> _createPlaylist() async {
@@ -685,6 +565,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
       track['artist'] = artist.text.trim();
       track['album'] = album.text.trim();
       track['genre'] = genre.text.trim().isEmpty ? 'غير مصنف' : genre.text.trim();
+      if (index == current) OursMusicPlayback.currentTrack.value = Map<String, dynamic>.from(track);
       setState(() {});
       await _persist();
     }
@@ -745,16 +626,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
     }).toList();
   }
 
-  void _scheduleJamendoSearch(String value) {
-    _jamendoDebounce?.cancel();
-    setState(() {});
-    if (value.trim().isEmpty) {
-      _loadJamendo();
-      return;
-    }
-    _jamendoDebounce = Timer(const Duration(milliseconds: 450), () => _loadJamendo(query: value));
-  }
-
   void _notice(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -765,7 +636,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
   @override
   void dispose() {
     search.dispose();
-    _jamendoDebounce?.cancel();
     super.dispose();
   }
 
@@ -816,7 +686,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
                       style: const TextStyle(color: _ml, fontSize: 12, height: 1.5)),
                     const SizedBox(height: 13),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      _statChip(Icons.library_music_outlined, '${tracks.length} ${t('مقطع', 'tracks')}'),
                       _statChip(Icons.favorite_rounded, '${tracks.where((e) => e['favorite'] == true).length} ${t('مفضلة', 'favorites')}'),
                       _statChip(Icons.queue_music_rounded, '${playlists.length} ${t('قائمة', 'playlists')}'),
                     ]),
@@ -849,18 +718,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
                     _filterChip('all', t('كل المقاطع', 'All tracks'), Icons.library_music_outlined),
                     const SizedBox(width: 8),
                     _filterChip('favorites', t('المفضلة', 'Favorites'), Icons.favorite_border_rounded),
-                    for (final artist in onlineTracks.map((e) => (e['artist_name'] ?? '').toString().trim()).where((e) => e.isNotEmpty).toSet()) ...[
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        avatar: const Icon(Icons.person_rounded, color: _mg, size: 16),
-                        label: Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        selected: activeArtist == artist,
-                        onSelected: (_) => setState(() { activeArtist = activeArtist == artist ? null : artist; activePlaylist = null; view = 'all'; }),
-                        selectedColor: _mg.withValues(alpha: .2), backgroundColor: _mp,
-                        side: BorderSide(color: activeArtist == artist ? _mg : Colors.transparent),
-                        labelStyle: const TextStyle(color: Colors.white, fontSize: 11),
-                      ),
-                    ],
                     for (final playlist in playlists) ...[
                       const SizedBox(width: 8),
                       ActionChip(
@@ -871,7 +728,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
                         labelStyle: const TextStyle(color: Colors.white, fontSize: 11),
                         onPressed: () => setState(() {
                           activePlaylist = activePlaylist == playlist['id'].toString() ? null : playlist['id'].toString();
-                          activeArtist = null;
                           view = 'all';
                         }),
                       ),
@@ -885,7 +741,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
                 child: TextField(
                   controller: search,
-                  onChanged: _scheduleJamendoSearch,
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search_rounded),
                     hintText: t('ابحث بالاسم أو الفنان أو الألبوم', 'Search title, artist or album'),
@@ -899,134 +755,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Icon(Icons.library_music_rounded, color: _mg, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(t('كل المقاطع', 'ALL TRACKS'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: .8))),
-                    if (onlineLoading) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _mg)),
-                    Text('${_visibleOnlineTracks.length}', style: const TextStyle(color: _ml, fontSize: 10)),
-                  ]),
-                  if (_jamendoClientId.isEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('خدمة الموسيقى غير مهيأة في هذا البناء.', 'Music discovery is not configured in this build.'), style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
-                  else if (onlineError != null)
-                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(onlineError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)))
-                  else if (onlineTracks.isEmpty && !onlineLoading)
-                    Padding(padding: const EdgeInsets.only(top: 10), child: Text(t('ما لقينا مقاطع. جرّب كلمة بحث ثانية.', 'No tracks found. Try another search.'), style: const TextStyle(color: _ml, fontSize: 10))),
-                  if (_visibleOnlineTracks.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _visibleOnlineTracks.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 9,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: .69,
-                      ),
-                      itemBuilder: (context, index) {
-                        final track = _visibleOnlineTracks[index];
-                        final image = track['image']?.toString() ?? '';
-                        final isCurrent = onlineCurrent?['id']?.toString() == track['id']?.toString();
-                        return Material(
-                          color: _mp.withValues(alpha: .86),
-                          borderRadius: BorderRadius.circular(15),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: busy ? null : () => _playOnline(track),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              Expanded(
-                                child: Stack(fit: StackFit.expand, children: [
-                                  image.startsWith('http')
-                                    ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)))
-                                    : Container(color: const Color(0xFF382D4D), child: const Icon(Icons.music_note_rounded, color: _mg, size: 35)),
-                                  PositionedDirectional(
-                                    start: 7, top: 7,
-                                    child: Material(
-                                      color: Colors.black.withValues(alpha: .48),
-                                      shape: const CircleBorder(),
-                                      child: IconButton(
-                                        constraints: const BoxConstraints.tightFor(width: 31, height: 31),
-                                        padding: EdgeInsets.zero,
-                                        onPressed: () => _toggleOnlineFavorite(track),
-                                        icon: Icon(onlineFavoriteIds.contains(track['id']?.toString()) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                          color: onlineFavoriteIds.contains(track['id']?.toString()) ? const Color(0xFFFF829F) : Colors.white, size: 17),
-                                      ),
-                                    ),
-                                  ),
-                                  PositionedDirectional(
-                                    end: 7, bottom: 7,
-                                    child: Container(
-                                      width: 32, height: 32,
-                                      decoration: const BoxDecoration(color: _mg, shape: BoxShape.circle),
-                                      child: Icon(isCurrent && playing ? Icons.equalizer_rounded : Icons.play_arrow_rounded, color: _mn, size: 22),
-                                    ),
-                                  ),
-                                ]),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(7, 7, 7, 8),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(track['name']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.2)),
-                                  const SizedBox(height: 3),
-                                  Text(track['artist_name']?.toString() ?? t('فنان غير معروف', 'Unknown artist'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: _ml, fontSize: 9)),
-                                ]),
-                              ),
-                            ]),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    if (activeArtist == null) ...[
-                      Text(t('قوائم الفنانين', 'ARTIST COLLECTIONS'), style: const TextStyle(color: _mg, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                      const SizedBox(height: 7),
-                    ],
-                    ...(() {
-                      final grouped = <String, List<Map<String, dynamic>>>{};
-                      for (final item in onlineTracks) {
-                        final raw = (item['artist_name'] ?? '').toString().trim();
-                        final name = raw.isEmpty ? t('فنان غير معروف', 'Unknown artist') : raw;
-                        grouped.putIfAbsent(name, () => []).add(item);
-                      }
-                      return grouped.entries.where((artist) => activeArtist == null || artist.key == activeArtist).map((artist) => Container(
-                        margin: const EdgeInsets.only(bottom: 7),
-                        decoration: BoxDecoration(color: _mp.withValues(alpha: .72), borderRadius: BorderRadius.circular(15)),
-                        child: Theme(
-                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                          child: ExpansionTile(
-                            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                            childrenPadding: const EdgeInsets.fromLTRB(9, 0, 9, 9),
-                            leading: const Icon(Icons.album_rounded, color: _mg),
-                            title: Text(artist.key, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-                            subtitle: Text('${artist.value.length} ${t('مقاطع', 'tracks')}', style: const TextStyle(color: _ml, fontSize: 9)),
-                            iconColor: _mg,
-                            collapsedIconColor: _ml,
-                            children: [
-                              for (final track in artist.value)
-                                ListTile(
-                                  dense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 5),
-                                  leading: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: (track['image']?.toString().isNotEmpty ?? false)
-                                      ? Image.network(track['image'].toString(), width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, color: _mg))
-                                      : const SizedBox(width: 40, height: 40, child: Icon(Icons.music_note, color: _mg)),
-                                  ),
-                                  title: Text(track['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                                  subtitle: Text(t('من Jamendo', 'From Jamendo'), style: const TextStyle(color: _ml, fontSize: 9)),
-                                  trailing: IconButton(onPressed: busy ? null : () => _playOnline(track), icon: const Icon(Icons.play_circle_fill_rounded, color: _mg, size: 27)),
-                                ),
-                            ],
-                          ),
-                        ),
-                      )).toList();
-                    })(),
-                  ],
-                ]),
+                child: Text(t('كل المقاطع', 'ALL TRACKS'), style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: .8)),
               ),
             ),
             if (loading)
@@ -1110,25 +839,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
                   },
                 ),
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: _mp.withValues(alpha: .55),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _mg.withValues(alpha: .16)),
-                  ),
-                  child: Text(
-                    t('المقاطع المتاحة عبر Jamendo تخضع لترخيص كل فنان على حدة. تُعرض بيانات الفنان والترخيص احترامًا لحقوق أصحاب الأعمال.', 'Tracks provided through Jamendo are subject to each artist’s individual license. Artist and license information is provided to respect creators’ rights.'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: _ml, fontSize: 9, height: 1.5),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -1148,7 +858,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
     padding: const EdgeInsetsDirectional.only(end: 8),
     child: ChoiceChip(
       selected: view == value && activePlaylist == null,
-      onSelected: (_) => setState(() { view = value; activePlaylist = null; activeArtist = null; }),
+      onSelected: (_) => setState(() { view = value; activePlaylist = null; }),
       avatar: Icon(icon, size: 16, color: _mg),
       label: Text(label),
       selectedColor: _mg.withValues(alpha: .2),
@@ -1159,9 +869,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
   );
 
   Widget _nowPlayingCard(int maxDuration, int currentPosition) {
-    final activeTrack = onlineCurrent ?? selected;
-    final activeArtist = onlineCurrent?['artist_name']?.toString() ??
-        selected?['artist']?.toString() ?? '';
+    final activeTrack = selected;
+    final artistName = selected?['artist']?.toString() ?? '';
     final hasActiveTrack = activeTrack != null;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1176,19 +885,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
             borderRadius: BorderRadius.circular(16),
             child: SizedBox(
               width: 62, height: 62,
-              child: (activeTrack?['image'] ?? activeTrack?['album_image'] ?? activeTrack?['cover'])?.toString().startsWith('http') == true
-                ? Image.network(
-                    (activeTrack?['image'] ?? activeTrack?['album_image'] ?? activeTrack?['cover']).toString(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8B6BB3), Color(0xFF2F6374)])),
-                      child: const Icon(Icons.album_rounded, color: Colors.white, size: 38),
-                    ),
-                  )
-                : Container(
-                    decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8B6BB3), Color(0xFF2F6374)])),
-                    child: const Icon(Icons.album_rounded, color: Colors.white, size: 38),
-                  ),
+              child: activeTrack == null ? const Icon(Icons.album_rounded, color: Colors.white, size: 38) : _trackCoverWidget(activeTrack, 62, 16, _mg),
             ),
           ),
           const SizedBox(width: 12),
@@ -1196,7 +893,7 @@ class _OursMusicPageState extends State<OursMusicPage> {
             Text(t('يعمل الآن', 'NOW PLAYING'), style: const TextStyle(color: _mg, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
             const SizedBox(height: 4),
             _OursMarqueeText(activeTrack?['name']?.toString() ?? t('اختر مقطعًا من مكتبتك', 'Choose a track from your library'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            Text(activeArtist.isNotEmpty ? activeArtist : (onlineCurrent != null ? 'Jamendo' : t('OURS PLAYER', 'OURS PLAYER')),
+            Text(artistName.isNotEmpty ? artistName : t('OURS PLAYER', 'OURS PLAYER'),
               style: const TextStyle(color: _ml, fontSize: 10)),
           ])),
           IconButton(onPressed: selected == null ? null : () => _toggleFavorite(current),
