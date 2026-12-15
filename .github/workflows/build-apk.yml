@@ -121,11 +121,12 @@ jobs:
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           text = manifest.read_text()
           if 'OURS_SHARED_MEDIA_FILTER' not in text:
-              activity = re.search(r'<activity\\b(?:(?!</activity>).)*</activity>', text, re.S)
+              activity = re.search(r'<activity\b(?:(?!</activity>).)*</activity>', text, re.S)
               if not activity:
                   raise SystemExit('Main Flutter activity not found in generated manifest')
               block = activity.group(0)
               filters = '''
+                  <!-- OURS_SHARED_MEDIA_FILTER -->
                   <intent-filter>
                       <action android:name="android.intent.action.SEND" />
                       <category android:name="android.intent.category.DEFAULT" />
@@ -137,7 +138,7 @@ jobs:
                       <data android:mimeType="video/*" />
                   </intent-filter>
               '''
-              block = block.replace('</activity>', filters + '\\n</activity>')
+              block = block.replace('</activity>', filters + '\n</activity>')
               text = text[:activity.start()] + block + text[activity.end():]
               manifest.write_text(text)
           print('OURS can now receive shared video URLs and video attachments from Android apps.')
