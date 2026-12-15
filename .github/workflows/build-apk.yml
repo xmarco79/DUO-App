@@ -96,13 +96,8 @@ jobs:
                   val shared = when (intent.action) {
                       Intent.ACTION_SEND -> {
                           val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-                          val stream = if (android.os.Build.VERSION.SDK_INT >= 33) {
-                              intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                          } else {
-                              @Suppress("DEPRECATION")
-                              intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                          }
-                          text?.let { Regex("https?://[^\\\\s]+", RegexOption.IGNORE_CASE).find(it)?.value } ?: stream?.toString()
+                          val stream = intent.extras?.get(Intent.EXTRA_STREAM) as? Uri
+                          text?.let { Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE).find(it)?.value } ?: stream?.toString()
                       }
                       else -> null
                   }?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
