@@ -578,8 +578,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
       throw Exception('Commons returned HTTP ' + response.statusCode.toString());
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    final query = decoded is Map ? decoded['query'] : null;
-    final pages = query is Map ? query['pages'] : null;
+    final queryData = decoded is Map ? decoded['query'] : null;
+    final pages = queryData is Map ? queryData['pages'] : null;
     if (pages is! Map) return [];
     final results = <Map<String, dynamic>>[];
     for (final rawPage in pages.values) {
