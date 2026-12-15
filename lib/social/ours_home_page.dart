@@ -2268,6 +2268,7 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
       ]),
     );
   }
+}
 
 class _ReportView extends StatefulWidget{const _ReportView();@override State<_ReportView> createState()=>_ReportState();}
 class _ReportState extends State<_ReportView>{
