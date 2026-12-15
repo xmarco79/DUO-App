@@ -1056,6 +1056,7 @@ class _WatchState extends State<_WatchView> {
   VideoPlayerController? player;
   WebViewController? webController;
   bool webViewMode = false;
+  bool youtubeWebMode = false;
   Timer? syncTimer;
   String? loadedSource, playerError;
   bool playerLoading = false;
@@ -1110,7 +1111,7 @@ class _WatchState extends State<_WatchView> {
         OursIncomingWatchMedia.pending.value = incoming;
         return;
       }
-      final match = RegExp(r'https?://[^\\s]+').firstMatch(incoming.trim());
+      final match = RegExp(r'https?://[^\s]+').firstMatch(incoming.trim());
       final raw = match?.group(0) ?? incoming.trim();
       final uri = Uri.tryParse(raw);
       if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
@@ -1169,6 +1170,7 @@ class _WatchState extends State<_WatchView> {
         loadedSource = null;
         webController = null;
         webViewMode = false;
+        youtubeWebMode = false;
         final old = player;
         player = null;
         if (old != null) await old.dispose();
@@ -1185,6 +1187,22 @@ class _WatchState extends State<_WatchView> {
     final path = uri.path.toLowerCase();
     return path.endsWith('.mp4') || path.endsWith('.m3u8') || path.endsWith('.webm');
   }
+  String _youtubePlayerHtml(String videoId) => '''
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>html,body,#player{margin:0;width:100%;height:100%;background:#10101C;overflow:hidden}</style></head>
+<body><div id="player"></div><script>
+var oursPlayer;
+function onYouTubeIframeAPIReady(){
+  oursPlayer = new YT.Player('player', {
+    width:'100%', height:'100%', videoId:'$videoId',
+    playerVars:{playsinline:1, enablejsapi:1, rel:0},
+    events:{onReady:function(){window.oursPlayer=oursPlayer;window.oursPlayerReady=true;}}
+  });
+}
+</script><script src="https://www.youtube.com/iframe_api"></script></body></html>
+''';
+
   Uri _resolveWatchUri(Uri uri) {
     final host = uri.host.toLowerCase();
     final segments = uri.pathSegments;
@@ -1265,11 +1283,18 @@ class _WatchState extends State<_WatchView> {
       ));
       webController = controller;
       webViewMode = true;
+      youtubeWebMode = false;
       loadedSource = sourceKey;
       playerError = null;
       if (mounted) setState(() => playerLoading = true);
       try {
-        await controller.loadRequest(_resolveWatchUri(uri));
+        final resolvedUri = _resolveWatchUri(uri);
+        youtubeWebMode = uri.host.toLowerCase() == 'youtu.be' || uri.host.toLowerCase().endsWith('youtube.com');
+        if (youtubeWebMode && resolvedUri.pathSegments.length >= 2) {
+          await controller.loadHtmlString(_youtubePlayerHtml(resolvedUri.pathSegments.last), baseUrl: 'https://www.youtube.com');
+        } else {
+          await controller.loadRequest(resolvedUri);
+        }
         if (mounted) setState(() => playerLoading = false);
         await _applyRemoteState(current);
       } catch (_) {
@@ -1281,6 +1306,7 @@ class _WatchState extends State<_WatchView> {
       return;
     }
     webViewMode = false;
+    youtubeWebMode = false;
     webController = null;
     if (loadedSource == sourceKey && player?.value.isInitialized == true) {
       await _applyRemoteState(current);
@@ -1317,9 +1343,13 @@ class _WatchState extends State<_WatchView> {
       final seconds = target.inMilliseconds / 1000.0;
       final shouldPlay = current['is_playing'] == true;
       try {
-        await webController!.runJavaScript(
-          "(() => { const v = document.querySelector('video'); if (v) { if (Math.abs(v.currentTime - $seconds) > 1.8) v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
-        );
+        if (youtubeWebMode) {
+          await webController!.runJavaScript("if(window.oursPlayerReady && window.oursPlayer){ if(Math.abs(window.oursPlayer.getCurrentTime()-$seconds)>1.8) window.oursPlayer.seekTo($seconds,true); if($shouldPlay) window.oursPlayer.playVideo(); else window.oursPlayer.pauseVideo(); }");
+        } else {
+          await webController!.runJavaScript(
+            "(() => { const v = document.querySelector('video'); if (v) { if (Math.abs(v.currentTime - $seconds) > 1.8) v.currentTime = $seconds; if ($shouldPlay) { v.play(); } else { v.pause(); } } })();",
+          );
+        }
       } catch (_) {}
       return;
     }
@@ -1343,7 +1373,9 @@ class _WatchState extends State<_WatchView> {
     if (webViewMode && webController != null) {
       try {
         final raw = await webController!.runJavaScriptReturningResult(
-          "(document.querySelector('video')?.currentTime ?? 0)",
+          youtubeWebMode
+              ? "(window.oursPlayerReady && window.oursPlayer ? window.oursPlayer.getCurrentTime() : 0)"
+              : "(document.querySelector('video')?.currentTime ?? 0)",
         );
         final seconds = double.tryParse(raw.toString().replaceAll('"', '')) ?? 0;
         await db.from('ours_watch_sessions').update({
@@ -1370,7 +1402,9 @@ class _WatchState extends State<_WatchView> {
       final seconds = deltaMs / 1000.0;
       try {
         final raw = await webController!.runJavaScriptReturningResult(
-          "(() => { const v = document.querySelector('video'); if (!v) return -1; v.currentTime = Math.max(0, v.currentTime + $seconds); return Math.round(v.currentTime * 1000); })()",
+          youtubeWebMode
+              ? "(() => { if(!window.oursPlayerReady || !window.oursPlayer) return -1; const t=Math.max(0,window.oursPlayer.getCurrentTime()+$seconds); window.oursPlayer.seekTo(t,true); return Math.round(t*1000); })()"
+              : "(() => { const v = document.querySelector('video'); if (!v) return -1; v.currentTime = Math.max(0, v.currentTime + $seconds); return Math.round(v.currentTime * 1000); })()",
         );
         final positionMs = int.tryParse(raw.toString().replaceAll('"', '')) ?? -1;
         if (positionMs >= 0) await _updateSession(positionMs: positionMs);
@@ -1493,6 +1527,7 @@ class _WatchState extends State<_WatchView> {
           loadedSource = null;
           webController = null;
           webViewMode = false;
+          youtubeWebMode = false;
           if (old != null) await old.dispose();
         } else {
           await _applyRemoteState(Map<String, dynamic>.from(updated));
