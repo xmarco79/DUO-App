@@ -815,6 +815,53 @@ class _OursMusicPageState extends State<OursMusicPage> {
     controller.dispose();
   }
 
+  Future<void> _showTrackRights(int index) async {
+    final track = tracks[index];
+    final fields = <List<String>>[
+      [t('الفنان / صاحب الحقوق', 'Artist / rights holder'), track['rightsHolder']?.toString() ?? track['artist']?.toString() ?? ''],
+      [t('الملحن', 'Composer'), track['composer']?.toString() ?? ''],
+      [t('الناشر', 'Publisher'), track['publisher']?.toString() ?? ''],
+      [t('الترخيص', 'License'), track['licenseName']?.toString() ?? ''],
+      [t('المصدر', 'Source'), track['source']?.toString() ?? ''],
+      [t('رابط الترخيص', 'License URL'), track['licenseUrl']?.toString() ?? ''],
+      [t('صفحة المصدر', 'Source page'), track['sourceUrl']?.toString() ?? ''],
+      [t('نص النسبة', 'Attribution'), track['attribution']?.toString() ?? ''],
+    ].where((field) => field[1].trim().isNotEmpty).toList();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _mp,
+        title: Text(t('حقوق المقطع ومصدره', 'Track rights and source'),
+          style: const TextStyle(color: _mg, fontWeight: FontWeight.w800)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final field in fields) ...[
+                  Text(field[0], style: const TextStyle(color: _ml, fontSize: 10)),
+                  const SizedBox(height: 3),
+                  SelectableText(field[1], style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  const SizedBox(height: 10),
+                ],
+                if (track['licenseStatus'] != 'verified_open_license')
+                  Text(t('هذا المقطع مستورد من جهازك؛ تحقق من حقوق استخدامه بشكل مستقل.',
+                    'This track was imported from your device; verify its usage rights separately.'),
+                    style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t('إغلاق', 'Close'))),
+        ],
+      ),
+    );
+  }
+
   Future<void> _editTrack(int index) async {
     final track = tracks[index];
     final name = TextEditingController(text: track['name']?.toString() ?? '');
@@ -1235,13 +1282,12 @@ class _OursMusicPageState extends State<OursMusicPage> {
                       child: ListTile(
                         onTap: () => _play(trackIndex),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                        leading: Container(
-                          width: 46, height: 46,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: active ? const [Color(0xFF9B79C9), Color(0xFF315B72)] : const [Color(0xFF4C3B67), Color(0xFF20394B)]),
-                            borderRadius: BorderRadius.circular(13),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: SizedBox(
+                            width: 46, height: 46,
+                            child: _trackCoverWidget(track, 46, 13, _mg),
                           ),
-                          child: Icon(active && playing ? Icons.equalizer_rounded : Icons.music_note_rounded, color: _mg),
                         ),
                         title: _OursMarqueeText(track['name']?.toString() ?? '', style: TextStyle(color: active ? _mg : Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                         subtitle: Text([
@@ -1260,11 +1306,13 @@ class _OursMusicPageState extends State<OursMusicPage> {
                             color: _mp,
                             onSelected: (value) {
                               if (value == 'edit') _editTrack(trackIndex);
+                              if (value == 'rights') _showTrackRights(trackIndex);
                               if (value == 'playlist') _addToPlaylist(trackIndex);
                               if (value == 'remove') _removeTrack(trackIndex);
                             },
                             itemBuilder: (_) => [
                               PopupMenuItem(value: 'edit', child: Text(t('تعديل التفاصيل', 'Edit details'))),
+                              if (track['licenseStatus'] == 'verified_open_license') PopupMenuItem(value: 'rights', child: Text(t('حقوق المقطع والمصدر', 'Track rights and source'))),
                               PopupMenuItem(value: 'playlist', child: Text(t('إضافة إلى قائمة', 'Add to playlist'))),
                               PopupMenuItem(value: 'remove', child: Text(t('إزالة من المكتبة', 'Remove from library'))),
                             ],
