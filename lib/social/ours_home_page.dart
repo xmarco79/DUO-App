@@ -14,9 +14,9 @@ import 'ours_music_page.dart';
 import 'ours_watch_chat_panel.dart';
 import 'ours_studio_page.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import '../notifications/ours_navyotifications.dart';
+import '../notifications/ours_notifications.dart';
 
-const _p=Color(0xFF29213D), _l=Color(0xFFB9A2D5), _g=Color(0xFFD9BC86), _gold=_g, _navyavy=Color(0xFF10101C), _lavender=_l;
+const _p=Color(0xFF29213D), _l=Color(0xFFB9A2D5), _g=Color(0xFFD9BC86), _gold=_g, _navy=Color(0xFF10101C), _lavender=_l;
 String _t(BuildContext c,String a,String e)=>Localizations.localeOf(c).languageCode=='ar'?a:e;
 
 class OursIncomingWatchMedia {
@@ -42,7 +42,7 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
     if(mounted){
      setState((){
       spaceId=data['space_id']?.toString();conversationId=data['conversation_id']?.toString();
-      partnerId=data['partner_id']?.toString();partnerName=data['partner_navyame']?.toString();
+      partnerId=data['partner_id']?.toString();partnerName=data['partner_name']?.toString();
       partnerAlias=data['partner_alias']?.toString();partnerAvatarUrl=data['partner_avatar_url']?.toString();
       loading=false;
      });
@@ -59,8 +59,8 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
    final others=members.where((row)=>row['user_id'].toString()!=me).toList();
    if(others.isNotEmpty){
     foundPartner=others.first['user_id'].toString();
-    final profile=await db.from('duo_profiles').select('username,display_navyame,avatar_path').eq('user_id',foundPartner).maybeSingle().timeout(const Duration(seconds:7));
-    final display=profile?['display_navyame']?.toString().trim()??'';
+    final profile=await db.from('duo_profiles').select('username,display_name,avatar_path').eq('user_id',foundPartner).maybeSingle().timeout(const Duration(seconds:7));
+    final display=profile?['display_name']?.toString().trim()??'';
     foundName=display.isNotEmpty?display:(profile?['username']?.toString()??'zoi');
     final avatar=profile?['avatar_path']?.toString();
     if(avatar!=null&&avatar.isNotEmpty){try{foundAvatar=db.storage.from('ours-avatars').getPublicUrl(avatar);}catch(_){}}
@@ -69,7 +69,7 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
   final prefs=await SharedPreferences.getInstance();
   final alias=foundPartner==null?null:prefs.getString('ours_partner_alias_${me}_$foundPartner');
   if(mounted)setState(() { spaceId=m['space_id'].toString(); conversationId=foundConversation; partnerId=foundPartner; partnerName=foundName; partnerAlias=alias; partnerAvatarUrl=foundAvatar; loading=false; });
-  try{await prefs.setString(_homeCacheKey,jsonEncode({'space_id':spaceId,'conversation_id':conversationId,'partner_id':partnerId,'partner_navyame':partnerName,'partner_alias':partnerAlias,'partner_avatar_url':partnerAvatarUrl}));}catch(_){}
+  try{await prefs.setString(_homeCacheKey,jsonEncode({'space_id':spaceId,'conversation_id':conversationId,'partner_id':partnerId,'partner_name':partnerName,'partner_alias':partnerAlias,'partner_avatar_url':partnerAvatarUrl}));}catch(_){}
   if(foundConversation!=null){await _refreshUnread();_listenUnread();}
   _startPresence();
  }catch(e){if(mounted){if(restored){setState(()=>loading=false);}else{setState(() { error=e.toString(); loading=false; });}}}}
@@ -125,7 +125,7 @@ class _OursSocialHomePageState extends State<OursSocialHomePage> with WidgetsBin
  }
  @override Widget build(BuildContext context){
   final labels=[_t(context,'مساحتنا','Space'),_t(context,'مرسمنا','Studio'),_t(context,'المشاهدة','Watch'),_t(context,'موسيقانا','Music'),_t(context,'التقرير','Report')];
-  final icons=[Icons.forum_outlined,Icons.brush_outlined,Icons.live_tv_outlined,Icons.music_navyote_outlined,Icons.insights_outlined];
+  final icons=[Icons.forum_outlined,Icons.brush_outlined,Icons.live_tv_outlined,Icons.music_note_outlined,Icons.insights_outlined];
   return Scaffold(appBar:AppBar(title:const Text('OURS',style:TextStyle(color:_g,letterSpacing:5)),leadingWidth:56,leading:Center(child:Container(width:36,height:36,margin:const EdgeInsetsDirectional.only(start:9),decoration:BoxDecoration(color:_l.withValues(alpha:.24),borderRadius:BorderRadius.circular(14),border:Border.all(color:_l.withValues(alpha:.55)),boxShadow:[BoxShadow(color:_l.withValues(alpha:.12),blurRadius:10,offset:const Offset(0,3))]),child:IconButton(constraints:const BoxConstraints.tightFor(width:36,height:36),tooltip:_t(context,'الإعدادات','Settings'),padding:EdgeInsets.zero,onPressed:widget.onProfileTap,icon:const Icon(Icons.settings_rounded,color:_g,size:17)))),actions:[if(spaceId!=null) Container(width:36,height:36,margin:const EdgeInsetsDirectional.only(end:9),decoration:BoxDecoration(color:_l.withValues(alpha:.24),borderRadius:BorderRadius.circular(14),border:Border.all(color:_l.withValues(alpha:.55)),boxShadow:[BoxShadow(color:_l.withValues(alpha:.12),blurRadius:10,offset:const Offset(0,3))]),child:OursNotificationBell(spaceId:spaceId,onOpenMessage:_openChat,iconColor:_g))]),
    body:loading?const Center(child:CircularProgressIndicator(color:_g)):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(_t(context,'تعذر تجهيز مساحتنا','Could not load space')),Text(error!,style:const TextStyle(color:_l)),TextButton(onPressed:()=>setState(() { loading=true; error=null; _load(); }),child:Text(_t(context,'إعادة المحاولة','Retry')))])):
    IndexedStack(index:tab,children:[
@@ -153,7 +153,7 @@ class _SpaceView extends StatelessWidget{
      const SizedBox(height:3),Text('@$username',style:const TextStyle(color:_l,fontSize:12)),
      const SizedBox(height:8),Text(_t(c,'مساحتكما الخاصة','Your private space'),style:const TextStyle(color:_g,fontSize:11,letterSpacing:.3))
     ])),
-    Column(children:[IconButton(tooltip:_t(c,'تخصيص الاسم عندك فقط','Set your private nickname'),onPressed:onEditAlias,icon:const Icon(Icons.edit_rounded,color:_g)),Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:_t(c,'فتح المحادثة','Open chat'),onPressed:onChat,icon:const Icon(Icons.chat_bubble_outline_rounded,color:_l)),if(unreadMessages>0)Positioned(top:0,right:0,child:Container(constraints:const BoxConstraints(minWidth:18,minHeight:18),padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),decoration:BoxDecoration(color:const Color(0xFFE65C70),borderRadius:BorderRadius.circular(12),border:Border.all(color:_navyavy,width:1.5)),child:Text(unreadMessages>99?'99+':unreadMessages.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900))))])])
+    Column(children:[IconButton(tooltip:_t(c,'تخصيص الاسم عندك فقط','Set your private nickname'),onPressed:onEditAlias,icon:const Icon(Icons.edit_rounded,color:_g)),Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:_t(c,'فتح المحادثة','Open chat'),onPressed:onChat,icon:const Icon(Icons.chat_bubble_outline_rounded,color:_l)),if(unreadMessages>0)Positioned(top:0,right:0,child:Container(constraints:const BoxConstraints(minWidth:18,minHeight:18),padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),decoration:BoxDecoration(color:const Color(0xFFE65C70),borderRadius:BorderRadius.circular(12),border:Border.all(color:_navy,width:1.5)),child:Text(unreadMessages>99?'99+':unreadMessages.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900))))])])
    ])
   )),
   const SizedBox(height:24),Text(_t(c,'مساحاتك','YOUR SPACES'),style:const TextStyle(color:_g,fontSize:12,fontWeight:FontWeight.w800,letterSpacing:1.5)),
@@ -253,7 +253,7 @@ class _StudioState extends State<_StudioView> {
     } catch (_) {}
   }
 
-  String _navyewStudioId() {
+  String _newStudioId() {
     final random = math.Random.secure();
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 15) | 64;
@@ -389,7 +389,7 @@ class _StudioState extends State<_StudioView> {
     }
   }
 
-  Offset _navyormalized(Offset point) {
+  Offset _normalized(Offset point) {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return point;
     return Offset(
       (point.dx / canvasSize.width).clamp(0.0, 1.0).toDouble(),
@@ -423,7 +423,7 @@ class _StudioState extends State<_StudioView> {
       return;
     }
     final row = <String, dynamic>{
-      'id': _navyewStudioId(),
+      'id': _newStudioId(),
       'space_id': widget.spaceId,
       'owner_id': db.auth.currentUser!.id,
       'scope': scope,
@@ -482,7 +482,7 @@ class _StudioState extends State<_StudioView> {
     final stroke = redoStack.removeLast();
     try {
       final row = <String, dynamic>{
-        'id': _navyewStudioId(),
+        'id': _newStudioId(),
         'space_id': widget.spaceId,
         'owner_id': db.auth.currentUser!.id,
         'scope': scope,
@@ -718,7 +718,7 @@ class _StudioState extends State<_StudioView> {
           onPressed: () { setState(() => studioOpened = true); _load(); },
           icon: const Icon(Icons.draw_rounded),
           label: Text(_t(context, 'افتح المرسم وابدأ الإبداع', 'Open studio and start creating')),
-          style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _navyavy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17))),
+          style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _navy, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17))),
         )),
         const SizedBox(height: 9),
         OutlinedButton.icon(
@@ -746,7 +746,7 @@ class _StudioState extends State<_StudioView> {
     child: Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: selected ? _gold.withValues(alpha: .10) : _navyavy.withValues(alpha: .55),
+        color: selected ? _gold.withValues(alpha: .10) : _navy.withValues(alpha: .55),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: selected ? _gold.withValues(alpha: .65) : _lavender.withValues(alpha: .13)),
       ),
@@ -908,11 +908,11 @@ class _StudioState extends State<_StudioView> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onPanStart: (details) {
-                              final p=_navyormalized(details.localPosition);
+                              final p=_normalized(details.localPosition);
                               setState((){gestureStart=p;points=[p];});
                             },
                             onPanUpdate: (details) {
-                              final p=_navyormalized(details.localPosition);
+                              final p=_normalized(details.localPosition);
                               setState((){
                                 if(['line','rectangle','circle'].contains(toolMode)&&gestureStart!=null){points=_shapePoints(gestureStart!,p);}
                                 else{points.add(p);}
@@ -1789,7 +1789,7 @@ function onYouTubeIframeAPIReady(){
                 labelText: _t(context, 'اسم الأنمي أو الحلقة', 'Anime or episode title'),
                 prefixIcon: const Icon(Icons.movie_creation_outlined, color: _g),
                 filled: true,
-                fillColor: _navyavy.withValues(alpha: .72),
+                fillColor: _navy.withValues(alpha: .72),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
               ),
@@ -1803,7 +1803,7 @@ function onYouTubeIframeAPIReady(){
                 labelText: _t(context, 'رابط الحلقة أو مشغل AnimeEmbed', 'Episode or AnimeEmbed player URL'),
                 prefixIcon: const Icon(Icons.link_rounded, color: _g),
                 filled: true,
-                fillColor: _navyavy.withValues(alpha: .72),
+                fillColor: _navy.withValues(alpha: .72),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
               ),
@@ -1874,7 +1874,7 @@ function onYouTubeIframeAPIReady(){
                   const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator(color: _g)))
                 else if (playerError != null)
                   AspectRatio(aspectRatio: 16 / 9, child: Container(
-                    color: _navyavy,
+                    color: _navy,
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.movie_filter_outlined, color: _g, size: 35),
@@ -1954,7 +1954,7 @@ function onYouTubeIframeAPIReady(){
               const SizedBox(width: 12),
               SizedBox(width: 54, height: 54, child: FilledButton(
                 onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
-                style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _n, padding: EdgeInsets.zero, shape: const CircleBorder()),
                 child: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 29),
               )),
               const SizedBox(width: 12),
@@ -2253,7 +2253,7 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
                   const SizedBox(width: 12),
                   SizedBox(width: 50, height: 50, child: FilledButton(
                     onPressed: _toggleFullscreenPlayback,
-                    style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navyavy, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                    style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy, padding: EdgeInsets.zero, shape: const CircleBorder()),
                     child: Icon((web != null ? _webPlaying : (video?.value.isPlaying ?? false)) ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 27),
                   )),
                   const SizedBox(width: 12),
@@ -2284,8 +2284,8 @@ class _ReportState extends State<_ReportView>{
     final cached=Map<String,dynamic>.from(jsonDecode(raw) as Map);
     if(mounted)setState((){
      data=cached['data']==null?null:Map<String,dynamic>.from(cached['data'] as Map);
-     firstName=(cached['first_navyame']??'naif').toString();
-     secondName=(cached['second_navyame']??'zoi').toString();
+     firstName=(cached['first_name']??'naif').toString();
+     secondName=(cached['second_name']??'zoi').toString();
      loading=false;
     });
     restored=data!=null;
@@ -2297,42 +2297,42 @@ class _ReportState extends State<_ReportView>{
   }
   try{
    final report=await db.rpc('generate_ours_weekly_report').timeout(const Duration(seconds:8));
-   final profiles=await db.from('duo_profiles').select('user_id,display_navyame,username').timeout(const Duration(seconds:8));
+   final profiles=await db.from('duo_profiles').select('user_id,display_name,username').timeout(const Duration(seconds:8));
    final profileRows=List<Map<String,dynamic>>.from(profiles);
    final idA='b771a6d1-3180-4f50-b81c-66924665151a',idB='01d9c50a-98fe-4998-ae79-c48fd5ac3fd3';
-   String label(String id,String fallback){final row=profileRows.where((r)=>r['user_id'].toString()==id);if(row.isEmpty)return fallback;final x=row.first;final display=(x['display_navyame']??'').toString().trim();final username=(x['username']??'').toString().trim();return display.isNotEmpty?display:username.isNotEmpty?'@$username':fallback;}
+   String label(String id,String fallback){final row=profileRows.where((r)=>r['user_id'].toString()==id);if(row.isEmpty)return fallback;final x=row.first;final display=(x['display_name']??'').toString().trim();final username=(x['username']??'').toString().trim();return display.isNotEmpty?display:username.isNotEmpty?'@$username':fallback;}
    final nextData=Map<String,dynamic>.from(report as Map),nextFirst=label(idA,'naif'),nextSecond=label(idB,'zoi');
    if(mounted)setState(()=>data=nextData);
    if(mounted)setState(()=>firstName=nextFirst);
    if(mounted)setState(()=>secondName=nextSecond);
    final cachePrefs=await SharedPreferences.getInstance();
-   await cachePrefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_navyame':nextFirst,'second_navyame':nextSecond}));
+   await cachePrefs.setString(_reportCacheKey,jsonEncode({'data':nextData,'first_name':nextFirst,'second_name':nextSecond}));
    if(mounted)setState(()=>error=null);
   }catch(_){if(mounted)setState(()=>error=restored?null:'report-load');}
   finally{if(mounted)setState(()=>loading=false);}
  }
  Future<void> _refresh()async{if(!mounted)return;setState(()=>loading=true);error=null;await _load();}
- int _navyumber(Map<String,dynamic> stats,String key)=>(stats[key] as num?)?.toInt()??0;
+ int _number(Map<String,dynamic> stats,String key)=>(stats[key] as num?)?.toInt()??0;
  Widget _card(BuildContext c,String name,Map<String,dynamic> stats,Color accent,IconData symbol){
   final labels={'messages':_t(c,'الرسائل','Messages'),'media':_t(c,'الوسائط','Media'),'drawings':_t(c,'الرسومات','Drawings'),'watch_sessions':_t(c,'جلسات المشاهدة','Watch sessions')};
   return Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_p.withValues(alpha:.8),borderRadius:BorderRadius.circular(23),border:Border.all(color:accent.withValues(alpha:.25)),boxShadow:[BoxShadow(color:accent.withValues(alpha:.07),blurRadius:18,spreadRadius:1)]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:accent.withValues(alpha:.16),borderRadius:BorderRadius.circular(14)),child:Icon(symbol,color:accent)),const SizedBox(width:10),Expanded(child:Text(name,style:TextStyle(color:accent,fontSize:17,fontWeight:FontWeight.w800))),Text(_t(c,'هذا الأسبوع','Weekly'),style:TextStyle(color:accent.withValues(alpha:.7),fontSize:10))]),
    const SizedBox(height:13),
-   Wrap(spacing:8,runSpacing:8,children:labels.entries.map((entry)=>Container(width:MediaQuery.of(c).size.width*.36,padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:accent.withValues(alpha:.08),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value,style:TextStyle(color:accent.withValues(alpha:.85),fontSize:11)),const SizedBox(height:5),Text(_navyumber(stats,entry.key).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:22))]))).toList())
+   Wrap(spacing:8,runSpacing:8,children:labels.entries.map((entry)=>Container(width:MediaQuery.of(c).size.width*.36,padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),decoration:BoxDecoration(color:accent.withValues(alpha:.08),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value,style:TextStyle(color:accent.withValues(alpha:.85),fontSize:11)),const SizedBox(height:5),Text(_number(stats,entry.key).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:22))]))).toList())
   ]));
  }
  @override Widget build(BuildContext c){
   if(loading)return const Center(child:CircularProgressIndicator(color:_g));
   if(error!=null)return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined,color:_g,size:36),const SizedBox(height:10),Text(_t(c,'تعذر تحميل تقرير OURS. تحقق من اتصالك ثم أعد المحاولة.','Could not load OURS report. Check your connection and retry.'),style:const TextStyle(color:_l),textAlign:TextAlign.center),TextButton.icon(onPressed:_refresh,icon:const Icon(Icons.refresh),label:Text(_t(c,'إعادة المحاولة','Retry')))])));
   final n=Map<String,dynamic>.from(data?['naif'] as Map? ?? {}),z=Map<String,dynamic>.from(data?['zoi'] as Map? ?? {}),s=Map<String,dynamic>.from(data?['shared'] as Map? ?? {});
-  final total=_navyumber(s,'messages')>0?_navyumber(s,'messages'):_navyumber(n,'messages')+_navyumber(z,'messages');
+  final total=_number(s,'messages')>0?_number(s,'messages'):_number(n,'messages')+_number(z,'messages');
   return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,28),children:[
    Container(padding:const EdgeInsets.all(21),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF6543A3),Color(0xFF2D2450),Color(0xFF173B4B)]),borderRadius:BorderRadius.circular(26),border:Border.all(color:_g.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[const Icon(Icons.auto_awesome_rounded,color:_g,size:28),const Spacer(),IconButton(onPressed:_refresh,tooltip:_t(c,'تحديث','Refresh'),icon:const Icon(Icons.refresh,color:Colors.white))]),
     Text(_t(c,'تقرير OURS','OURS weekly report'),style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900)),
     const SizedBox(height:5),Text(_t(c,'أسبوع مليء بالتفاصيل الصغيرة التي صنعت عالمكما.','A week of small moments that made your universe.'),style:const TextStyle(color:Colors.white70,height:1.5)),
     if(data?['week_start']!=null)Padding(padding:const EdgeInsets.only(top:12),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.10),borderRadius:BorderRadius.circular(20)),child:Text(data!['week_start'].toString()+' — '+data!['week_end'].toString(),style:const TextStyle(color:Colors.white,fontSize:11)))),
-    const SizedBox(height:16),Row(children:[Expanded(child:_ReportStat(value:total,label:_t(c,'إجمالي الرسائل','Total messages'),accent:_g)),Expanded(child:_ReportStat(value:_navyumber(s,'media'),label:_t(c,'الوسائط','Media'),accent:const Color(0xFF80E8FF))),Expanded(child:_ReportStat(value:_navyumber(s,'drawings'),label:_t(c,'الرسومات','Drawings'),accent:const Color(0xFFFFC2DE)))]),
+    const SizedBox(height:16),Row(children:[Expanded(child:_ReportStat(value:total,label:_t(c,'إجمالي الرسائل','Total messages'),accent:_g)),Expanded(child:_ReportStat(value:_number(s,'media'),label:_t(c,'الوسائط','Media'),accent:const Color(0xFF80E8FF))),Expanded(child:_ReportStat(value:_number(s,'drawings'),label:_t(c,'الرسومات','Drawings'),accent:const Color(0xFFFFC2DE)))]),
    ])),
    const SizedBox(height:16),_card(c,firstName,n,const Color(0xFF80E8FF),Icons.person_rounded),_card(c,secondName,z,const Color(0xFFFFC2DE),Icons.person_rounded),_card(c,_t(c,'نشاطكما المشترك','Shared activity'),s,_g,Icons.favorite_rounded),
    Text(_t(c,'يتجدد التقرير عند فتح الصفحة أو تحديثها. الأرقام مستمدة من نشاط الأسبوع المسجل.','The report refreshes when opened or refreshed. Numbers come from recorded weekly activity.'),textAlign:TextAlign.center,style:const TextStyle(color:_l,fontSize:11,height:1.5))
