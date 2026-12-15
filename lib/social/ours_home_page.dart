@@ -206,8 +206,6 @@ class _StudioState extends State<_StudioView> {
   @override
   void initState() {
     super.initState();
-    OursIncomingWatchMedia.pending.addListener(_onIncomingSharedMedia);
-    _onIncomingSharedMedia();
     _load();
     _studioOutboxTimer = Timer.periodic(const Duration(seconds: 15), (_) => _syncStudioOutbox());
     channel = db
@@ -1086,6 +1084,8 @@ class _WatchState extends State<_WatchView> {
   @override
   void initState() {
     super.initState();
+    OursIncomingWatchMedia.pending.addListener(_onIncomingSharedMedia);
+    _onIncomingSharedMedia();
     _load();
     syncTimer = Timer.periodic(const Duration(seconds: 4), (_) => _syncPlaybackPosition());
     channel = db
