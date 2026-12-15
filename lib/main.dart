@@ -146,6 +146,19 @@ Future<void> main() async {
   await OursAppSettings.load();
   await OursOfflineService.initialize();
 
+  const incomingMediaChannel = MethodChannel('ours/incoming_media');
+  incomingMediaChannel.setMethodCallHandler((call) async {
+    if (call.method == 'onSharedMedia' && call.arguments is String) {
+      OursIncomingWatchMedia.pending.value = call.arguments as String;
+    }
+  });
+  try {
+    final initialSharedMedia = await incomingMediaChannel.invokeMethod<String>('getInitialSharedMedia');
+    if (initialSharedMedia != null && initialSharedMedia.isNotEmpty) {
+      OursIncomingWatchMedia.pending.value = initialSharedMedia;
+    }
+  } catch (_) {}
+
   await Supabase.initialize(
     url: 'https://sthlcrgwpzqhxtpevqwg.supabase.co',
     publishableKey: 'sb_publishable_xUgF7Wh8fE4wMpuZSrROwA_DNdPJKGM',
