@@ -1658,234 +1658,341 @@ function onYouTubeIframeAPIReady(){
     );
   }
 
+  Widget _watchPill(IconData icon, String label, {Color color = _g}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: .22)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: color, size: 13),
+        const SizedBox(width: 6),
+        Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+      ]),
+    );
+  }
+
+  Widget _watchSurface({required Widget child, EdgeInsets padding = const EdgeInsets.all(16)}) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: _p.withValues(alpha: .88),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _l.withValues(alpha: .12)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 22, offset: const Offset(0, 9))],
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = session;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final activeTitle = current?['title']?.toString() ?? '';
+    final position = animeEmbedMode
+        ? _animeEmbedPositionMs
+        : player?.value.isInitialized == true
+            ? player!.value.position.inMilliseconds
+            : _positionMs;
+    final sourceLabel = animeEmbedMode
+        ? 'AnimeEmbed'
+        : webViewMode
+            ? _t(context, 'مشغل ويب مضمّن', 'Embedded web player')
+            : _t(context, 'مشغل OURS', 'OURS player');
+
     return ListView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(19, 20, 19, 18),
+          padding: const EdgeInsets.fromLTRB(19, 20, 19, 19),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF49365F), Color(0xFF211B31), Color(0xFF12121F)],
+              colors: [Color(0xFF51406D), Color(0xFF29213D), Color(0xFF10101C)],
             ),
-            borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: _g.withValues(alpha: .28)),
-            boxShadow: [BoxShadow(color: _g.withValues(alpha: .07), blurRadius: 22, offset: const Offset(0, 8))],
+            borderRadius: BorderRadius.circular(27),
+            border: Border.all(color: _g.withValues(alpha: .30)),
+            boxShadow: [BoxShadow(color: _g.withValues(alpha: .08), blurRadius: 28, offset: const Offset(0, 10))],
           ),
-          child: Row(children: [
-            Container(
-              width: 54, height: 54,
-              decoration: BoxDecoration(
-                color: _g.withValues(alpha: .13),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _g.withValues(alpha: .3)),
-              ),
-              child: const Icon(Icons.live_tv_rounded, color: _g, size: 27),
+          child: Stack(children: [
+            PositionedDirectional(
+              end: -8, top: -15,
+              child: Icon(Icons.movie_filter_rounded, size: 104, color: Colors.white.withValues(alpha: .035)),
             ),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_t(context, 'مشاهدة معًا', 'Watch together'),
-                style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 5),
-              Text(_t(context, 'مساحة تجمعكما لمشاهدة رابط واحد ومزامنة التشغيل',
-                  'A shared space to watch one link in sync'),
-                style: const TextStyle(color: _l, fontSize: 11, height: 1.5)),
-            ])),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  width: 48, height: 48,
+                  decoration: BoxDecoration(
+                    color: _g.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _g.withValues(alpha: .28)),
+                  ),
+                  child: const Icon(Icons.duo_rounded, color: _g, size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_t(context, 'مشاهدة معًا', 'Watch together'),
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -.3)),
+                  const SizedBox(height: 3),
+                  Text(_t(context, 'حلقتكما، في نفس اللحظة.', 'Your episode. The same moment.'),
+                    style: const TextStyle(color: _l, fontSize: 11, fontWeight: FontWeight.w500)),
+                ])),
+                _watchPill(Icons.wifi_rounded, _t(context, 'مساحة خاصة', 'Private room')),
+              ]),
+              const SizedBox(height: 18),
+              Text(_t(context,
+                'كل شيء يتزامن بينكما؛ التشغيل والإيقاف والتقديم، مع محادثة حية بجانب التجربة.',
+                'Keep playback, pauses, seeking and conversation together in one shared experience.'),
+                style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.7)),
+              const SizedBox(height: 15),
+              Row(children: [
+                _watchPill(Icons.sync_rounded, _t(context, 'مزامنة مباشرة', 'Live sync')),
+                const SizedBox(width: 7),
+                _watchPill(Icons.chat_bubble_outline_rounded, _t(context, 'محادثة مدمجة', 'Built-in chat'), color: _l),
+                const SizedBox(width: 7),
+                _watchPill(Icons.lock_outline_rounded, _t(context, 'بينكما فقط', 'Just you two'), color: _l),
+              ]),
+            ]),
           ]),
         ),
+        const SizedBox(height: 17),
         if (current == null) ...[
-          const SizedBox(height: 16),
-          TextField(
-            controller: title,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: _t(context, 'اسم المشاهدة', 'Watch title'),
-              prefixIcon: const Icon(Icons.movie_creation_outlined, color: _g),
+          _watchSurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.add_to_queue_rounded, color: _g, size: 21),
+              const SizedBox(width: 9),
+              Expanded(child: Text(_t(context, 'ابدأ جلسة جديدة', 'Start a new session'),
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
+              _watchPill(Icons.circle, _t(context, 'جاهز', 'Ready'), color: _l),
+            ]),
+            const SizedBox(height: 7),
+            Text(_t(context, 'أضف عنوان الحلقة ورابط مشغل متوافق، وسنجهّز مساحة المشاهدة لكما.',
+              'Add an episode title and a compatible player link. We’ll prepare your shared room.'),
+              style: const TextStyle(color: _l, fontSize: 11, height: 1.6)),
+            const SizedBox(height: 18),
+            TextField(
+              controller: title,
+              textInputAction: TextInputAction.next,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: InputDecoration(
+                labelText: _t(context, 'اسم الأنمي أو الحلقة', 'Anime or episode title'),
+                prefixIcon: const Icon(Icons.movie_creation_outlined, color: _g),
+                filled: true,
+                fillColor: _n.withValues(alpha: .72),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: url,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: _t(context, 'رابط الفيديو أو المنصة', 'Video or platform URL'),
-              prefixIcon: const Icon(Icons.link_rounded, color: _g),
+            const SizedBox(height: 11),
+            TextField(
+              controller: url,
+              keyboardType: TextInputType.url,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                labelText: _t(context, 'رابط الحلقة أو مشغل AnimeEmbed', 'Episode or AnimeEmbed player URL'),
+                prefixIcon: const Icon(Icons.link_rounded, color: _g),
+                filled: true,
+                fillColor: _n.withValues(alpha: .72),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: _p.withValues(alpha: .72),
-              borderRadius: BorderRadius.circular(19),
-              border: Border.all(color: _g.withValues(alpha: .16)),
-            ),
-            child: SizedBox(
+            const SizedBox(height: 15),
+            SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: busy ? null : _start,
-                icon: const Icon(Icons.play_circle_fill_rounded, size: 21),
-                label: Text(_t(context, 'إنشاء جلسة مشاهدة', 'Create watch session')),
+                icon: busy
+                    ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _n))
+                    : const Icon(Icons.play_arrow_rounded, size: 22),
+                label: Text(_t(context, 'إنشاء مساحة المشاهدة', 'Create watch room')),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  backgroundColor: _g, foregroundColor: _n,
+                  minimumSize: const Size.fromHeight(53),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(_t(context, 'أضف رابط فيديو أو منصة تدعم المشاهدة داخل التطبيق',
-              'Paste a video or platform link supported by the in-app player'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _l.withValues(alpha: .78), fontSize: 10, height: 1.5)),
-          if (busy) const Padding(
-            padding: EdgeInsets.only(top: 14),
-            child: LinearProgressIndicator(color: _g),
-          ),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline_rounded, color: _l.withValues(alpha: .7), size: 15),
+              const SizedBox(width: 7),
+              Expanded(child: Text(_t(context,
+                'تأكد من أن الرابط يسمح بالتضمين وأن لديك حق الوصول إلى المحتوى.',
+                'Make sure the source allows embedding and that you have access to the content.'),
+                style: TextStyle(color: _l.withValues(alpha: .75), fontSize: 10, height: 1.5))),
+            ]),
+          ])),
+          const SizedBox(height: 15),
+          _watchSurface(padding: const EdgeInsets.all(15), child: Row(children: [
+            const Icon(Icons.auto_awesome_rounded, color: _g, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_t(context, 'تجربة مشتركة مصممة لشخصين فقط، مع بقاء التحكم بيدكما.',
+              'A private two-person experience, with playback control shared between you.'),
+              style: const TextStyle(color: _l, fontSize: 11, height: 1.5))),
+          ])),
         ] else ...[
-          const SizedBox(height: 16),
-          Card(
-            color: _p,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    current['title'].toString(),
-                    style: const TextStyle(color: _g, fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _t(context, 'جلسة نشطة للحسابين', 'Shared session is active'),
-                    style: const TextStyle(color: _l),
-                  ),
-                  const SizedBox(height: 18),
-                  if (playerLoading)
-                    const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator(color: _g)))
-                  else if (playerError != null)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(16)),
-                      child: Column(children: [
-                        const Icon(Icons.video_library_outlined, color: _g, size: 38),
-                        const SizedBox(height: 10),
-                        Text(playerError!, textAlign: TextAlign.center, style: const TextStyle(color: _l, height: 1.5)),
-                      ]),
-                    )
-                  else if (webViewMode && webController != null)
-                    Stack(alignment: Alignment.bottomRight, children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 9,
-                          child: fullscreenOpen
-                              ? const ColoredBox(color: Colors.black)
-                              : WebViewWidget(controller: webController!),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: IconButton.filled(
-                          onPressed: _openFullscreen,
-                          tooltip: _t(context, 'ملء الشاشة', 'Fullscreen'),
-                          icon: const Icon(Icons.fullscreen_rounded),
-                        ),
-                      ),
-                    ])
-                  else if (player?.value.isInitialized == true)
-                    Stack(alignment: Alignment.bottomRight, children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Column(children: [
-                          AspectRatio(aspectRatio: player!.value.aspectRatio, child: fullscreenOpen ? const ColoredBox(color: Colors.black) : VideoPlayer(player!)),
-                        ValueListenableBuilder<VideoPlayerValue>(
-                          valueListenable: player!,
-                          builder: (context, value, _) {
-                            final duration = value.duration.inMilliseconds;
-                            if (duration <= 0) return const LinearProgressIndicator(minHeight: 3, color: _g);
-                            final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
-                            return Slider(
-                              min: 0,
-                              max: duration.toDouble(),
-                              value: position,
-                              activeColor: _g,
-                              inactiveColor: Colors.white24,
-                              onChanged: (next) => player!.seekTo(Duration(milliseconds: next.round())),
-                              onChangeEnd: (next) => _updateSession(positionMs: next.round()),
-                            );
-                          },
-                        ),
-                        ]),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: IconButton.filled(
-                          onPressed: _openFullscreen,
-                          tooltip: _t(context, 'ملء الشاشة', 'Fullscreen'),
-                          icon: const Icon(Icons.fullscreen_rounded),
-                        ),
-                      ),
-                    ])
-                  else
-                    const AspectRatio(aspectRatio: 16 / 9, child: Center(child: Icon(Icons.play_circle_outline, color: _g, size: 56))),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        tooltip: _t(context, 'رجوع 10 ثوانٍ', 'Back 10 seconds'),
-                        onPressed: busy ? null : () => _seekBy(-10000),
-                        icon: const Icon(Icons.replay_10, color: _g, size: 32),
-                      ),
-                      IconButton.filled(
-                        tooltip: _isPlaying ? _t(context, 'إيقاف مؤقت', 'Pause') : _t(context, 'تشغيل', 'Play'),
-                        onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
-                        icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
-                      ),
-                      IconButton(
-                        tooltip: _t(context, 'تقديم 10 ثوانٍ', 'Forward 10 seconds'),
-                        onPressed: busy ? null : () => _seekBy(10000),
-                        icon: const Icon(Icons.forward_10, color: _g, size: 32),
-                      ),
-                    ],
-                  ),
-                  Center(child: Text(
-                    _formatPosition(player?.value.isInitialized == true ? player!.value.position.inMilliseconds : _positionMs),
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
-                  )),
-                  const SizedBox(height: 8),
-                  OursWatchChatPanel(
-                    sessionId: current['id'].toString(),
-                    spaceId: widget.spaceId,
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: busy ? null : () => _updateSession(status: 'ended', isPlaying: false),
-                      icon: const Icon(Icons.stop_circle_outlined),
-                      label: Text(_t(context, 'إنهاء الجلسة', 'End session')),
+          _watchSurface(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(activeTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+              _watchPill(Icons.fiber_manual_record_rounded, _t(context, 'مباشر', 'LIVE'), color: const Color(0xFF82D9AE)),
+            ]),
+            const SizedBox(height: 11),
+            Row(children: [
+              _watchPill(Icons.people_alt_rounded, _t(context, 'naif + zoi', 'naif + zoi'), color: _l),
+              const SizedBox(width: 7),
+              _watchPill(Icons.sync_rounded, _t(context, 'جلسة متزامنة', 'Synced session')),
+              const Spacer(),
+              Text(sourceLabel, style: TextStyle(color: _l.withValues(alpha: .78), fontSize: 9, fontWeight: FontWeight.w600)),
+            ]),
+          ])),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(23),
+              border: Border.all(color: _g.withValues(alpha: .23)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              Stack(alignment: Alignment.bottomRight, children: [
+                if (playerLoading)
+                  const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator(color: _g)))
+                else if (playerError != null)
+                  AspectRatio(aspectRatio: 16 / 9, child: Container(
+                    color: _n,
+                    padding: const EdgeInsets.all(20),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Icon(Icons.movie_filter_outlined, color: _g, size: 35),
+                      const SizedBox(height: 10),
+                      Text(playerError!, textAlign: TextAlign.center, style: const TextStyle(color: _l, fontSize: 11, height: 1.5)),
+                      const SizedBox(height: 8),
+                      TextButton.icon(onPressed: () => _ensurePlayer(Map<String, dynamic>.from(current)),
+                        icon: const Icon(Icons.refresh_rounded), label: Text(_t(context, 'إعادة المحاولة', 'Try again'))),
+                    ]),
+                  ))
+                else if (webViewMode && webController != null)
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: fullscreenOpen ? const ColoredBox(color: Colors.black) : WebViewWidget(controller: webController!),
+                  )
+                else if (player?.value.isInitialized == true)
+                  AspectRatio(
+                    aspectRatio: player!.value.aspectRatio,
+                    child: fullscreenOpen ? const ColoredBox(color: Colors.black) : VideoPlayer(player!),
+                  )
+                else
+                  const AspectRatio(aspectRatio: 16 / 9, child: Center(child: Icon(Icons.play_circle_outline_rounded, color: _g, size: 58))),
+                if (!playerLoading && playerError == null)
+                  PositionedDirectional(top: 12, start: 12, child: _watchPill(Icons.circle, _t(context, 'بث نشط', 'LIVE PLAYER'), color: const Color(0xFF82D9AE))),
+                if (!playerLoading && playerError == null)
+                  PositionedDirectional(bottom: 10, end: 10, child: Material(
+                    color: Colors.black.withValues(alpha: .62),
+                    borderRadius: BorderRadius.circular(13),
+                    child: IconButton(
+                      onPressed: _openFullscreen,
+                      tooltip: _t(context, 'ملء الشاشة', 'Fullscreen'),
+                      icon: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 24),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                  )),
+              ]),
+              if (player?.value.isInitialized == true && !webViewMode)
+                ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: player!,
+                  builder: (context, value, _) {
+                    final duration = value.duration.inMilliseconds;
+                    if (duration <= 0) return const LinearProgressIndicator(minHeight: 2, color: _g);
+                    final pos = value.position.inMilliseconds.clamp(0, duration).toDouble();
+                    return SliderTheme(
+                      data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), overlayShape: const RoundSliderOverlayShape(overlayRadius: 12)),
+                      child: Slider(
+                        min: 0, max: duration.toDouble(), value: pos,
+                        activeColor: _g, inactiveColor: Colors.white24,
+                        onChanged: (next) => player!.seekTo(Duration(milliseconds: next.round())),
+                        onChangeEnd: (next) => _updateSession(positionMs: next.round()),
+                      ),
+                    );
+                  },
+                )
+              else
+                const SizedBox(height: 3),
+            ]),
           ),
-          Text(
-            _t(
-              context,
-              'تُشغّل روابط الفيديو المباشرة بمشغل OURS. وروابط AnimeEmbed المدعومة تُعرض بمشغل أنمي مضمّن مع مزامنة أوامر التشغيل والتقديم. بقية الروابط تُفتح داخل المتصفح المدمج حسب دعم المصدر.',
-              'Direct video streams use the OURS player. Supported AnimeEmbed links use an embedded anime player with synchronized playback and seeking. Other links open in the in-app browser according to source support.',
+          const SizedBox(height: 12),
+          _watchSurface(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Column(children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_t(context, 'تحكم المشاهدة', 'Playback controls'),
+                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(_t(context, 'كل تغيير ينتقل للطرف الآخر تلقائيًا', 'Changes sync to the other viewer'),
+                  style: const TextStyle(color: _l, fontSize: 9)),
+              ])),
+              _watchPill(Icons.sync_rounded, _t(context, 'متصل', 'SYNCED'), color: const Color(0xFF82D9AE)),
+            ]),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(
+                tooltip: _t(context, 'رجوع 10 ثوانٍ', 'Back 10 seconds'),
+                onPressed: busy ? null : () => _seekBy(-10000),
+                icon: const Icon(Icons.replay_10_rounded, color: _g, size: 30),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(width: 54, height: 54, child: FilledButton(
+                onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
+                style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _n, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                child: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 29),
+              )),
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: _t(context, 'تقديم 10 ثوانٍ', 'Forward 10 seconds'),
+                onPressed: busy ? null : () => _seekBy(10000),
+                icon: const Icon(Icons.forward_10_rounded, color: _g, size: 30),
+              ),
+            ]),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.timelapse_rounded, color: _l, size: 14),
+              const SizedBox(width: 6),
+              Text(_formatPosition(position), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()])),
+              const SizedBox(width: 9),
+              Text(_isPlaying ? _t(context, 'قيد التشغيل', 'Playing') : _t(context, 'متوقف مؤقتًا', 'Paused'),
+                style: TextStyle(color: _isPlaying ? const Color(0xFF82D9AE) : _l, fontSize: 10, fontWeight: FontWeight.w700)),
+            ]),
+          ])),
+          const SizedBox(height: 12),
+          OursWatchChatPanel(
+            sessionId: current['id'].toString(),
+            spaceId: widget.spaceId,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: busy ? null : () => _updateSession(status: 'ended', isPlaying: false),
+            icon: const Icon(Icons.stop_circle_outlined, size: 18),
+            label: Text(_t(context, 'إنهاء جلسة المشاهدة', 'End watch session')),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFE7A6A6),
+              side: BorderSide(color: const Color(0xFFE7A6A6).withValues(alpha: .30)),
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
             ),
-            style: const TextStyle(color: _l, fontSize: 11, height: 1.6),
           ),
         ],
+        const SizedBox(height: 12),
+        Center(child: Text(
+          _t(context,
+            'تجربة OURS الخاصة للمشاهدة المتزامنة بينكما.',
+            'A private OURS space for synchronized watching.'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _l.withValues(alpha: .68), fontSize: 10, height: 1.5),
+        )),
       ],
     );
   }
