@@ -64,21 +64,19 @@ jobs:
           class MainActivity : FlutterActivity() {
               private var mediaChannel: MethodChannel? = null
               private var pendingSharedMedia: String? = null
+              private var dartReady = false
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
                   mediaChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ours/incoming_media")
                   mediaChannel?.setMethodCallHandler { call, result ->
                       if (call.method == "getInitialSharedMedia") {
+                          dartReady = true
                           result.success(pendingSharedMedia)
                           pendingSharedMedia = null
                       } else {
                           result.notImplemented()
                       }
-                  }
-                  pendingSharedMedia?.let {
-                      mediaChannel?.invokeMethod("onSharedMedia", it)
-                      pendingSharedMedia = null
                   }
               }
 
@@ -104,12 +102,12 @@ jobs:
                               @Suppress("DEPRECATION")
                               intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
                           }
-                          text?.takeIf { it.isNotBlank() } ?: stream?.toString()
+                          text?.let { Regex("https?://[^\\\\s]+", RegexOption.IGNORE_CASE).find(it)?.value } ?: stream?.toString()
                       }
                       else -> null
                   }?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                   if (shared != null) {
-                      if (mediaChannel != null) mediaChannel?.invokeMethod("onSharedMedia", shared)
+                      if (dartReady && mediaChannel != null) mediaChannel?.invokeMethod("onSharedMedia", shared)
                       else pendingSharedMedia = shared
                   }
               }
