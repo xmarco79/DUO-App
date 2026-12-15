@@ -1571,10 +1571,13 @@ function onYouTubeIframeAPIReady(){
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => _OursWatchFullscreen(
             title: session?['title']?.toString() ?? '',
+            sessionId: session?['id']?.toString() ?? '',
+            spaceId: widget.spaceId,
             webController: webController,
             initialIsPlaying: _isPlaying,
             onPlaybackChanged: (playing) => _updateSession(isPlaying: playing),
             onSeekEnd: (positionMs) => _updateSession(positionMs: positionMs),
+            onSeekBy: (deltaMs) => _seekBy(deltaMs),
           ),
         ));
       } finally {
@@ -1589,10 +1592,13 @@ function onYouTubeIframeAPIReady(){
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => _OursWatchFullscreen(
           title: session?['title']?.toString() ?? '',
+          sessionId: session?['id']?.toString() ?? '',
+          spaceId: widget.spaceId,
           videoController: controller,
           initialIsPlaying: _isPlaying,
           onPlaybackChanged: (playing) => _updateSession(isPlaying: playing),
           onSeekEnd: (positionMs) => _updateSession(positionMs: positionMs),
+          onSeekBy: (deltaMs) => _seekBy(deltaMs),
         ),
       ));
     } finally {
@@ -2012,18 +2018,24 @@ function onYouTubeIframeAPIReady(){
 
 class _OursWatchFullscreen extends StatefulWidget {
   final String title;
+  final String sessionId;
+  final String spaceId;
   final VideoPlayerController? videoController;
   final WebViewController? webController;
   final bool initialIsPlaying;
   final Future<void> Function(bool playing)? onPlaybackChanged;
   final Future<void> Function(int positionMs)? onSeekEnd;
+  final Future<void> Function(int deltaMs)? onSeekBy;
   const _OursWatchFullscreen({
     required this.title,
+    required this.sessionId,
+    required this.spaceId,
     this.videoController,
     this.webController,
     this.initialIsPlaying = false,
     this.onPlaybackChanged,
     this.onSeekEnd,
+    this.onSeekBy,
   });
 
   @override
@@ -2055,105 +2067,192 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
     super.dispose();
   }
 
+  Future<void> _openWatchChat() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF10101C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .72,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: OursWatchChatPanel(sessionId: widget.sessionId, spaceId: widget.spaceId),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _glassButton({required IconData icon, required VoidCallback onPressed, String? tooltip}) {
+    return Material(
+      color: Colors.white.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(14),
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: tooltip,
+        icon: Icon(icon, color: Colors.white, size: 22),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final video = widget.videoController;
     final web = widget.webController;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (video != null)
-            Center(
-              child: ValueListenableBuilder<VideoPlayerValue>(
-                valueListenable: video,
-                builder: (context, value, _) {
-                  if (!value.isInitialized) {
-                    return const CircularProgressIndicator(color: _g);
-                  }
-                  return AspectRatio(
-                    aspectRatio: value.aspectRatio,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        VideoPlayer(video),
-                        Center(
-                          child: IconButton.filled(
-                            iconSize: 48,
-                            onPressed: () {
-                              final next = !value.isPlaying;
-                              if (widget.onPlaybackChanged != null) {
-                                unawaited(widget.onPlaybackChanged!(next));
-                              } else {
-                                unawaited(next ? video.play() : video.pause());
-                              }
-                            },
-                            icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      body: Stack(fit: StackFit.expand, children: [
+        if (video != null)
+          Center(
+            child: ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: video,
+              builder: (context, value, _) {
+                if (!value.isInitialized) return const CircularProgressIndicator(color: _g);
+                return AspectRatio(
+                  aspectRatio: value.aspectRatio,
+                  child: Stack(fit: StackFit.expand, children: [
+                    VideoPlayer(video),
+                    Center(
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: value.isPlaying ? .0 : 1,
+                        child: IgnorePointer(
+                          ignoring: value.isPlaying,
+                          child: Container(
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .35), shape: BoxShape.circle),
+                            child: IconButton(
+                              iconSize: 52,
+                              onPressed: () {
+                                final next = !value.isPlaying;
+                                if (widget.onPlaybackChanged != null) {
+                                  unawaited(widget.onPlaybackChanged!(next));
+                                } else {
+                                  unawaited(next ? video.play() : video.pause());
+                                }
+                              },
+                              icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
+                            ),
                           ),
                         ),
-                        Positioned(
-                          left: 12, right: 12, bottom: 2,
-                          child: ValueListenableBuilder<VideoPlayerValue>(
-                            valueListenable: video,
-                            builder: (context, current, _) {
-                              final duration = current.duration.inMilliseconds;
-                              if (duration <= 0) return const LinearProgressIndicator(color: _g);
-                              final position = current.position.inMilliseconds.clamp(0, duration).toDouble();
-                              return Slider(
-                                min: 0,
-                                max: duration.toDouble(),
-                                value: position,
-                                activeColor: _g,
-                                inactiveColor: Colors.white38,
-                                onChanged: (next) => video.seekTo(Duration(milliseconds: next.round())),
-                                onChangeEnd: (next) => widget.onSeekEnd?.call(next.round()),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
-            )
-          else if (web != null)
-            Positioned.fill(child: WebViewWidget(controller: web))
-          else
-            const Center(child: Icon(Icons.video_library_outlined, color: _g, size: 52)),
+                    Positioned(
+                      left: 18, right: 18, bottom: 3,
+                      child: ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: video,
+                        builder: (context, current, _) {
+                          final duration = current.duration.inMilliseconds;
+                          if (duration <= 0) return const LinearProgressIndicator(color: _g);
+                          final position = current.position.inMilliseconds.clamp(0, duration).toDouble();
+                          return SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                            ),
+                            child: Slider(
+                              min: 0, max: duration.toDouble(), value: position,
+                              activeColor: _g, inactiveColor: Colors.white38,
+                              onChanged: (next) => video.seekTo(Duration(milliseconds: next.round())),
+                              onChangeEnd: (next) => widget.onSeekEnd?.call(next.round()),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          )
+        else if (web != null)
+          Positioned.fill(child: WebViewWidget(controller: web))
+        else
+          const Center(child: Icon(Icons.video_library_outlined, color: _g, size: 52)),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 10,
+          left: 14, right: 14,
+          child: Row(children: [
+            _glassButton(
+              icon: Icons.close_rounded,
+              tooltip: _t(context, 'إغلاق ملء الشاشة', 'Exit fullscreen'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .42), borderRadius: BorderRadius.circular(15)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(_t(context, 'مشاهدة متزامنة عبر OURS', 'Synchronized with OURS'),
+                  style: TextStyle(color: _g.withValues(alpha: .95), fontSize: 9, fontWeight: FontWeight.w700)),
+              ]),
+            )),
+            const SizedBox(width: 9),
+            _glassButton(
+              icon: Icons.forum_rounded,
+              tooltip: _t(context, 'محادثة المشاهدة', 'Watch chat'),
+              onPressed: _openWatchChat,
+            ),
+          ]),
+        ),
+        if (web != null)
           Positioned(
-            top: MediaQuery.of(context).padding.top + 10,
-            left: 12,
-            right: 12,
-            child: Row(children: [
-              IconButton.filledTonal(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
-                tooltip: _t(context, 'إغلاق ملء الشاشة', 'Exit fullscreen'),
+            left: 14, right: 14, bottom: MediaQuery.of(context).padding.bottom + 14,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [const Color(0xFF29213D).withValues(alpha: .94), const Color(0xFF10101C).withValues(alpha: .96)]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: _g.withValues(alpha: .24)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 20, offset: const Offset(0, 7))],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (web != null)
-                IconButton.filledTonal(
-                  onPressed: _toggleWebPlayback,
-                  icon: Icon(_webPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                  tooltip: _t(context, 'تشغيل أو إيقاف', 'Play or pause'),
-                ),
-            ]),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  const Icon(Icons.sync_rounded, color: _g, size: 15),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(_t(context, 'التحكم متزامن بينكما', 'Playback is synced between you'),
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0xFF82D9AE).withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
+                    child: Text(_t(context, 'متصل', 'SYNCED'), style: const TextStyle(color: Color(0xFF82D9AE), fontSize: 9, fontWeight: FontWeight.w900)),
+                  ),
+                ]),
+                const SizedBox(height: 9),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  IconButton(
+                    onPressed: () => widget.onSeekBy?.call(-10000),
+                    icon: const Icon(Icons.replay_10_rounded, color: _g, size: 29),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 50, height: 50, child: FilledButton(
+                    onPressed: _toggleWebPlayback,
+                    style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                    child: Icon(_webPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 27),
+                  )),
+                  const SizedBox(width: 12),
+                  IconButton(
+                    onPressed: () => widget.onSeekBy?.call(10000),
+                    icon: const Icon(Icons.forward_10_rounded, color: _g, size: 29),
+                  ),
+                ]),
+              ]),
+            ),
           ),
-        ],
-      ),
+      ]),
     );
   }
-}
 
 class _ReportView extends StatefulWidget{const _ReportView();@override State<_ReportView> createState()=>_ReportState();}
 class _ReportState extends State<_ReportView>{
