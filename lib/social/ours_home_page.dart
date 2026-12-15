@@ -19,6 +19,10 @@ import '../notifications/ours_notifications.dart';
 const _p=Color(0xFF29213D), _l=Color(0xFFB9A2D5), _g=Color(0xFFD9BC86), _gold=_g, _navy=Color(0xFF10101C), _lavender=_l;
 String _t(BuildContext c,String a,String e)=>Localizations.localeOf(c).languageCode=='ar'?a:e;
 
+class OursIncomingWatchMedia {
+  static final ValueNotifier<String?> pending = ValueNotifier<String?>(null);
+}
+
 class OursSocialHomePage extends StatefulWidget {
  final VoidCallback onProfileTap; final ValueChanged<String> onChatTap;
  const OursSocialHomePage({super.key,required this.onProfileTap,required this.onChatTap});
@@ -202,6 +206,8 @@ class _StudioState extends State<_StudioView> {
   @override
   void initState() {
     super.initState();
+    OursIncomingWatchMedia.pending.addListener(_onIncomingSharedMedia);
+    _onIncomingSharedMedia();
     _load();
     _studioOutboxTimer = Timer.periodic(const Duration(seconds: 15), (_) => _syncStudioOutbox());
     channel = db
@@ -1095,6 +1101,34 @@ class _WatchState extends State<_WatchView> {
 
   String get _watchCacheKey => 'ours_watch_session_cache_${widget.spaceId}';
 
+  void _onIncomingSharedMedia() {
+    final incoming = OursIncomingWatchMedia.pending.value;
+    if (incoming == null || incoming.trim().isEmpty) return;
+    OursIncomingWatchMedia.pending.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        OursIncomingWatchMedia.pending.value = incoming;
+        return;
+      }
+      final match = RegExp(r'https?://[^\\s]+').firstMatch(incoming.trim());
+      final raw = match?.group(0) ?? incoming.trim();
+      final uri = Uri.tryParse(raw);
+      if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+        _message(_t(context, 'الرابط المستلم غير صالح.', 'The shared link is not valid.'));
+        return;
+      }
+      if (session != null) {
+        _message(_t(context, 'أنهِ جلسة المشاهدة الحالية أولًا، ثم شارك الحلقة إلى OURS.', 'End the current watch session first, then share the episode to OURS.'));
+        return;
+      }
+      final lastSegment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
+      final guessedTitle = lastSegment.isEmpty ? uri.host : Uri.decodeComponent(lastSegment).replaceAll(RegExp(r'[-_]+'), ' ');
+      title.text = guessedTitle.length > 48 ? guessedTitle.substring(0, 48) : guessedTitle;
+      url.text = uri.toString();
+      await _createSession(uri.toString());
+    });
+  }
+
   Future<void> _load() async {
     var restored = false;
     try {
@@ -1719,6 +1753,7 @@ class _WatchState extends State<_WatchView> {
 
   @override
   void dispose() {
+    OursIncomingWatchMedia.pending.removeListener(_onIncomingSharedMedia);
     title.dispose();
     url.dispose();
     syncTimer?.cancel();
