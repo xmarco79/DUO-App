@@ -631,6 +631,86 @@ class _OursMusicPageState extends State<OursMusicPage> {
     await _persist();
   }
 
+  List<String> _artistNames() {
+    final names = tracks
+        .map((track) => track['artist']?.toString().trim() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return names;
+  }
+
+  Future<void> _showArtist(String artist) async {
+    final entries = tracks.asMap().entries
+        .where((entry) => (entry.value['artist']?.toString().trim() ?? '') == artist)
+        .toList();
+    if (entries.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _mn,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .76,
+          minChildSize: .45,
+          maxChildSize: .93,
+          builder: (context, controller) => Column(children: [
+            const SizedBox(height: 10),
+            Container(width: 42, height: 4,
+              decoration: BoxDecoration(color: _ml.withValues(alpha: .45), borderRadius: BorderRadius.circular(8))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+              child: Row(children: [
+                SizedBox(width: 64, height: 64,
+                  child: _trackCoverWidget(entries.first.value, 64, 15, _mg)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(artist, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('${entries.length} ${t('مقطعاً في المكتبة', 'tracks in your library')}',
+                    style: const TextStyle(color: _ml, fontSize: 11)),
+                ])),
+                IconButton.filledTonal(
+                  onPressed: () { Navigator.pop(sheetContext); _play(entries.first.key); },
+                  icon: const Icon(Icons.play_arrow_rounded),
+                ),
+              ]),
+            ),
+            const Divider(color: Color(0x3329203D)),
+            Expanded(child: ListView.separated(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 22),
+              itemCount: entries.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 5),
+              itemBuilder: (_, i) {
+                final entry = entries[i];
+                final track = entry.value;
+                return ListTile(
+                  onTap: () { Navigator.pop(sheetContext); _play(entry.key); },
+                  tileColor: _mp,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  leading: SizedBox(width: 44, height: 44,
+                    child: _trackCoverWidget(track, 44, 10, _mg)),
+                  title: Text(track['name']?.toString() ?? '',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(track['album']?.toString().trim().isNotEmpty == true
+                    ? track['album'].toString() : t('بدون ألبوم', 'No album'),
+                    style: const TextStyle(color: _ml, fontSize: 11)),
+                  trailing: const Icon(Icons.play_circle_outline_rounded, color: _mg),
+                );
+              },
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
   List<MapEntry<int, Map<String, dynamic>>> _visibleTracks() {
     final query = search.text.trim().toLowerCase();
     final ids = activePlaylist == null
@@ -724,6 +804,54 @@ class _OursMusicPageState extends State<OursMusicPage> {
                 child: _nowPlayingCard(maxDuration, currentPosition),
               ),
             ),
+            if (tracks.any((track) => (track['artist']?.toString().trim() ?? '').isNotEmpty))
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 2),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(t('الفنانون', 'ARTISTS'),
+                        style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: 1.3))),
+                      Text('${_artistNames().length}', style: const TextStyle(color: _ml, fontSize: 11)),
+                    ]),
+                    const SizedBox(height: 11),
+                    SizedBox(height: 146, child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _artistNames().length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (context, index) {
+                        final artist = _artistNames()[index];
+                        final artistTracks = tracks.where((track) =>
+                          (track['artist']?.toString().trim() ?? '') == artist).toList();
+                        return SizedBox(width: 112, child: InkWell(
+                          borderRadius: BorderRadius.circular(17),
+                          onTap: () => _showArtist(artist),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: _mp,
+                              borderRadius: BorderRadius.circular(17),
+                              border: Border.all(color: _mg.withValues(alpha: .14)),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Expanded(child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(width: double.infinity,
+                                  child: _trackCoverWidget(artistTracks.first, 84, 12, _mg)),
+                              )),
+                              const SizedBox(height: 7),
+                              Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
+                              Text('${artistTracks.length} ${t('مقطع', 'tracks')}',
+                                style: const TextStyle(color: _ml, fontSize: 9)),
+                            ]),
+                          ),
+                        ));
+                      },
+                    )),
+                  ]),
+                ),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
