@@ -1732,7 +1732,7 @@ function onYouTubeIframeAPIReady(){
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: _g.withValues(alpha: .28)),
                   ),
-                  child: const Icon(Icons.duo_rounded, color: _g, size: 25),
+                  child: const Icon(Icons.live_tv_rounded, color: _g, size: 25),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1783,7 +1783,7 @@ function onYouTubeIframeAPIReady(){
                 labelText: _t(context, 'اسم الأنمي أو الحلقة', 'Anime or episode title'),
                 prefixIcon: const Icon(Icons.movie_creation_outlined, color: _g),
                 filled: true,
-                fillColor: _n.withValues(alpha: .72),
+                fillColor: _navy.withValues(alpha: .72),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
               ),
@@ -1797,7 +1797,7 @@ function onYouTubeIframeAPIReady(){
                 labelText: _t(context, 'رابط الحلقة أو مشغل AnimeEmbed', 'Episode or AnimeEmbed player URL'),
                 prefixIcon: const Icon(Icons.link_rounded, color: _g),
                 filled: true,
-                fillColor: _n.withValues(alpha: .72),
+                fillColor: _navy.withValues(alpha: .72),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _l.withValues(alpha: .13))),
               ),
@@ -1868,7 +1868,7 @@ function onYouTubeIframeAPIReady(){
                   const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator(color: _g)))
                 else if (playerError != null)
                   AspectRatio(aspectRatio: 16 / 9, child: Container(
-                    color: _n,
+                    color: _navy,
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.movie_filter_outlined, color: _g, size: 35),
@@ -1961,7 +1961,7 @@ function onYouTubeIframeAPIReady(){
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.timelapse_rounded, color: _l, size: 14),
               const SizedBox(width: 6),
-              Text(_formatPosition(position), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(_formatPosition(position), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
               const SizedBox(width: 9),
               Text(_isPlaying ? _t(context, 'قيد التشغيل', 'Playing') : _t(context, 'متوقف مؤقتًا', 'Paused'),
                 style: TextStyle(color: _isPlaying ? const Color(0xFF82D9AE) : _l, fontSize: 10, fontWeight: FontWeight.w700)),
