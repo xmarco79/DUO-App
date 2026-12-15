@@ -22,6 +22,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
   bool _sending = false;
+  bool _expanded = true;
   RealtimeChannel? _channel;
 
   String get _userId => _db.auth.currentUser!.id;
@@ -107,130 +108,173 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
     super.dispose();
   }
 
+  Widget _pill(String label, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: _watchGold.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: _watchGold.withValues(alpha: .18)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: _watchGold, size: 12),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(color: _watchGold, fontSize: 9, fontWeight: FontWeight.w800)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 18),
       decoration: BoxDecoration(
-        color: _watchPurple.withValues(alpha: .82),
-        borderRadius: BorderRadius.circular(22),
+        color: _watchPurple.withValues(alpha: .86),
+        borderRadius: BorderRadius.circular(23),
         border: Border.all(color: _watchLavender.withValues(alpha: .18)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 18, offset: const Offset(0, 7))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(15, 14, 15, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 14, 13, 13),
             child: Row(children: [
               Container(
-                width: 36, height: 36,
+                width: 42, height: 42,
                 decoration: BoxDecoration(
-                  color: _watchGold.withValues(alpha: .13),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(colors: [_watchGold.withValues(alpha: .22), _watchLavender.withValues(alpha: .12)]),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: _watchGold.withValues(alpha: .20)),
                 ),
-                child: const Icon(Icons.forum_rounded, color: _watchGold, size: 19),
+                child: const Icon(Icons.forum_rounded, color: _watchGold, size: 20),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_t('محادثة المشاهدة', 'Watch chat'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-                Text(_t('تحدثا أثناء متابعة المحتوى', 'Talk while watching together'),
-                  style: const TextStyle(color: _watchLavender, fontSize: 10)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                const SizedBox(height: 3),
+                Text(_t('رسائلكما تبقى بجانب الحلقة', 'Keep the conversation close to the episode'),
+                  style: const TextStyle(color: _watchLavender, fontSize: 9)),
               ])),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _watchGold.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text('${_messages.length}', style: const TextStyle(color: _watchGold, fontSize: 10, fontWeight: FontWeight.bold)),
-              ),
-            ]),
-          ),
-          Divider(height: 1, color: _watchLavender.withValues(alpha: .12)),
-          SizedBox(
-            height: 250,
-            child: _loading
-              ? const Center(child: CircularProgressIndicator(color: _watchGold))
-              : _messages.isEmpty
-                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.chat_bubble_outline_rounded, color: _watchLavender.withValues(alpha: .6), size: 30),
-                    const SizedBox(height: 8),
-                    Text(_t('ابدأ أول محادثة خلال المشاهدة', 'Start the conversation while watching'),
-                      style: const TextStyle(color: _watchLavender, fontSize: 11)),
-                  ]))
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final message = _messages[index];
-                      final mine = message['sender_id']?.toString() == _userId;
-                      return Align(
-                        alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                        child: Container(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
-                          decoration: BoxDecoration(
-                            gradient: mine ? const LinearGradient(colors: [Color(0xFF59417B), Color(0xFF3A2C56)]) : null,
-                            color: mine ? null : const Color(0xFF171522),
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(16), topRight: const Radius.circular(16),
-                              bottomLeft: Radius.circular(mine ? 16 : 5),
-                              bottomRight: Radius.circular(mine ? 5 : 16),
-                            ),
-                            border: Border.all(color: mine ? _watchGold.withValues(alpha: .16) : _watchLavender.withValues(alpha: .12)),
-                          ),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Align(alignment: AlignmentDirectional.centerStart,
-                              child: Text(message['body']?.toString() ?? '',
-                                style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4))),
-                            const SizedBox(height: 3),
-                            Text(_time(message['created_at']),
-                              style: TextStyle(color: _watchLavender.withValues(alpha: .75), fontSize: 9)),
-                          ]),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: Row(children: [
-              Expanded(child: TextField(
-                controller: _input,
-                minLines: 1,
-                maxLines: 3,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: _t('اكتب رسالة...', 'Write a message...'),
-                  filled: true,
-                  fillColor: _watchNavy,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                ),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              )),
+              _pill('${_messages.length}', Icons.chat_bubble_outline_rounded),
               const SizedBox(width: 8),
-              SizedBox(
-                width: 44, height: 44,
-                child: FilledButton(
-                  onPressed: _sending ? null : _send,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _watchGold, foregroundColor: _watchNavy,
-                    padding: EdgeInsets.zero, shape: const CircleBorder(),
-                  ),
-                  child: _sending
-                    ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _watchNavy))
-                    : Icon(_ar ? Icons.send_rounded : Icons.send_rounded, size: 19),
-                ),
-              ),
+              Icon(_expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                color: _watchLavender, size: 22),
             ]),
           ),
-        ],
-      ),
+        ),
+        AnimatedCrossFade(
+          duration: const Duration(milliseconds: 220),
+          crossFadeState: _expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+          firstChild: Column(children: [
+            Divider(height: 1, color: _watchLavender.withValues(alpha: .13)),
+            SizedBox(
+              height: 258,
+              child: _loading
+                ? const Center(child: CircularProgressIndicator(color: _watchGold, strokeWidth: 2))
+                : _messages.isEmpty
+                  ? Center(child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 54, height: 54,
+                          decoration: BoxDecoration(color: _watchLavender.withValues(alpha: .08), shape: BoxShape.circle),
+                          child: Icon(Icons.mark_chat_unread_rounded, color: _watchLavender.withValues(alpha: .7), size: 24),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(_t('المحادثة هادئة حتى الآن', 'A quiet chat so far'),
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(_t('ابدأوا أول رسالة أثناء المشاهدة.', 'Send the first message while you watch.'),
+                          textAlign: TextAlign.center, style: const TextStyle(color: _watchLavender, fontSize: 10)),
+                      ]),
+                    ))
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(12, 13, 12, 10),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[index];
+                        final mine = message['sender_id']?.toString() == _userId;
+                        return Align(
+                          alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .76),
+                            margin: const EdgeInsets.only(bottom: 9),
+                            padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
+                            decoration: BoxDecoration(
+                              gradient: mine
+                                ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF574271), Color(0xFF3B2D55)])
+                                : null,
+                              color: mine ? null : const Color(0xFF171522),
+                              borderRadius: BorderRadius.circular(17),
+                              border: Border.all(color: mine
+                                ? _watchGold.withValues(alpha: .18)
+                                : _watchLavender.withValues(alpha: .12)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(mine ? _t('أنت', 'You') : _t('الطرف الآخر', 'Other viewer'),
+                                  style: TextStyle(color: mine ? _watchGold : _watchLavender, fontSize: 9, fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 4),
+                                Text(message['body']?.toString() ?? '',
+                                  style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45)),
+                                const SizedBox(height: 5),
+                                Align(alignment: AlignmentDirectional.centerEnd,
+                                  child: Text(_time(message['created_at']),
+                                    style: TextStyle(color: _watchLavender.withValues(alpha: .72), fontSize: 9))),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            Divider(height: 1, color: _watchLavender.withValues(alpha: .13)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
+              child: Row(children: [
+                Expanded(child: TextField(
+                  controller: _input,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: _t('اكتب شيئًا...', 'Say something...'),
+                    hintStyle: TextStyle(color: _watchLavender.withValues(alpha: .62), fontSize: 12),
+                    filled: true,
+                    fillColor: _watchNavy,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: _watchLavender.withValues(alpha: .12))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: _watchGold, width: 1)),
+                  ),
+                )),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 46, height: 46,
+                  child: FilledButton(
+                    onPressed: _sending ? null : _send,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _watchGold, foregroundColor: _watchNavy,
+                      padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
+                    child: _sending
+                      ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: _watchNavy))
+                      : const Icon(Icons.send_rounded, size: 19),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+          secondChild: const SizedBox(width: double.infinity, height: 1),
+        ),
+      ]),
     );
   }
+
 }
