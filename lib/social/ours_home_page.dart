@@ -2052,11 +2052,17 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
   }
 
-  Future<void> _toggleWebPlayback() async {
-    if (widget.webController == null) return;
-    final next = !_webPlaying;
+  Future<void> _toggleFullscreenPlayback() async {
+    final video = widget.videoController;
+    final web = widget.webController;
+    final current = web != null ? _webPlaying : (video?.value.isPlaying ?? false);
+    final next = !current;
     try {
-      await widget.onPlaybackChanged?.call(next);
+      if (widget.onPlaybackChanged != null) {
+        await widget.onPlaybackChanged!(next);
+      } else if (video != null) {
+        if (next) { await video.play(); } else { await video.pause(); }
+      }
       if (mounted) setState(() => _webPlaying = next);
     } catch (_) {}
   }
@@ -2065,6 +2071,15 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
   void dispose() {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
+  }
+
+  String _formatFullscreenTime(int milliseconds) {
+    final seconds = milliseconds ~/ 1000;
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remainder = seconds % 60;
+    if (hours > 0) return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
+    return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openWatchChat() async {
@@ -2143,30 +2158,6 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 18, right: 18, bottom: 3,
-                      child: ValueListenableBuilder<VideoPlayerValue>(
-                        valueListenable: video,
-                        builder: (context, current, _) {
-                          final duration = current.duration.inMilliseconds;
-                          if (duration <= 0) return const LinearProgressIndicator(color: _g);
-                          final position = current.position.inMilliseconds.clamp(0, duration).toDouble();
-                          return SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 3,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                            ),
-                            child: Slider(
-                              min: 0, max: duration.toDouble(), value: position,
-                              activeColor: _g, inactiveColor: Colors.white38,
-                              onChanged: (next) => video.seekTo(Duration(milliseconds: next.round())),
-                              onChangeEnd: (next) => widget.onSeekEnd?.call(next.round()),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
                   ]),
                 );
               },
@@ -2205,7 +2196,7 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
             ),
           ]),
         ),
-        if (web != null)
+        if (web != null || video != null)
           Positioned(
             left: 14, right: 14, bottom: MediaQuery.of(context).padding.bottom + 14,
             child: Container(
@@ -2229,7 +2220,31 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
                     child: Text(_t(context, 'متصل', 'SYNCED'), style: const TextStyle(color: Color(0xFF82D9AE), fontSize: 9, fontWeight: FontWeight.w900)),
                   ),
                 ]),
-                const SizedBox(height: 9),
+                if (video != null && video.value.isInitialized)
+                  ValueListenableBuilder<VideoPlayerValue>(
+                    valueListenable: video,
+                    builder: (context, current, _) {
+                      final duration = current.duration.inMilliseconds;
+                      if (duration <= 0) return const LinearProgressIndicator(color: _g);
+                      final position = current.position.inMilliseconds.clamp(0, duration).toDouble();
+                      return Column(children: [
+                        const SizedBox(height: 6),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), overlayShape: const RoundSliderOverlayShape(overlayRadius: 11)),
+                          child: Slider(
+                            min: 0, max: duration.toDouble(), value: position,
+                            activeColor: _g, inactiveColor: Colors.white38,
+                            onChanged: (next) => video.seekTo(Duration(milliseconds: next.round())),
+                            onChangeEnd: (next) => widget.onSeekEnd?.call(next.round()),
+                          ),
+                        ),
+                        Align(alignment: AlignmentDirectional.centerEnd,
+                          child: Text('${_formatFullscreenTime(current.position.inMilliseconds)} / ${_formatFullscreenTime(duration)}',
+                            style: const TextStyle(color: _watchLavender, fontSize: 9, fontWeight: FontWeight.w700))),
+                      ]);
+                    },
+                  ),
+                const SizedBox(height: 5),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   IconButton(
                     onPressed: () => widget.onSeekBy?.call(-10000),
@@ -2237,9 +2252,9 @@ class _OursWatchFullscreenState extends State<_OursWatchFullscreen> {
                   ),
                   const SizedBox(width: 12),
                   SizedBox(width: 50, height: 50, child: FilledButton(
-                    onPressed: _toggleWebPlayback,
+                    onPressed: _toggleFullscreenPlayback,
                     style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy, padding: EdgeInsets.zero, shape: const CircleBorder()),
-                    child: Icon(_webPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 27),
+                    child: Icon((web != null ? _webPlaying : (video?.value.isPlaying ?? false)) ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 27),
                   )),
                   const SizedBox(width: 12),
                   IconButton(
