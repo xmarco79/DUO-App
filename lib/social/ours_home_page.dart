@@ -1954,7 +1954,7 @@ function onYouTubeIframeAPIReady(){
               const SizedBox(width: 12),
               SizedBox(width: 54, height: 54, child: FilledButton(
                 onPressed: busy || !(webViewMode || player?.value.isInitialized == true) ? null : () => _updateSession(isPlaying: !_isPlaying),
-                style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _n, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy, padding: EdgeInsets.zero, shape: const CircleBorder()),
                 child: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 29),
               )),
               const SizedBox(width: 12),
