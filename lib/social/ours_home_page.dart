@@ -1055,6 +1055,8 @@ class _WatchState extends State<_WatchView> {
   WebViewController? webController;
   bool webViewMode = false;
   bool youtubeWebMode = false;
+  bool animeEmbedMode = false;
+  int _animeEmbedPositionMs = 0;
   Timer? syncTimer;
   String? loadedSource, playerError;
   bool playerLoading = false;
@@ -1191,6 +1193,56 @@ class _WatchState extends State<_WatchView> {
     final path = uri.path.toLowerCase();
     return path.endsWith('.mp4') || path.endsWith('.m3u8') || path.endsWith('.webm');
   }
+  String _escapeHtmlAttribute(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+
+  String _animeEmbedHtml(Uri embedUri) => '''
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>html,body,#oursAnimeEmbed{margin:0;width:100%;height:100%;background:#10101C;overflow:hidden}iframe{width:100%;height:100%;border:0}</style>
+<script src="https://animeembed.com/assets/sdk.js"></script></head>
+<body><iframe id="oursAnimeEmbed" src="${_escapeHtmlAttribute(embedUri.toString())}" title="OURS Anime Player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+<script>
+(function(){
+  const frame=document.getElementById('oursAnimeEmbed');
+  let connected=false;
+  function connect(){
+    if(connected) return;
+    if(!window.AnimeEmbed || !frame.contentWindow){setTimeout(connect,250);return;}
+    try{
+      const player=window.AnimeEmbed.connect(frame);
+      window.oursAnimePlayer=player;
+      connected=true;
+      player.on(function(message){
+        if(!message || !message.event) return;
+        const data=message.data || {};
+        const time=Number(data.time ?? data.currentTime ?? data.position ?? data.seconds ?? 0);
+        if(Number.isFinite(time) && time>=0) window.oursAnimePosition=time;
+        OursAnimeEmbed.postMessage(JSON.stringify({event:message.event,data:data}));
+      });
+      OursAnimeEmbed.postMessage(JSON.stringify({event:'ours_ready',data:{}}));
+    }catch(e){setTimeout(connect,500);}
+  }
+  frame.addEventListener('load',connect);
+  connect();
+})();
+</script></body></html>
+''';
+
+  void _onAnimeEmbedMessage(String raw) {
+    try {
+      final message = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final data = Map<String, dynamic>.from((message['data'] as Map?) ?? const {});
+      final seconds = data['time'] ?? data['currentTime'] ?? data['position'] ?? data['seconds'];
+      if (seconds is num && seconds.isFinite && seconds >= 0) {
+        _animeEmbedPositionMs = (seconds * 1000).round();
+      }
+    } catch (_) {}
+  }
+
   String _youtubePlayerHtml(String videoId) => '''
 <!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
@@ -1278,6 +1330,13 @@ function onYouTubeIframeAPIReady(){
       final controller = WebViewController();
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setBackgroundColor(const Color(0xFF10101C));
+      final isAnimeEmbed = (uri.host.toLowerCase() == 'animeembed.com' || uri.host.toLowerCase() == 'www.animeembed.com') &&
+          RegExp(r'^/embed/(ani|anilist|mal)/[0-9]+/[0-9]+/?$').hasMatch(uri.path);
+      if (isAnimeEmbed) {
+        await controller.addJavaScriptChannel('OursAnimeEmbed', onMessageReceived: (message) {
+          _onAnimeEmbedMessage(message.message);
+        });
+      }
       await controller.setNavigationDelegate(NavigationDelegate(
         onWebResourceError: (error) {
           if (mounted && error.isForMainFrame == true) {
@@ -1288,6 +1347,8 @@ function onYouTubeIframeAPIReady(){
       webController = controller;
       webViewMode = true;
       youtubeWebMode = false;
+      animeEmbedMode = false;
+      _animeEmbedPositionMs = 0;
       loadedSource = sourceKey;
       playerError = null;
       if (mounted) setState(() => playerLoading = true);
@@ -1296,6 +1357,9 @@ function onYouTubeIframeAPIReady(){
         youtubeWebMode = uri.host.toLowerCase() == 'youtu.be' || uri.host.toLowerCase().endsWith('youtube.com');
         if (youtubeWebMode && resolvedUri.pathSegments.length >= 2) {
           await controller.loadHtmlString(_youtubePlayerHtml(resolvedUri.pathSegments.last), baseUrl: 'https://www.youtube.com');
+        } else if (isAnimeEmbed) {
+          animeEmbedMode = true;
+          await controller.loadHtmlString(_animeEmbedHtml(resolvedUri), baseUrl: 'https://animeembed.com');
         } else {
           await controller.loadRequest(resolvedUri);
         }
@@ -1347,7 +1411,14 @@ function onYouTubeIframeAPIReady(){
       final seconds = target.inMilliseconds / 1000.0;
       final shouldPlay = current['is_playing'] == true;
       try {
-        if (youtubeWebMode) {
+        if (animeEmbedMode) {
+          for (var attempt = 0; attempt < 20; attempt++) {
+            final ready = await webController!.runJavaScriptReturningResult("!!window.oursAnimePlayer");
+            if (ready.toString() == 'true') break;
+            await Future.delayed(const Duration(milliseconds: 250));
+          }
+          await webController!.runJavaScript("if(window.oursAnimePlayer){ window.oursAnimePlayer.command('seek',{time:$seconds}).catch(function(){}); if($shouldPlay) window.oursAnimePlayer.command('play').catch(function(){}); else window.oursAnimePlayer.command('pause').catch(function(){}); }");
+        } else if (youtubeWebMode) {
           for (var attempt = 0; attempt < 20; attempt++) {
             final ready = await webController!.runJavaScriptReturningResult("!!window.oursPlayerReady");
             if (ready.toString() == 'true') break;
@@ -1380,6 +1451,17 @@ function onYouTubeIframeAPIReady(){
     if (!widget.active || current == null || current['is_playing'] != true ||
         current['created_by']?.toString() != db.auth.currentUser?.id) return;
     if (webViewMode && webController != null) {
+      if (animeEmbedMode) {
+        final positionMs = _animeEmbedPositionMs;
+        if (positionMs <= 0) return;
+        try {
+          await db.from('ours_watch_sessions').update({
+            'position_ms': positionMs,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', current['id']).eq('status', 'active');
+        } catch (_) {}
+        return;
+      }
       try {
         final raw = await webController!.runJavaScriptReturningResult(
           youtubeWebMode
@@ -1409,6 +1491,15 @@ function onYouTubeIframeAPIReady(){
   Future<void> _seekBy(int deltaMs) async {
     if (webViewMode && webController != null) {
       final seconds = deltaMs / 1000.0;
+      if (animeEmbedMode) {
+        final target = math.max(0, _animeEmbedPositionMs + deltaMs);
+        _animeEmbedPositionMs = target;
+        try {
+          await webController!.runJavaScript("if(window.oursAnimePlayer) window.oursAnimePlayer.command('seek',{time:${target / 1000.0}}).catch(function(){});");
+          await _updateSession(positionMs: target);
+        } catch (_) {}
+        return;
+      }
       try {
         final raw = await webController!.runJavaScriptReturningResult(
           youtubeWebMode
@@ -1537,6 +1628,8 @@ function onYouTubeIframeAPIReady(){
           webController = null;
           webViewMode = false;
           youtubeWebMode = false;
+          animeEmbedMode = false;
+          _animeEmbedPositionMs = 0;
           if (old != null) await old.dispose();
         } else {
           await _applyRemoteState(Map<String, dynamic>.from(updated));
@@ -1785,8 +1878,8 @@ function onYouTubeIframeAPIReady(){
           Text(
             _t(
               context,
-              'تُشغّل روابط الفيديو المباشرة بمشغل OURS، وتُفتح بقية روابط http/https داخل متصفح مدمج. تتزامن حالة وموضع فيديو HTML5 عندما يتيح المصدر عنصر فيديو قياسيًا.',
-              'Direct video streams play with OURS controls. Other http/https links open inside the built-in web player; HTML5 video playback position and session state are synchronized when the source exposes a standard video element.',
+              'تُشغّل روابط الفيديو المباشرة بمشغل OURS. وروابط AnimeEmbed المدعومة تُعرض بمشغل أنمي مضمّن مع مزامنة أوامر التشغيل والتقديم. بقية الروابط تُفتح داخل المتصفح المدمج حسب دعم المصدر.',
+              'Direct video streams use the OURS player. Supported AnimeEmbed links use an embedded anime player with synchronized playback and seeking. Other links open in the in-app browser according to source support.',
             ),
             style: const TextStyle(color: _l, fontSize: 11, height: 1.6),
           ),
@@ -1798,6 +1891,7 @@ function onYouTubeIframeAPIReady(){
   @override
   void dispose() {
     OursIncomingWatchMedia.pending.removeListener(_onIncomingSharedMedia);
+    animeEmbedMode = false;
     title.dispose();
     url.dispose();
     syncTimer?.cancel();
