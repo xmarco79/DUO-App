@@ -1177,6 +1177,8 @@ class _WatchState extends State<_WatchView> {
         webController = null;
         webViewMode = false;
         youtubeWebMode = false;
+        animeEmbedMode = false;
+        _animeEmbedPositionMs = 0;
         final old = player;
         player = null;
         if (old != null) await old.dispose();
@@ -1492,7 +1494,7 @@ function onYouTubeIframeAPIReady(){
     if (webViewMode && webController != null) {
       final seconds = deltaMs / 1000.0;
       if (animeEmbedMode) {
-        final target = math.max(0, _animeEmbedPositionMs + deltaMs);
+        final target = math.max(0, _animeEmbedPositionMs + deltaMs).toInt();
         _animeEmbedPositionMs = target;
         try {
           await webController!.runJavaScript("if(window.oursAnimePlayer) window.oursAnimePlayer.command('seek',{time:${target / 1000.0}}).catch(function(){});");
