@@ -1072,7 +1072,11 @@ class _WatchState extends State<_WatchView> {
       _ensurePlayer(session!);
     } else if (oldWidget.active && !widget.active) {
       if (webViewMode && webController != null) {
-        webController!.runJavaScript("document.querySelector('video')?.pause();");
+        if (youtubeWebMode) {
+          webController!.runJavaScript("if(window.oursPlayerReady && window.oursPlayer) window.oursPlayer.pauseVideo();");
+        } else {
+          webController!.runJavaScript("document.querySelector('video')?.pause();");
+        }
       } else if (player?.value.isPlaying == true) {
         player!.pause();
       }
@@ -1344,6 +1348,11 @@ function onYouTubeIframeAPIReady(){
       final shouldPlay = current['is_playing'] == true;
       try {
         if (youtubeWebMode) {
+          for (var attempt = 0; attempt < 20; attempt++) {
+            final ready = await webController!.runJavaScriptReturningResult("!!window.oursPlayerReady");
+            if (ready.toString() == 'true') break;
+            await Future.delayed(const Duration(milliseconds: 250));
+          }
           await webController!.runJavaScript("if(window.oursPlayerReady && window.oursPlayer){ if(Math.abs(window.oursPlayer.getCurrentTime()-$seconds)>1.8) window.oursPlayer.seekTo($seconds,true); if($shouldPlay) window.oursPlayer.playVideo(); else window.oursPlayer.pauseVideo(); }");
         } else {
           await webController!.runJavaScript(
