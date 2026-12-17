@@ -1005,19 +1005,59 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }catch(_){}
   return null;
  }
+ Future< String > _queueMediaFile(File source,String name,String type,{int? maxViews}) async{
+  final root=await getApplicationSupportDirectory();
+  final dir=Directory('${root.path}/ours_media_outbox/${widget.conversationId}');
+  await dir.create(recursive:true);
+  final id=_newLocalMessageId();
+  final safe=name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'),'_');
+  final local=File('${dir.path}/${id}_${safe}');
+  await source.copy(local.path);
+  final now=DateTime.now().toUtc().toIso8601String();
+  final item=<String,dynamic>{
+   'id':id,'conversation_id':widget.conversationId,'sender_id':uid,
+   'message_type':type,'file_name':name,'file_size':await local.length(),
+   'mime_type':_mime(name),'max_views':maxViews??1,
+   'created_at':now,'local_file_path':local.path,
+  };
+  final queue=await _readMediaOutbox();
+  queue.add(item);
+  await _writeMediaOutbox(queue);
+  if(mounted){
+   final row=<String,dynamic>{...item,'body':local.path,'local_pending':true,'local_pending_media':true};
+   setState(()=>messages.add(row));
+   messages.sort(_compareMessages);
+   await _persistChatCache();
+   _bottom();
+  }
+  return id;
+ }
  Future<void> _uploadVideoFile(File source,String name,String type,{int? maxViews}) async{
+  if(uploading)return;
   try{
    if(!await source.exists()){_show(t('ملف الفيديو غير موجود','Video file is missing'));return;}
    final size=await source.length(),mime=_mime(name);
-   if(size<=0||size>100*1024*1024){_show(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+   if(size<=0||size>100*1024*1024){
+    _show(size<=0?t('ملف الفيديو فارغ','Video file is empty'):t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));
+    return;
+   }
    if(!mime.startsWith('video/')){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-   // Use the same optimistic-send, durable outbox and local-cache pipeline as
-   // every other attachment. The previous separate File upload path could
-   // leave a temporary-video row pointing at a deleted preview after a retry.
-   final bytes=await source.readAsBytes();
-   await _upload(bytes,name,type,maxViews:maxViews);
+   if(mounted)setState(()=>uploading=true);
+   // Persist a durable local copy before any network operation. Stream the file
+   // from disk through Storage's File upload path instead of loading up to 100 MB
+   // into RAM with readAsBytes/uploadBinary. This prevents Android memory spikes
+   // from killing a temporary-video send before its retry queue exists.
+   final id=await _queueMediaFile(source,name,type,maxViews:maxViews);
+   await _syncPendingMedia();
+   if(!mounted)return;
+   final stillPending=messages.any((m)=>m['id']?.toString()==id&&m['local_pending_media']==true);
+   _show(stillPending
+    ?t('حُفظ الفيديو على الجهاز وسيُرسل تلقائيًا عند توفر الاتصال','Video saved on this device and will send automatically when connected')
+    :t('تم إرسال الفيديو','Video sent'));
   }catch(e){
-   _show(t('تعذر تجهيز الفيديو للإرسال: $e','Could not prepare video for sending: $e'));
+   _show(t('تعذر حفظ الفيديو للإرسال: $e','Could not save video for sending: $e'));
+  }finally{
+   if(mounted)setState(()=>uploading=false);
   }
  }
  Future<void> _upload(Uint8List bytes,String name,String type,{int? maxViews,bool showUploading=true}) async{
