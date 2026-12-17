@@ -702,6 +702,8 @@ class _ChatPageState extends State<ChatPage> {
       TextEditingController();
 
   final ScrollController scrollController = ScrollController();
+  bool _showJumpToLatest = false;
+  bool _initialChatPositionPending = true;
 
   SupabaseClient get db => Supabase.instance.client;
 
@@ -738,6 +740,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    scrollController.addListener(_handleChatScroll);
     loadMessages();
     loadChatTheme();
     loadQuietMode();
@@ -1801,15 +1804,32 @@ class _ChatPageState extends State<ChatPage> {
     showMessage(oursText(context, 'تم نسخ الرسالة', 'Message copied'));
   }
 
-  void scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !scrollController.hasClients) return;
+  void _handleChatScroll() {
+    if (!mounted || !scrollController.hasClients) return;
+    final shouldShow = scrollController.position.extentAfter > 180;
+    if (shouldShow != _showJumpToLatest) {
+      setState(() => _showJumpToLatest = shouldShow);
+    }
+  }
 
-      scrollController.animateTo(
-        scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
+  void scrollToBottom() {
+    // Wait for the message list to finish laying out before reading maxScrollExtent.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((__) {
+        if (!mounted || !scrollController.hasClients) return;
+        final target = scrollController.position.maxScrollExtent;
+        if (_initialChatPositionPending) {
+          scrollController.jumpTo(target);
+          _initialChatPositionPending = false;
+        } else {
+          scrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+        if (_showJumpToLatest) setState(() => _showJumpToLatest = false);
+      });
     });
   }
 
@@ -1928,6 +1948,7 @@ class _ChatPageState extends State<ChatPage> {
     _groupOutboxTimer?.cancel();
     recordingAudioTimer?.cancel();
     messageController.dispose();
+    scrollController.removeListener(_handleChatScroll);
     scrollController.dispose();
     audioRecorder?.dispose();
 
@@ -2031,7 +2052,10 @@ class _ChatPageState extends State<ChatPage> {
         children: [
           const OursMusicMiniBar(),
           Expanded(
-            child: loading
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: loading
                 ? const Center(
                     child: CircularProgressIndicator(color: gold),
                   )
@@ -2212,6 +2236,38 @@ class _ChatPageState extends State<ChatPage> {
                           );
                         },
                       ),
+                ),
+                if (_showJumpToLatest && !loading && messages.isNotEmpty)
+                  PositionedDirectional(
+                    end: 18,
+                    bottom: 18,
+                    child: Material(
+                      color: gold,
+                      elevation: 8,
+                      shadowColor: Colors.black.withValues(alpha: .35),
+                      borderRadius: BorderRadius.circular(24),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: scrollToBottom,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.keyboard_double_arrow_down_rounded, color: navy, size: 20),
+                              const SizedBox(width: 6),
+                              Text(
+                                oursText(context, 'أحدث رسالة', 'Latest message'),
+                                style: const TextStyle(color: navy, fontSize: 12, fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           SafeArea(
             top: false,
