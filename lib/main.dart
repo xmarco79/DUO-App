@@ -1142,6 +1142,8 @@ class _ChatPageState extends State<ChatPage> {
             );
 
             if (!alreadyExists) {
+              final wasNearLatest = !scrollController.hasClients ||
+                  scrollController.position.extentAfter <= 180;
               setState(() {
                 messages.add(newMessage);
                 if (newMessage['sender_id'] != currentUserId) unreadIncomingCount++;
@@ -1150,7 +1152,11 @@ class _ChatPageState extends State<ChatPage> {
                 if (!quietMode) showMessage('رسالة جديدة من $partnerName');
               }
               _persistGroupMessages();
-              scrollToBottom();
+              if (wasNearLatest) {
+                scrollToBottom();
+              } else {
+                WidgetsBinding.instance.addPostFrameCallback((_) => _handleChatScroll());
+              }
             }
           },
         )
