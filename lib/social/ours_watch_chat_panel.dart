@@ -169,8 +169,13 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
           crossFadeState: _expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
           firstChild: Column(children: [
             Divider(height: 1, color: _watchLavender.withValues(alpha: .13)),
-            SizedBox(
-              height: 258,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: 190,
+                maxHeight: MediaQuery.of(context).size.height * .46,
+              ),
+              child: SizedBox(
+              height: MediaQuery.of(context).size.height * .34,
               child: _loading
                 ? const Center(child: CircularProgressIndicator(color: _watchGold, strokeWidth: 2))
                 : _messages.isEmpty
@@ -231,6 +236,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                         );
                       },
                     ),
+              ),
             ),
             Divider(height: 1, color: _watchLavender.withValues(alpha: .13)),
             Padding(
