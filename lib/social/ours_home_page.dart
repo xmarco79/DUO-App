@@ -1245,7 +1245,12 @@ class _WatchState extends State<_WatchView> {
     } catch (_) {}
   }
 
-  String _youtubePlayerHtml(String videoId) => '''
+  String _youtubePlayerHtml({String? videoId, String? playlistId}) {
+    final mediaConfig = playlistId == null ? "videoId:'$videoId'," : '';
+    final playlistConfig = playlistId == null
+        ? ''
+        : ", listType:'playlist', list:'$playlistId'";
+    return '''
 <!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>html,body,#player{margin:0;width:100%;height:100%;background:#10101C;overflow:hidden}</style></head>
@@ -1253,18 +1258,30 @@ class _WatchState extends State<_WatchView> {
 var oursPlayer;
 function onYouTubeIframeAPIReady(){
   oursPlayer = new YT.Player('player', {
-    width:'100%', height:'100%', videoId:'$videoId',
-    playerVars:{playsinline:1, enablejsapi:1, rel:0},
+    width:'100%', height:'100%', $mediaConfig
+    playerVars:{playsinline:1, enablejsapi:1, rel:0, modestbranding:1, fs:1$playlistConfig},
     events:{onReady:function(){window.oursPlayer=oursPlayer;window.oursPlayerReady=true;}}
   });
 }
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>
 ''';
+  }
 
   Uri _resolveWatchUri(Uri uri) {
     final host = uri.host.toLowerCase();
     final segments = uri.pathSegments;
-    if (host == 'youtu.be' || host.endsWith('youtube.com')) {
+    final isYouTube = host == 'youtu.be' ||
+        host == 'youtube.com' || host.endsWith('.youtube.com') ||
+        host == 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
+    if (isYouTube) {
+      final playlistId = uri.queryParameters['list'];
+      if (playlistId != null && playlistId.isNotEmpty) {
+        return Uri.https('www.youtube.com', '/embed/videoseries', {
+          'list': playlistId,
+          'playsinline': '1',
+          'enablejsapi': '1',
+        });
+      }
       String? videoId;
       if (host == 'youtu.be' && segments.isNotEmpty) {
         videoId = segments.first;
@@ -1273,11 +1290,15 @@ function onYouTubeIframeAPIReady(){
       } else if (segments.length >= 2 &&
           ['embed', 'shorts', 'live', 'v'].contains(segments.first)) {
         videoId = segments[1];
+      } else if (uri.queryParameters['v']?.isNotEmpty == true) {
+        videoId = uri.queryParameters['v'];
       }
       if (videoId != null && videoId.isNotEmpty) {
+        final start = uri.queryParameters['start'] ?? uri.queryParameters['t'];
         return Uri.https('www.youtube.com', '/embed/' + videoId, {
           'playsinline': '1',
           'enablejsapi': '1',
+          if (start != null && start.isNotEmpty) 'start': start.replaceAll('s', ''),
         });
       }
     }
@@ -1356,9 +1377,19 @@ function onYouTubeIframeAPIReady(){
       if (mounted) setState(() => playerLoading = true);
       try {
         final resolvedUri = _resolveWatchUri(uri);
-        youtubeWebMode = uri.host.toLowerCase() == 'youtu.be' || uri.host.toLowerCase().endsWith('youtube.com');
-        if (youtubeWebMode && resolvedUri.pathSegments.length >= 2) {
-          await controller.loadHtmlString(_youtubePlayerHtml(resolvedUri.pathSegments.last), baseUrl: 'https://www.youtube.com');
+        final sourceHost = uri.host.toLowerCase();
+        youtubeWebMode = sourceHost == 'youtu.be' ||
+            sourceHost == 'youtube.com' || sourceHost.endsWith('.youtube.com') ||
+            sourceHost == 'youtube-nocookie.com' || sourceHost.endsWith('.youtube-nocookie.com');
+        if (youtubeWebMode && resolvedUri.pathSegments.isNotEmpty) {
+          final playlistId = resolvedUri.pathSegments.last == 'videoseries'
+              ? resolvedUri.queryParameters['list']
+              : null;
+          final videoId = playlistId == null ? resolvedUri.pathSegments.last : null;
+          await controller.loadHtmlString(
+            _youtubePlayerHtml(videoId: videoId, playlistId: playlistId),
+            baseUrl: 'https://www.youtube.com',
+          );
         } else if (isAnimeEmbed) {
           animeEmbedMode = true;
           await controller.loadHtmlString(_animeEmbedHtml(resolvedUri), baseUrl: 'https://animeembed.com');
@@ -1777,8 +1808,8 @@ function onYouTubeIframeAPIReady(){
               _watchPill(Icons.circle, _t(context, 'جاهز', 'Ready'), color: _l),
             ]),
             const SizedBox(height: 7),
-            Text(_t(context, 'أضف عنوان الحلقة ورابط مشغل متوافق، وسنجهّز مساحة المشاهدة لكما.',
-              'Add an episode title and a compatible player link. We’ll prepare your shared room.'),
+            Text(_t(context, 'أضف عنوان المحتوى ورابط يوتيوب أو رابط مصدر رسمي يسمح بالتشغيل المضمّن.',
+              'Add a title and a YouTube link or an official source that permits embedded playback.'),
               style: const TextStyle(color: _l, fontSize: 11, height: 1.6)),
             const SizedBox(height: 18),
             TextField(
@@ -1800,7 +1831,7 @@ function onYouTubeIframeAPIReady(){
               keyboardType: TextInputType.url,
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
-                labelText: _t(context, 'رابط الحلقة أو مشغل AnimeEmbed', 'Episode or AnimeEmbed player URL'),
+                labelText: _t(context, 'رابط يوتيوب أو مصدر رسمي متوافق', 'YouTube or compatible official source URL'),
                 prefixIcon: const Icon(Icons.link_rounded, color: _g),
                 filled: true,
                 fillColor: _navy.withValues(alpha: .72),
