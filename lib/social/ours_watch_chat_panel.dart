@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _watchNavy = Color(0xFF10101C);
@@ -48,6 +49,8 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
   }
 
   Future<void> _load() async {
+    final keepAtBottom = !_scroll.hasClients ||
+        (_scroll.position.maxScrollExtent - _scroll.position.pixels < 120);
     try {
       final rows = await _db.from('ours_watch_messages')
         .select('id,sender_id,body,created_at')
@@ -60,7 +63,13 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
         _loading = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        if (keepAtBottom && _scroll.hasClients) {
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+        }
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -202,7 +211,20 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                       itemBuilder: (context, index) {
                         final message = _messages[index];
                         final mine = message['sender_id']?.toString() == _userId;
-                        return Align(
+                        final body = message['body']?.toString() ?? '';
+                        return GestureDetector(
+                          onLongPress: () async {
+                            if (body.isEmpty) return;
+                            await Clipboard.setData(ClipboardData(text: body));
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(_t('تم نسخ الرسالة', 'Message copied')),
+                                duration: const Duration(milliseconds: 900),
+                              ),
+                            );
+                          },
+                          child: Align(
                           alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                           child: Container(
                             constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .76),
@@ -224,7 +246,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                                 Text(mine ? _t('أنت', 'You') : _t('الطرف الآخر', 'Other viewer'),
                                   style: TextStyle(color: mine ? _watchGold : _watchLavender, fontSize: 9, fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 4),
-                                Text(message['body']?.toString() ?? '',
+                                Text(body,
                                   style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45)),
                                 const SizedBox(height: 5),
                                 Align(alignment: AlignmentDirectional.centerEnd,
@@ -233,6 +255,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                               ],
                             ),
                           ),
+                        ),
                         );
                       },
                     ),
@@ -247,6 +270,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
+                  onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _send(),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: InputDecoration(
@@ -264,7 +288,7 @@ class _OursWatchChatPanelState extends State<OursWatchChatPanel> {
                 SizedBox(
                   width: 46, height: 46,
                   child: FilledButton(
-                    onPressed: _sending ? null : _send,
+                    onPressed: _sending || _input.text.trim().isEmpty ? null : _send,
                     style: FilledButton.styleFrom(
                       backgroundColor: _watchGold, foregroundColor: _watchNavy,
                       padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
