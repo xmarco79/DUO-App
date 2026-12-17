@@ -329,10 +329,15 @@ class _OursMusicPageState extends State<OursMusicPage> {
       final rawTracks = prefs.getString('ours_local_music_v2') ??
           prefs.getString('ours_local_music_v1');
       if (rawTracks != null) {
-        final restored = (jsonDecode(rawTracks) as List)
+        final savedTracks = (jsonDecode(rawTracks) as List)
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
-            .where((item) => File(item['path']?.toString() ?? '').existsSync())
+            .toList();
+        final restored = savedTracks
+            .where((item) =>
+                item['source'] != 'Wikimedia Commons' &&
+                item['licenseStatus'] != 'verified_open_license' &&
+                File(item['path']?.toString() ?? '').existsSync())
             .toList();
         for (final track in restored) {
           track.putIfAbsent('id', () => DateTime.now().microsecondsSinceEpoch.toString());
@@ -342,6 +347,9 @@ class _OursMusicPageState extends State<OursMusicPage> {
           track.putIfAbsent('favorite', () => false);
         }
         tracks.addAll(restored);
+        if (restored.length != savedTracks.length) {
+          await prefs.setString('ours_local_music_v2', jsonEncode(restored));
+        }
       }
       final rawPlaylists = prefs.getString('ours_music_playlists_v1');
       if (rawPlaylists != null) {
