@@ -1362,6 +1362,24 @@ function onYouTubeIframeAPIReady(){
         });
       }
       await controller.setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          // Keep YouTube playback inside OURS. The official iframe player may
+          // expose links that navigate to the YouTube watch page or another app;
+          // prevent top-level exits while allowing the embedded player/resources.
+          if (youtubeWebMode && request.isMainFrame) {
+            final target = Uri.tryParse(request.url);
+            if (target == null) return NavigationDecision.prevent;
+            final host = target.host.toLowerCase();
+            final isYouTubeHost = host == 'youtube.com' ||
+                host.endsWith('.youtube.com') ||
+                host == 'youtube-nocookie.com' ||
+                host.endsWith('.youtube-nocookie.com');
+            final isAllowedPlayerPage = isYouTubeHost &&
+                (target.path == '/' || target.path.startsWith('/embed/'));
+            if (!isAllowedPlayerPage) return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
         onWebResourceError: (error) {
           if (mounted && error.isForMainFrame == true) {
             setState(() => playerError = _t(context, 'تعذر تحميل صفحة المحتوى داخل المشغل.', 'Could not load this content page in the in-app player.'));
