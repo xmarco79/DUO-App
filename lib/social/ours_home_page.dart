@@ -1589,6 +1589,12 @@ function onYouTubeIframeAPIReady(){
     }
   }
 
+  Future<void> _openCatalog() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const _OursCatalogBrowserPage(),
+    ));
+  }
+
   Future<void> _start() async {
     final raw = url.text.trim();
     final uri = Uri.tryParse(raw);
@@ -1801,6 +1807,52 @@ function onYouTubeIframeAPIReady(){
               ]),
             ]),
           ]),
+        ),
+        const SizedBox(height: 14),
+        _watchSurface(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _g.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _g.withValues(alpha: .25)),
+                ),
+                child: const Icon(Icons.movie_filter_rounded, color: _g, size: 23),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _t(context, 'اكتشف أين يُعرض العمل', 'Discover where to watch'),
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _t(context, 'ابحث في كتالوج واسع واعرف المنصة المتاحة والترجمة العربية.', 'Search a broad catalog for available platforms and Arabic subtitles.'),
+                      style: const TextStyle(color: _l, fontSize: 10, height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: _t(context, 'فتح دليل المشاهدة', 'Open watch guide'),
+                onPressed: _openCatalog,
+                style: IconButton.styleFrom(
+                  backgroundColor: _g,
+                  foregroundColor: _navy,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 17),
         if (current == null) ...[
@@ -2049,6 +2101,115 @@ function onYouTubeIframeAPIReady(){
     player?.dispose();
     if (channel != null) db.removeChannel(channel!);
     super.dispose();
+  }
+}
+
+class _OursCatalogBrowserPage extends StatefulWidget {
+  const _OursCatalogBrowserPage();
+
+  @override
+  State<_OursCatalogBrowserPage> createState() => _OursCatalogBrowserPageState();
+}
+
+class _OursCatalogBrowserPageState extends State<_OursCatalogBrowserPage> {
+  late final WebViewController _controller;
+  int _progress = 0;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(_navy)
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (progress) {
+          if (mounted) setState(() => _progress = progress);
+        },
+        onPageStarted: (_) {
+          if (mounted) setState(() { _failed = false; _progress = 0; });
+        },
+        onPageFinished: (_) {
+          if (mounted) setState(() => _progress = 100);
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) setState(() => _failed = true);
+        },
+      ))
+      ..loadRequest(Uri.parse('https://what2c.tv/ar'));
+  }
+
+  Future<bool> _handleBack() async {
+    if (await _controller.canGoBack()) {
+      await _controller.goBack();
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WillPopScope(
+      onWillPop: _handleBack,
+      child: Scaffold(
+        backgroundColor: _navy,
+        appBar: AppBar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          titleSpacing: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_t(context, 'دليل المشاهدة', 'Watch guide'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(_t(context, 'اكتشف المنصة والترجمة المتاحة', 'Find platforms and subtitle availability'),
+                style: const TextStyle(fontSize: 9, color: _l, fontWeight: FontWeight.w500)),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: _t(context, 'تحديث', 'Reload'),
+              onPressed: () => _controller.reload(),
+              icon: const Icon(Icons.refresh_rounded, color: _g),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (_progress < 100 && !_failed)
+              LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100,
+                minHeight: 2, color: _g, backgroundColor: _p),
+            Expanded(
+              child: _failed
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded, color: _l, size: 38),
+                            const SizedBox(height: 12),
+                            Text(_t(context, 'تعذر تحميل دليل المشاهدة داخل التطبيق.', 'The watch guide could not be loaded in the app.'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 13)),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: () => _controller.loadRequest(Uri.parse('https://what2c.tv/ar')),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: Text(_t(context, 'إعادة المحاولة', 'Try again')),
+                              style: FilledButton.styleFrom(backgroundColor: _g, foregroundColor: _navy),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : WebViewWidget(controller: _controller),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
