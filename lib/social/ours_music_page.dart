@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -538,331 +537,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
     _notice(t('تمت إضافة المقطع إلى القائمة', 'Added to playlist'));
   }
 
-  String _commonsValue(dynamic value) {
-    if (value is! Map) return '';
-    return (value['value']?.toString() ?? '')
-        .replaceAll(RegExp(r'<[^>]*>'), ' ')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#039;', "'")
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
-
-  bool _isAllowedOpenLicense(String license) {
-    final value = license.trim();
-    return RegExp(r'^CC BY(?:-SA)?(?:\s|$)', caseSensitive: false).hasMatch(value) ||
-        RegExp(r'^CC0(?:\s|$)', caseSensitive: false).hasMatch(value) ||
-        value.toLowerCase().contains('public domain');
-  }
-
-  Future<List<Map<String, dynamic>>> _searchOpenMusic(String query) async {
-    final uri = Uri.https('commons.wikimedia.org', '/w/api.php', {
-      'action': 'query',
-      'generator': 'search',
-      'gsrsearch': 'filetype:audio ' + query.trim(),
-      'gsrnamespace': '6',
-      'gsrlimit': '30',
-      'prop': 'imageinfo',
-      'iiprop': 'url|extmetadata|mime|size',
-      'iiurlwidth': '480',
-      'format': 'json',
-    });
-    final response = await http.get(uri, headers: {
-      'Accept': 'application/json',
-      'User-Agent': 'OURS-App/1.0 (open music catalog)',
-    }).timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) {
-      throw Exception('Commons returned HTTP ' + response.statusCode.toString());
-    }
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    final queryData = decoded is Map ? decoded['query'] : null;
-    final pages = queryData is Map ? queryData['pages'] : null;
-    if (pages is! Map) return [];
-    final results = <Map<String, dynamic>>[];
-    for (final rawPage in pages.values) {
-      if (rawPage is! Map) continue;
-      final infoList = rawPage['imageinfo'];
-      if (infoList is! List || infoList.isEmpty || infoList.first is! Map) continue;
-      final info = infoList.first as Map;
-      final mime = info['mime']?.toString() ?? '';
-      if (!mime.startsWith('audio/')) continue;
-      final metadata = info['extmetadata'];
-      if (metadata is! Map) continue;
-      final license = _commonsValue(metadata['LicenseShortName']);
-      if (!_isAllowedOpenLicense(license)) continue;
-      final audioUrl = info['url']?.toString() ?? '';
-      if (!audioUrl.startsWith('https://')) continue;
-      final objectName = _commonsValue(metadata['ObjectName']);
-      final title = objectName.isNotEmpty
-          ? objectName
-          : (rawPage['title']?.toString() ?? '').replaceFirst('File:', '');
-      final artist = _commonsValue(metadata['Artist']);
-      results.add({
-        'name': title,
-        'artist': artist,
-        'licenseName': license,
-        'licenseUrl': _commonsValue(metadata['LicenseUrl']),
-        'audioUrl': audioUrl,
-        'coverUrl': info['thumburl']?.toString() ?? '',
-        'sourceUrl': info['descriptionurl']?.toString() ?? '',
-        'rightsHolder': artist,
-        'composer': _commonsValue(metadata['Composer']),
-        'publisher': _commonsValue(metadata['Publisher']),
-        'mime': mime,
-      });
-    }
-    return results;
-  }
-
-  Future<void> _downloadOpenMusic(Map<String, dynamic> item) async {
-    if (busy) return;
-    setState(() => busy = true);
-    String? audioPath;
-    try {
-      final audioUri = Uri.parse(item['audioUrl'].toString());
-      final audioResponse = await http.get(audioUri).timeout(const Duration(minutes: 2));
-      if (audioResponse.statusCode != 200) {
-        throw Exception('Audio download failed (' + audioResponse.statusCode.toString() + ')');
-      }
-      if (audioResponse.bodyBytes.length > 80 * 1024 * 1024) {
-        throw Exception(t('حجم الملف يتجاوز الحد المسموح (80 ميجابايت)', 'File exceeds the 80 MB import limit'));
-      }
-      final directory = await _musicDirectory();
-      final id = DateTime.now().microsecondsSinceEpoch.toString();
-      var extension = audioUri.pathSegments.isNotEmpty
-          ? RegExp(r'\.[A-Za-z0-9]{2,5}$').stringMatch(audioUri.pathSegments.last) ?? '.audio'
-          : '.audio';
-      if (extension == '.audio' && item['mime'] == 'audio/ogg') extension = '.ogg';
-      final safeTitle = item['name'].toString().replaceAll(RegExp(r'[^a-zA-Z0-9._ -]'), '_');
-      final target = File(directory.path + '/commons_' + id + '_' +
-          (safeTitle.isEmpty ? 'track' : safeTitle) + extension);
-      await target.writeAsBytes(audioResponse.bodyBytes, flush: true);
-      audioPath = target.path;
-
-      String? coverPath;
-      final coverUrl = item['coverUrl']?.toString() ?? '';
-      if (coverUrl.startsWith('https://')) {
-        try {
-          final coverResponse = await http.get(Uri.parse(coverUrl))
-              .timeout(const Duration(seconds: 30));
-          if (coverResponse.statusCode == 200 &&
-              coverResponse.bodyBytes.length <= 8 * 1024 * 1024) {
-            final cover = File(directory.path + '/cover_' + id + '.jpg');
-            await cover.writeAsBytes(coverResponse.bodyBytes, flush: true);
-            coverPath = cover.path;
-          }
-        } catch (_) {}
-      }
-
-      tracks.add(<String, dynamic>{
-        'id': id,
-        'name': item['name']?.toString() ?? 'Untitled',
-        'path': target.path,
-        'artist': item['artist']?.toString() ?? '',
-        'album': '',
-        'genre': 'Open-licensed music',
-        'favorite': false,
-        'coverPath': coverPath ?? '',
-        'licenseName': item['licenseName'],
-        'licenseUrl': item['licenseUrl'],
-        'sourceUrl': item['sourceUrl'],
-        'rightsHolder': item['rightsHolder'],
-        'composer': item['composer'],
-        'publisher': item['publisher'],
-        'licenseStatus': 'verified_open_license',
-        'source': 'Wikimedia Commons',
-        'attribution': [
-          item['artist'], item['name'], item['licenseName'], item['sourceUrl'],
-        ].where((value) => value != null && value.toString().trim().isNotEmpty).join(' — '),
-      });
-      await _persist();
-      if (mounted) {
-        setState(() {});
-        _notice(t('تم تنزيل المقطع المرخّص وإضافته إلى مكتبتك', 'Licensed track downloaded to your library'));
-      }
-    } catch (error) {
-      if (audioPath != null) {
-        try { await File(audioPath).delete(); } catch (_) {}
-      }
-      _notice(t('تعذر تنزيل المقطع: ' + error.toString(), 'Could not download track: ' + error.toString()));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _openMusicDiscovery() async {
-    final controller = TextEditingController();
-    List<Map<String, dynamic>> results = [];
-    bool searching = false;
-    String? errorText;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: _mn,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refreshSheet) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * .78,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Center(child: Container(width: 42, height: 4,
-                  decoration: BoxDecoration(color: _ml.withValues(alpha: .45), borderRadius: BorderRadius.circular(8)))),
-                const SizedBox(height: 18),
-                Text(t('اكتشف الموسيقى المرخّصة', 'DISCOVER OPEN MUSIC'),
-                  style: const TextStyle(color: _mg, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-                const SizedBox(height: 6),
-                Text(t(
-                  'ابحث في الملفات الصوتية على ويكيميديا كومنز. تظهر فقط الملفات ذات التراخيص المفتوحة التي تسمح بإعادة الاستخدام.',
-                  'Search Wikimedia Commons audio. Only files with open licenses permitting reuse are shown.',
-                ), style: const TextStyle(color: _ml, fontSize: 11, height: 1.45)),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: TextField(
-                    controller: controller,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) async {
-                      if (controller.text.trim().isEmpty) return;
-                      refreshSheet(() { searching = true; errorText = null; });
-                      try {
-                        final found = await _searchOpenMusic(controller.text);
-                        refreshSheet(() { results = found; searching = false; });
-                      } catch (error) {
-                        refreshSheet(() { searching = false; errorText = error.toString(); });
-                      }
-                    },
-                    decoration: InputDecoration(
-                      hintText: t('اسم فنان أو نوع موسيقى', 'Artist or music style'),
-                      filled: true, fillColor: _mp,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                    ),
-                  )),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    onPressed: searching || controller.text.trim().isEmpty ? null : () async {
-                      refreshSheet(() { searching = true; errorText = null; });
-                      try {
-                        final found = await _searchOpenMusic(controller.text);
-                        refreshSheet(() { results = found; searching = false; });
-                      } catch (error) {
-                        refreshSheet(() { searching = false; errorText = error.toString(); });
-                      }
-                    },
-                    icon: const Icon(Icons.search_rounded),
-                  ),
-                ]),
-                const SizedBox(height: 10),
-                if (searching) const LinearProgressIndicator(color: _mg),
-                if (errorText != null) Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(errorText!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
-                ),
-                Expanded(child: results.isEmpty
-                    ? Center(child: Text(t('ابحث عن مقطع لعرض النتائج المتاحة.', 'Search for a track to see available results.'),
-                        style: const TextStyle(color: _ml, fontSize: 12)))
-                    : ListView.separated(
-                        itemCount: results.length,
-                        separatorBuilder: (_, __) => Divider(color: _ml.withValues(alpha: .12)),
-                        itemBuilder: (context, index) {
-                          final item = results[index];
-                          final coverUrl = item['coverUrl']?.toString() ?? '';
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: SizedBox(
-                              width: 52, height: 52,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: coverUrl.startsWith('https://')
-                                    ? Image.network(coverUrl, fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => const Icon(Icons.music_note_rounded, color: _mg))
-                                    : const Icon(Icons.music_note_rounded, color: _mg),
-                              ),
-                            ),
-                            title: Text(item['name']?.toString() ?? '',
-                              maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-                            subtitle: Text([
-                              if ((item['artist']?.toString() ?? '').isNotEmpty) item['artist'],
-                              item['licenseName'],
-                            ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: _ml, fontSize: 10)),
-                            trailing: IconButton(
-                              tooltip: t('تنزيل وإضافة', 'Download and add'),
-                              onPressed: busy ? null : () async {
-                                await _downloadOpenMusic(item);
-                                if (sheetContext.mounted) refreshSheet(() {});
-                              },
-                              icon: const Icon(Icons.download_rounded, color: _mg),
-                            ),
-                          );
-                        },
-                      )),
-                const SizedBox(height: 4),
-                Text(t('تحقق من صفحة المصدر وشروط الترخيص قبل أي إعادة مشاركة خارج مكتبتك.',
-                    'Review the source page and license terms before sharing outside your library.'),
-                  style: const TextStyle(color: _ml, fontSize: 9)),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-    controller.dispose();
-  }
-
-  Future<void> _showTrackRights(int index) async {
-    final track = tracks[index];
-    final fields = <List<String>>[
-      [t('الفنان / صاحب الحقوق', 'Artist / rights holder'), track['rightsHolder']?.toString() ?? track['artist']?.toString() ?? ''],
-      [t('الملحن', 'Composer'), track['composer']?.toString() ?? ''],
-      [t('الناشر', 'Publisher'), track['publisher']?.toString() ?? ''],
-      [t('الترخيص', 'License'), track['licenseName']?.toString() ?? ''],
-      [t('المصدر', 'Source'), track['source']?.toString() ?? ''],
-      [t('رابط الترخيص', 'License URL'), track['licenseUrl']?.toString() ?? ''],
-      [t('صفحة المصدر', 'Source page'), track['sourceUrl']?.toString() ?? ''],
-      [t('نص النسبة', 'Attribution'), track['attribution']?.toString() ?? ''],
-    ].where((field) => field[1].trim().isNotEmpty).toList();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _mp,
-        title: Text(t('حقوق المقطع ومصدره', 'Track rights and source'),
-          style: const TextStyle(color: _mg, fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final field in fields) ...[
-                  Text(field[0], style: const TextStyle(color: _ml, fontSize: 10)),
-                  const SizedBox(height: 3),
-                  SelectableText(field[1], style: const TextStyle(color: Colors.white, fontSize: 12)),
-                  const SizedBox(height: 10),
-                ],
-                if (track['licenseStatus'] != 'verified_open_license')
-                  Text(t('هذا المقطع مستورد من جهازك؛ تحقق من حقوق استخدامه بشكل مستقل.',
-                    'This track was imported from your device; verify its usage rights separately.'),
-                    style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext),
-            child: Text(t('إغلاق', 'Close'))),
-        ],
-      ),
-    );
-  }
-
   Future<void> _editTrack(int index) async {
     final track = tracks[index];
     final name = TextEditingController(text: track['name']?.toString() ?? '');
@@ -1103,11 +777,6 @@ class _OursMusicPageState extends State<OursMusicPage> {
                         Text(t('مكتبتكما الصوتية', 'Your private music space'), style: const TextStyle(color: _ml, fontSize: 11)),
                       ])),
                       IconButton.filledTonal(
-                        onPressed: busy ? null : _openMusicDiscovery,
-                        tooltip: t('اكتشف الموسيقى المرخّصة', 'Discover open music'),
-                        icon: const Icon(Icons.explore_outlined),
-                      ),
-                      IconButton.filledTonal(
                         onPressed: busy ? null : _addTracks,
                         tooltip: t('استيراد الموسيقى', 'Import music'),
                         icon: const Icon(Icons.add_rounded),
@@ -1255,8 +924,8 @@ class _OursMusicPageState extends State<OursMusicPage> {
                     Text(tracks.isEmpty ? t('مكتبتك تنتظر أول مقطع', 'Your library is waiting for its first track') : t('لا توجد نتائج هنا', 'Nothing found here'),
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 7),
-                    Text(t('أضف ملفات صوتية تملك حق استخدامها، ثم رتّبها في قوائمك.',
-                        'Import audio files you have the right to use, then organize them into playlists.'),
+                    Text(t('أضف مقاطعك من جهازك، وستظهر هنا كبطاقات يمكنك تشغيلها وترتيبها في قوائمك.',
+                        'Import tracks from your device. They appear here as cards you can play and organize into playlists.'),
                       textAlign: TextAlign.center, style: const TextStyle(color: _ml, fontSize: 12)),
                     const SizedBox(height: 14),
                     FilledButton.icon(onPressed: busy ? null : _addTracks, icon: const Icon(Icons.library_add_rounded), label: Text(t('إضافة مقاطع', 'Add tracks'))),
@@ -1266,64 +935,147 @@ class _OursMusicPageState extends State<OursMusicPage> {
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(14, 2, 14, 100),
-                sliver: SliverList.separated(
-                  itemCount: visible.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 5),
-                  itemBuilder: (context, index) {
-                    final entry = visible[index];
-                    final trackIndex = entry.key;
-                    final track = entry.value;
-                    final active = trackIndex == current;
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: active ? _mg.withValues(alpha: .12) : _mp.withValues(alpha: .72),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: active ? _mg.withValues(alpha: .5) : Colors.transparent),
-                      ),
-                      child: ListTile(
-                        onTap: () => _play(trackIndex),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(13),
-                          child: SizedBox(
-                            width: 46, height: 46,
-                            child: _trackCoverWidget(track, 46, 13, _mg),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 210,
+                    mainAxisExtent: 224,
+                    crossAxisSpacing: 11,
+                    mainAxisSpacing: 11,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final entry = visible[index];
+                      final trackIndex = entry.key;
+                      final track = entry.value;
+                      final active = trackIndex == current;
+                      return Material(
+                        color: active ? _mg.withValues(alpha: .13) : _mp.withValues(alpha: .82),
+                        borderRadius: BorderRadius.circular(19),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(19),
+                          onTap: () => _play(trackIndex),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(19),
+                              border: Border.all(
+                                color: active ? _mg.withValues(alpha: .58) : _ml.withValues(alpha: .10),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: _trackCoverWidget(track, 150, 14, _mg),
+                                      ),
+                                      PositionedDirectional(
+                                        top: 6,
+                                        end: 6,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: _mn.withValues(alpha: .72),
+                                            borderRadius: BorderRadius.circular(11),
+                                          ),
+                                          child: IconButton(
+                                            visualDensity: VisualDensity.compact,
+                                            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: () => _toggleFavorite(trackIndex),
+                                            icon: Icon(
+                                              track['favorite'] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                              color: track['favorite'] == true ? const Color(0xFFFF829F) : Colors.white,
+                                              size: 17,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      PositionedDirectional(
+                                        bottom: 7,
+                                        end: 7,
+                                        child: Container(
+                                          width: 35,
+                                          height: 35,
+                                          decoration: const BoxDecoration(color: _mg, shape: BoxShape.circle),
+                                          child: Icon(
+                                            active && playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                            color: _mn,
+                                            size: 22,
+                                          ),
+                                        ),
+                                      ),
+                                      if (active)
+                                        PositionedDirectional(
+                                          top: 7,
+                                          start: 7,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: _mn.withValues(alpha: .82),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: Text(t('يعمل الآن', 'NOW PLAYING'),
+                                              style: const TextStyle(color: _mg, fontSize: 8, fontWeight: FontWeight.w900)),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                _OursMarqueeText(
+                                  track['name']?.toString() ?? '',
+                                  style: TextStyle(
+                                    color: active ? _mg : Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        (track['artist']?.toString().trim().isNotEmpty ?? false)
+                                            ? track['artist'].toString()
+                                            : t('فنان غير محدد', 'Unknown artist'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: _ml, fontSize: 10),
+                                      ),
+                                    ),
+                                    PopupMenuButton<String>(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(minWidth: 150),
+                                      iconSize: 18,
+                                      color: _mp,
+                                      onSelected: (value) {
+                                        if (value == 'edit') _editTrack(trackIndex);
+                                        if (value == 'playlist') _addToPlaylist(trackIndex);
+                                        if (value == 'remove') _removeTrack(trackIndex);
+                                      },
+                                      itemBuilder: (_) => [
+                                        PopupMenuItem(value: 'edit', child: Text(t('تعديل التفاصيل', 'Edit details'))),
+                                        PopupMenuItem(value: 'playlist', child: Text(t('إضافة إلى قائمة', 'Add to playlist'))),
+                                        PopupMenuItem(value: 'remove', child: Text(t('إزالة من المكتبة', 'Remove from library'))),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        title: _OursMarqueeText(track['name']?.toString() ?? '', style: TextStyle(color: active ? _mg : Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
-                        subtitle: Text([
-                          if ((track['artist']?.toString() ?? '').isNotEmpty) track['artist'],
-                          if ((track['album']?.toString() ?? '').isNotEmpty) track['album'],
-                          if ((track['artist']?.toString() ?? '').isEmpty && (track['album']?.toString() ?? '').isEmpty) t('أكمل بيانات المقطع', 'Add track details'),
-                        ].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ml, fontSize: 10)),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _toggleFavorite(trackIndex),
-                            icon: Icon(track['favorite'] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              color: track['favorite'] == true ? const Color(0xFFFF829F) : _ml, size: 20),
-                          ),
-                          PopupMenuButton<String>(
-                            color: _mp,
-                            onSelected: (value) {
-                              if (value == 'edit') _editTrack(trackIndex);
-                              if (value == 'rights') _showTrackRights(trackIndex);
-                              if (value == 'playlist') _addToPlaylist(trackIndex);
-                              if (value == 'remove') _removeTrack(trackIndex);
-                            },
-                            itemBuilder: (_) => [
-                              PopupMenuItem(value: 'edit', child: Text(t('تعديل التفاصيل', 'Edit details'))),
-                              if (track['licenseStatus'] == 'verified_open_license') PopupMenuItem(value: 'rights', child: Text(t('حقوق المقطع والمصدر', 'Track rights and source'))),
-                              PopupMenuItem(value: 'playlist', child: Text(t('إضافة إلى قائمة', 'Add to playlist'))),
-                              PopupMenuItem(value: 'remove', child: Text(t('إزالة من المكتبة', 'Remove from library'))),
-                            ],
-                          ),
-                        ]),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                    childCount: visible.length,
+                  ),
                 ),
               ),
+
           ],
         ),
       ),
