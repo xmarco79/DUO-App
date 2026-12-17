@@ -1246,7 +1246,7 @@ class _WatchState extends State<_WatchView> {
   }
 
   String _youtubePlayerHtml({String? videoId, String? playlistId}) {
-    final mediaConfig = playlistId == null ? "videoId:'$videoId'," : '';
+    final mediaConfig = videoId == null ? '' : "videoId:'$videoId',";
     final playlistConfig = playlistId == null
         ? ''
         : ", listType:'playlist', list:'$playlistId'";
@@ -1278,6 +1278,7 @@ function onYouTubeIframeAPIReady(){
       if (playlistId != null && playlistId.isNotEmpty) {
         return Uri.https('www.youtube.com', '/embed/videoseries', {
           'list': playlistId,
+          if (uri.queryParameters['v']?.isNotEmpty == true) 'v': uri.queryParameters['v']!,
           'playsinline': '1',
           'enablejsapi': '1',
         });
@@ -1381,11 +1382,15 @@ function onYouTubeIframeAPIReady(){
         youtubeWebMode = sourceHost == 'youtu.be' ||
             sourceHost == 'youtube.com' || sourceHost.endsWith('.youtube.com') ||
             sourceHost == 'youtube-nocookie.com' || sourceHost.endsWith('.youtube-nocookie.com');
-        if (youtubeWebMode && resolvedUri.pathSegments.isNotEmpty) {
+        final isYouTubeEmbed = youtubeWebMode &&
+            resolvedUri.pathSegments.length >= 2 &&
+            resolvedUri.pathSegments.first == 'embed';
+        if (isYouTubeEmbed) {
           final playlistId = resolvedUri.pathSegments.last == 'videoseries'
               ? resolvedUri.queryParameters['list']
               : null;
-          final videoId = playlistId == null ? resolvedUri.pathSegments.last : null;
+          final videoId = resolvedUri.queryParameters['v'] ??
+              (playlistId == null ? resolvedUri.pathSegments.last : null);
           await controller.loadHtmlString(
             _youtubePlayerHtml(videoId: videoId, playlistId: playlistId),
             baseUrl: 'https://www.youtube.com',
