@@ -2321,15 +2321,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
                 child:ClipRRect(
                  borderRadius:BorderRadius.circular(16),
                  child:Stack(children:[
-                  if(m['mime_type']?.toString().startsWith('video/')==true)
+                  if(_oursMessageIsVideo(m))
                    _TemporaryVideoAspectPreview(url:'',accent:skin.accent,file:File(localImagePath))
                   else
                    ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.file(File(localImagePath),fit:BoxFit.contain)),
                   Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                   Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                   Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                   Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                    const SizedBox(height:8),
-                   Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                   Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                   ])))),
                   
                  ]),
@@ -2338,15 +2338,15 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
               )
               :FutureBuilder<String>(future:_signed(path),builder:(c,s)=>s.hasData
                ?InkWell(onTap:()=>_consumeTemporaryMedia(m['id'].toString()),borderRadius:BorderRadius.circular(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:178,maxHeight:220),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Stack(children:[
-                if(m['mime_type']?.toString().startsWith('video/')==true)
+                if(_oursMessageIsVideo(m))
                  _TemporaryVideoAspectPreview(url:s.data!,accent:skin.accent)
                 else
                  ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:30,sigmaY:30),child:Image.network(s.data!,fit:BoxFit.contain,color:skin.accent.withValues(alpha:.16),colorBlendMode:BlendMode.overlay)),
                 Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[skin.bg.withValues(alpha:.28),skin.accent.withValues(alpha:.14),skin.partner.withValues(alpha:.40)])))),
                 Positioned.fill(child:Center(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
-                 Icon(m['mime_type']?.toString().startsWith('video/')==true?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
+                 Icon(_oursMessageIsVideo(m)?Icons.play_circle_fill_rounded:Icons.visibility_rounded,color:Colors.white,size:34),
                  const SizedBox(height:8),
-                 Text(m['mime_type']?.toString().startsWith('video/')==true?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
+                 Text(_oursMessageIsVideo(m)?t('اضغط لمشاهدة الفيديو','Tap to view video'):((m['max_views']==2)?t('اضغط لفتح · مرتين','Tap to open · twice'):t('اضغط لفتح الصورة','Tap to open image')),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),textAlign:TextAlign.center)
                 ]))))
                ]))))
                :s.hasError?InkWell(onTap:(){urls.remove(path);setState((){});},borderRadius:BorderRadius.circular(16),child:Container(width:160,height:110,decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(16),border:Border.all(color:skin.accent.withValues(alpha:.28))),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.refresh_rounded,color:skin.accent,size:27),const SizedBox(height:6),Text(t('تعذر تحميل المعاينة · اضغط لإعادة المحاولة','Preview failed · Tap to retry'),textAlign:TextAlign.center,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))]))):SizedBox(width:160,height:110,child:Center(child:CircularProgressIndicator(color:skin.accent,strokeWidth:2))))
