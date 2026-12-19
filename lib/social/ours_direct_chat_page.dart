@@ -1146,7 +1146,65 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final captionController=TextEditingController();_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
    final size=MediaQuery.of(ctx).size;
-   Widget tool(String key,IconData icon)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child(Material(color:Colors.black.withValues(alpha:.28),shape:const CircleBorder(),child:InkWell(customBorder:const CircleBorder(),onTap:()=>setEditor(()=>activeTool=activeTool==key?'':key),child:Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:activeTool==key?skin.accent.withValues(alpha:.35):Colors.white.withValues(alpha:.10),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Icon(icon,color:activeTool==key?skin.accent:Colors.white,size:21)))));
+   Widget tool(String key, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Material(
+        color: Colors.black.withValues(alpha: .28),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => setEditor(() {
+            activeTool = activeTool == key ? '' : key;
+          }),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: activeTool == key
+                  ? skin.accent.withValues(alpha: .35)
+                  : Colors.white.withValues(alpha: .10),
+              border: Border.all(color: skin.accent.withValues(alpha: .3)),
+            ),
+            child: Icon(
+              icon,
+              color: activeTool == key ? skin.accent : Colors.white,
+              size: 21,
+            ),
+          ),
+        ),
+      ),
+    );
+   }
+   Widget modeButton(String value) {
+    final selected = mode == value;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 4),
+      child: InkWell(
+        onTap: () => setEditor(() => mode = value),
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          width: 35,
+          height: 35,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? skin.accent : Colors.white.withValues(alpha: .1),
+            border: Border.all(color: skin.accent.withValues(alpha: .5)),
+          ),
+          child: Text(
+            value == 'normal' ? '∞' : value == 'once' ? '1' : '2',
+            style: TextStyle(
+              color: selected ? skin.bg : Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ),
+    );
+   }
    Widget panel(Widget content){return Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xCC171326),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:content);}
    Widget slider(String label,double value,double min,double max,ValueChanged<double> onChanged)=>Row(children:[SizedBox(width:65,child:Text(label,style:TextStyle(color:skin.accent,fontSize:10))),Expanded(child:Slider(value:value,min:min,max:max,activeColor:skin.accent,onChanged:onChanged))]);
    return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
@@ -1215,7 +1273,65 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   try{
    final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
     final size=MediaQuery.of(ctx).size;
-    Widget tool(String key,IconData icon)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Material(color:Colors.black.withValues(alpha:.3),shape:const CircleBorder(),child:InkWell(customBorder:const CircleBorder(),onTap:()=>setEditor(()=>activeTool=activeTool==key?'':key),child:Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:activeTool==key?skin.accent.withValues(alpha:.35):Colors.white.withValues(alpha:.1),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Icon(icon,color:activeTool==key?skin.accent:Colors.white,size:21)))));
+   Widget tool(String key, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Material(
+        color: Colors.black.withValues(alpha: .3),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => setEditor(() {
+            activeTool = activeTool == key ? '' : key;
+          }),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: activeTool == key
+                  ? skin.accent.withValues(alpha: .35)
+                  : Colors.white.withValues(alpha: .10),
+              border: Border.all(color: skin.accent.withValues(alpha: .3)),
+            ),
+            child: Icon(
+              icon,
+              color: activeTool == key ? skin.accent : Colors.white,
+              size: 21,
+            ),
+          ),
+        ),
+      ),
+    );
+   }
+   Widget modeButton(String value) {
+    final selected = mode == value;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 4),
+      child: InkWell(
+        onTap: () => setEditor(() => mode = value),
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          width: 35,
+          height: 35,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? skin.accent : Colors.white.withValues(alpha: .1),
+            border: Border.all(color: skin.accent.withValues(alpha: .5)),
+          ),
+          child: Text(
+            value == 'normal' ? '∞' : value == 'once' ? '1' : '2',
+            style: TextStyle(
+              color: selected ? skin.bg : Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ),
+    );
+   }
     Widget panel(Widget content){return Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xCC171326),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:content);}
     return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
      Positioned.fill(child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller)))),
@@ -1247,7 +1363,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       Row(children:[
        Expanded(child:TextField(controller:captionController,minLines:1,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),prefixIcon:Icon(Icons.add_circle_outline_rounded,color:skin.accent),border:InputBorder.none))),
        IconButton(onPressed:()=>_startRecording(),icon:Icon(Icons.mic_none_rounded,color:skin.accent)),
-       for(final v in ['normal','once','twice'])Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode=v),borderRadius:BorderRadius.circular(30),child:Container(width:35,height:35,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:mode==v?skin.accent:Colors.white.withValues(alpha:.1),border:Border.all(color:skin.accent.withValues(alpha:.5))),child:Text(v=='normal'?'∞':v=='once'?'1':'2',style:TextStyle(color:mode==v?skin.bg:Colors.white,fontSize:15,fontWeight:FontWeight.w900))))),
+       for (final value in ['normal', 'once', 'twice']) modeButton(value),
        const SizedBox(width:4),
        IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:exporting?null:()async{
         final st=trimStart.round(),en=trimEnd.round();if(en<=st||en-st<500){_show(t('حدد مدة قص صحيحة','Choose a valid trim range'));return;}
