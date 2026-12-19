@@ -1091,7 +1091,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }
   return ColorFilter.matrix(combined.expand((row)=>row).toList());
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0}) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{List<List<Offset>> redactions=const [],String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
@@ -1133,11 +1133,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   ];
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+  for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth:(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
-  var mode='normal',filter=0;var exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,rotationDegrees=0.0;var crop=1.0;var cropRatio='free';var quarterTurns=0;var flipH=false,flipV=false;var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
+  var mode='normal',filter=0;var exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,rotationDegrees=0.0;var crop=1.0;var cropRatio='free';var quarterTurns=0;var flipH=false,flipV=false;var drawing=false,privacyMode=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[],redactions=<List<Offset>>[];var activeStroke=<Offset>[];
   final captionController=TextEditingController();
   _previewCaption='';
   _editedPreviewBytes=null;
@@ -1150,22 +1151,23 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      _previewTopTool(t('تدوير','Rotate'),Icons.rotate_right_rounded,()=>setEditor(()=>quarterTurns=(quarterTurns+1)%4),quarterTurns!=0),
      _previewTopTool(t('عكس أفقي','Flip H'),Icons.flip_rounded,()=>setEditor(()=>flipH=!flipH),flipH),
      _previewTopTool(t('عكس رأسي','Flip V'),Icons.flip_camera_android_rounded,()=>setEditor(()=>flipV=!flipV),flipV),
-     _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor(()=>drawing=!drawing),drawing),
+     _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor(()=>{drawing=!drawing;privacyMode=false;}),drawing),
+     _previewTopTool(t('إخفاء بيانات','Redact'),Icons.visibility_off_rounded,()=>setEditor(()=>{privacyMode=!privacyMode;drawing=false;}),privacyMode),
      _previewTopTool(t('فلتر','Filter'),Icons.filter_vintage_rounded,()=>setEditor(()=>filter=(filter+1)%15),filter!=0),
      _previewTopTool('HD',Icons.hd_rounded,()=>setEditor(()=>hd=!hd),hd),
      _previewTopTool(t('قبل/بعد','Before/After'),Icons.compare_rounded,()=>setEditor(()=>showOriginal=!showOriginal),showOriginal),
     ]))),
 
     Expanded(child:Center(child:video?Container(width:double.infinity,margin:const EdgeInsets.all(16),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(22)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.video_file_rounded,color:skin.accent,size:72),Text(name,style:TextStyle(color:skin.accent),maxLines:2,overflow:TextOverflow.ellipsis)])):LayoutBuilder(builder:(context,constraints)=>GestureDetector(
-     onPanStart:drawing?(d)=>setEditor(()=>activeStroke=[Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1).toDouble(),(d.localPosition.dy/constraints.maxHeight).clamp(0,1).toDouble())]):null,
-     onPanUpdate:drawing?(d)=>setEditor(()=>activeStroke.add(Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1),(d.localPosition.dy/constraints.maxHeight).clamp(0,1)))):null,
+     onPanStart:(drawing||privacyMode)?(d)=>setEditor(()=>activeStroke=[Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1).toDouble(),(d.localPosition.dy/constraints.maxHeight).clamp(0,1).toDouble())]):null,
+     onPanUpdate:(drawing||privacyMode)?(d)=>setEditor(()=>activeStroke.add(Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1),(d.localPosition.dy/constraints.maxHeight).clamp(0,1)))):null,
      onPanEnd:drawing?(_)=>setEditor((){if(activeStroke.isNotEmpty)strokes.add(List<Offset>.from(activeStroke));activeStroke=[];}):null,
      child:RotatedBox(quarterTurns:quarterTurns,child:Transform.rotate(angle:rotationDegrees*math.pi/180,child:Transform(
       alignment:Alignment.center,
       transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),
       child:Stack(fit:StackFit.expand,children:[
        Center(child:Transform.scale(scale:crop,child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:constraints.maxWidth,height:constraints.maxHeight)))),
-       CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty)activeStroke])),
+       CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])),
       ]),
      ))) ,
     )))),
@@ -1186,10 +1188,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      const SizedBox(height:6),Row(children:[
       Expanded(child:Text(t('المعاينة','Preview'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))),
       TextButton.icon(onPressed:()=>setEditor(()=>showOriginal=!showOriginal),icon:Icon(showOriginal?Icons.auto_awesome:Icons.compare,color:skin.accent,size:16),label:Text(showOriginal?t('عرض التعديلات','Show edits'):t('قبل / بعد','Before / after'),style:TextStyle(color:skin.accent,fontSize:10))),
-      IconButton(onPressed:()=>setEditor(()=>strokes.isEmpty?null:strokes.removeLast()),tooltip:t('تراجع عن آخر خط','Undo last stroke'),icon:Icon(Icons.undo_rounded,color:skin.accent)),
-      IconButton(onPressed:()=>setEditor(()=>strokes.clear()),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
+      IconButton(onPressed:()=>setEditor(()=>redactions.isNotEmpty?redactions.removeLast():strokes.isEmpty?null:strokes.removeLast()),tooltip:t('تراجع عن آخر خط','Undo last stroke'),icon:Icon(Icons.undo_rounded,color:skin.accent)),
+      IconButton(onPressed:()=>setEditor(()=>strokes.clear();redactions.clear()),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
      ]),
-     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الدقة الأصلية','Original resolution'):t('دقة متوازنة · حد أقصى 1920px','Balanced resolution · max 1920px'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;exposure=0;contrast=1;saturation=1;crop=1;cropRatio='free';flipH=false;flipV=false;drawing=false;strokes.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
+     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الدقة الأصلية','Original resolution'):t('دقة متوازنة · حد أقصى 1920px','Balanced resolution · max 1920px'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;exposure=0;contrast=1;saturation=1;crop=1;cropRatio='free';flipH=false;flipV=false;drawing=false;privacyMode=false;strokes.clear();redactions.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
      Wrap(spacing:7,children:[
       ChoiceChip(label:Text(t('عادية','Normal')),selected:mode=='normal',onSelected:(_)=>setEditor(()=>mode='normal')),
       ChoiceChip(label:Text(t('مرة واحدة','Once')),selected:mode=='once',onSelected:(_)=>setEditor(()=>mode='once')),
@@ -1214,7 +1216,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     )),
     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,14),child:Row(children:[
      Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
-     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
+     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
   )));
@@ -3954,12 +3956,13 @@ class _ChatDetailTile extends StatelessWidget{
 
 
 class _PreviewStrokePainter extends CustomPainter{
- final List<List<Offset>> strokes;
- const _PreviewStrokePainter(this.strokes);
+ final List<List<Offset>> strokes,redactions;
+ const _PreviewStrokePainter(this.strokes,{this.redactions=const []});
  @override void paint(Canvas canvas,Size size){
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final point in stroke.skip(1)){path.lineTo(point.dx*size.width,point.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=4..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+  for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final point in stroke.skip(1)){path.lineTo(point.dx*size.width,point.dy*size.height);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=26..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
  }
- @override bool shouldRepaint(covariant _PreviewStrokePainter old)=>old.strokes!=strokes;
+ @override bool shouldRepaint(covariant _PreviewStrokePainter old)=>old.strokes!=strokes||old.redactions!=redactions;
 }
 
 
