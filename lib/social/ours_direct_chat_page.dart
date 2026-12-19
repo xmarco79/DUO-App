@@ -1156,8 +1156,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  Future<void> _pickImageWithMode() async{
   try{
    final f=await picker.pickImage(source:ImageSource.gallery,imageQuality:100,maxWidth:4096,maxHeight:4096);if(f==null)return;
-   final bytes=await f.readAsBytes();final mode=await _previewMedia(bytes:bytes,name:f.name,video:false);if(mode==null)return;final edited=_editedPreviewBytes??bytes;_editedPreviewBytes=null;
-   final ext=f.name.split('.').last.toLowerCase();final name=['png','webp'].contains(ext)?f.name:'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg';
+   final bytes=await f.readAsBytes();final mode=await _previewMedia(bytes:bytes,name:f.name,video:false);if(mode==null)return;
+   final rendered=_editedPreviewBytes;final edited=rendered??bytes;_editedPreviewBytes=null;
+   final ext=f.name.split('.').last.toLowerCase();
+   final name=rendered!=null?'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.png':(['png','webp','gif'].contains(ext)?f.name:'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg');
    final caption=_previewCaption;_previewCaption='';
    await _upload(edited,name,mode=='normal'?'image':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
    if(caption.isNotEmpty&&mounted){final draft=input.text;input.text=caption;await _sendText();input.text=draft;}
