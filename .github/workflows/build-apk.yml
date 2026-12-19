@@ -66,12 +66,16 @@ jobs:
                   'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }',
                   'maven { url = uri("https://maven.aliyun.com/repository/central/") }',
                   'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }',
+                  'maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }',
+                  'maven { url = uri("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/") }',
               ]
               if kotlin_dsl else
               [
                   "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }",
                   "maven { url 'https://maven.aliyun.com/repository/central/' }",
                   "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }",
+                  "maven { url 'https://repo.huaweicloud.com/repository/maven/' }",
+                  "maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }",
               ]
           )
           mirror_block = "\n        ".join(mirrors)
@@ -90,7 +94,7 @@ jobs:
                       depth -= 1
                   i += 1
               block = source[match.start():i]
-              if "maven.aliyun.com/repository/central" in block:
+              if "maven.aliyun.com/repository/central" in block and "repo.huaweicloud.com/repository/maven" in block and "mirrors.cloud.tencent.com/nexus/repository/maven-public" in block:
                   return source, False
               repos = re.search(r"repositories\s*\{", block)
               if not repos:
@@ -517,17 +521,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
-            echo "Release build attempt $attempt/3"
+          for attempt in 1 2 3 4 5; do
+            echo "Release build attempt $attempt/5"
             if flutter build apk --release; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Gradle dependency resolution failed; retrying after a short backoff."
-              sleep $((attempt * 20))
+            if [ "$attempt" -lt 5 ]; then
+              echo "Gradle dependency resolution failed; retrying after a longer backoff."
+              sleep $((attempt * 30))
             fi
           done
-          echo "Release APK build failed after three attempts."
+          echo "Release APK build failed after five attempts."
           exit 1
 
       - name: Sign APK with v1 and v2 for Android compatibility
