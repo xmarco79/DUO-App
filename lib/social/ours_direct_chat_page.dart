@@ -1210,71 +1210,66 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final controller=VideoPlayerController.file(File(path));
   try{await controller.initialize().timeout(const Duration(seconds:30));await controller.setVolume(1);await controller.pause();}
   catch(_){await controller.dispose();_show(t('تعذر قراءة الفيديو. جرّب مقطع MP4 أو WebM متوافقًا.','Could not read this video. Try a compatible MP4 or WebM clip.'));return null;}
-  final total=controller.value.duration;
-  var mode='normal',playbackSpeed=1.0,muted=false;
-  var trimStart=0.0,trimEnd=total.inMilliseconds.toDouble();
-  var coverAt=0.0,exporting=false,progress=0.0;
-  final captionController=TextEditingController(),subtitleController=TextEditingController();
-  final subtitleStartController=TextEditingController(text:'0'),subtitleEndController=TextEditingController(text:total.inSeconds.toString());
+  final total=controller.value.duration;var mode='normal',playbackSpeed=1.0,muted=false,trimStart=0.0,trimEnd=total.inMilliseconds.toDouble(),exporting=false,progress=0.0,activeTool='';
+  final captionController=TextEditingController(),subtitleController=TextEditingController(),subtitleStartController=TextEditingController(text:'0'),subtitleEndController=TextEditingController(text:total.inSeconds.toString());
   _previewCaption='';_editedVideoPath=null;_editedVideoCoverPath=null;_editedVideoSubtitlePath=null;
   String stamp(int ms){final d=Duration(milliseconds:ms);final h=d.inHours.toString().padLeft(2,'0'),m=(d.inMinutes%60).toString().padLeft(2,'0'),sec=(d.inSeconds%60).toString().padLeft(2,'0'),mill=(d.inMilliseconds%1000).toString().padLeft(3,'0');return '$h:$m:$sec,$mill';}
   try{
-   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor)=>Dialog(
-    backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
-     Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.movie_creation_outlined,color:skin.accent),const SizedBox(width:9),Expanded(child:Text(t('استوديو الفيديو','Video studio'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close,color:Colors.white))])),
-     Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller))))),
-     ValueListenableBuilder<VideoPlayerValue>(valueListenable:controller,builder:(context,value,child){
-      final durationMs=value.duration.inMilliseconds;
-      final positionMs=value.position.inMilliseconds.clamp(0,durationMs>0?durationMs:0);
-      return Padding(padding:const EdgeInsets.fromLTRB(14,0,14,4),child:Column(children:[
-       if(durationMs>0)Slider(value:positionMs.toDouble().clamp(0,durationMs.toDouble()),min:0,max:durationMs.toDouble(),activeColor:skin.accent,onChanged:(v)=>controller.seekTo(Duration(milliseconds:v.round()))),
-       Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-        IconButton(onPressed:()=>value.isPlaying?controller.pause():controller.play(),icon:Icon(value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,color:skin.accent,size:38)),
-        IconButton(onPressed:()=>controller.seekTo(Duration(milliseconds:trimStart.round())),icon:Icon(Icons.replay_rounded,color:skin.accent)),
-        IconButton(onPressed:(){final next=!muted;setEditor(()=>muted=next);controller.setVolume(next?0:1);},icon:Icon(muted?Icons.volume_off_rounded:Icons.volume_up_rounded,color:skin.accent)),
-        PopupMenuButton<double>(initialValue:playbackSpeed,color:const Color(0xFF211B31),onSelected:(v){setEditor(()=>playbackSpeed=v);controller.setPlaybackSpeed(v);},itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:TextStyle(color:skin.accent)))).toList(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),child:Text('${playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)))),
-       ]),
-       if(durationMs>0)Align(alignment:Alignment.centerRight,child:Text('${value.position.inSeconds}s / ${value.duration.inSeconds}s',style:TextStyle(color:skin.accent,fontSize:11))),
-      ]));
-     }),
-     Expanded(flex:0,child:Container(width:double.infinity,constraints:const BoxConstraints(maxHeight:330),padding:const EdgeInsets.fromLTRB(14,8,14,8),decoration:BoxDecoration(color:const Color(0xFF171326),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.2)))),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(t('قص الفيديو','Trim video'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),
-      RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start<500)return;setEditor((){trimStart=v.start;trimEnd=v.end;});}),
-      Text('${(trimStart/1000).toStringAsFixed(1)}s — ${(trimEnd/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11)),
-      const SizedBox(height:6),
-      Row(children:[Expanded(child:Text(t('اختيار إطار الغلاف','Choose cover frame'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),Text('${(coverAt/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11))]),
-      Slider(value:coverAt.clamp(trimStart,trimEnd).toDouble(),min:trimStart,max:math.max(trimStart+1,trimEnd),activeColor:skin.accent,onChanged:(v)async{setEditor(()=>coverAt=v);await controller.seekTo(Duration(milliseconds:v.round()));}),
-      Row(children:[Expanded(child:Text(t('الصوت','Audio'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),Switch(value:!muted,activeColor:skin.accent,onChanged:(v){setEditor(()=>muted=!v);controller.setVolume(v?1:0);}),Text(t('إبقاء الصوت','Keep audio'),style:TextStyle(color:skin.accent,fontSize:11))]),
-      Text(t('ترجمة متزامنة (سطر واحد حالياً)','Synchronized subtitle (single cue)'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),
-      TextField(controller:subtitleController,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(hintText:t('اكتب نص الترجمة','Enter subtitle text'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.5)),isDense:true)),
-      Row(children:[Expanded(child:TextField(controller:subtitleStartController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('بداية بالثواني','Start seconds'),labelStyle:TextStyle(color:skin.accent)))),const SizedBox(width:10),Expanded(child:TextField(controller:subtitleEndController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('نهاية بالثواني','End seconds'),labelStyle:TextStyle(color:skin.accent))))]),
-      TextField(controller:captionController,minLines:1,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:13),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(hintText:t('أضف شرحًا للفيديو...','Add a video caption...'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.5)),isDense:true)),
-      if(exporting)LinearProgressIndicator(value:progress==0?null:progress,color:skin.accent,backgroundColor:skin.accent.withValues(alpha:.15)),
+   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
+    final size=MediaQuery.of(ctx).size;
+    Widget tool(String key,IconData icon)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Material(color:Colors.black.withValues(alpha:.3),shape:const CircleBorder(),child:InkWell(customBorder:const CircleBorder(),onTap:()=>setEditor(()=>activeTool=activeTool==key?'':key),child:Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:activeTool==key?skin.accent.withValues(alpha:.35):Colors.white.withValues(alpha:.1),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:Icon(icon,color:activeTool==key?skin.accent:Colors.white,size:21)))));
+    Widget panel(Widget child)=>Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xCC171326),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:child);
+    return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
+     Positioned.fill(child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller)))),
+     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
+     PositionedDirectional(top:8,end:8,child:Column(mainAxisSize:MainAxisSize.min,children:[tool('trim',Icons.content_cut_rounded),tool('sound',Icons.volume_up_rounded),tool('speed',Icons.speed_rounded),tool('subtitle',Icons.subtitles_rounded)])),
+     if(activeTool.isNotEmpty)PositionedDirectional(top:10,end:62,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-125,maxHeight:size.height*.48),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
+      if(activeTool=='trim')...[
+       Text(t('قص الفيديو','Trim video'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)),
+       RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});}),
+       Text('\${(trimStart/1000).toStringAsFixed(1)}s — \${(trimEnd/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11))
+      ],
+      if(activeTool=='sound')SwitchListTile(dense:true,title:Text(t('إبقاء الصوت','Keep audio'),style:const TextStyle(color:Colors.white)),value:!muted,activeColor:skin.accent,onChanged:(v){setEditor(()=>muted=!v);controller.setVolume(v?1:0);}),
+      if(activeTool=='speed')Wrap(spacing:3,children:[for(final v in [.5,.75,1.0,1.25,1.5,2.0])ChoiceChip(label:Text('\${v}x'),selected:playbackSpeed==v,onSelected:(_){setEditor(()=>playbackSpeed=v);controller.setPlaybackSpeed(v);},selectedColor:skin.accent,backgroundColor:Colors.white10,labelStyle:TextStyle(color:playbackSpeed==v?Colors.black:Colors.white))]),
+      if(activeTool=='subtitle')...[
+       TextField(controller:subtitleController,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(hintText:t('نص الترجمة','Subtitle text'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.5)),isDense:true)),
+       Row(children:[Expanded(child:TextField(controller:subtitleStartController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('البداية','Start'),labelStyle:TextStyle(color:skin.accent)))),const SizedBox(width:8),Expanded(child:TextField(controller:subtitleEndController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('النهاية','End'),labelStyle:TextStyle(color:skin.accent))))])
+      ]
      ])))),
-     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,12),child:Row(children:[
-      Expanded(child:OutlinedButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
-      const SizedBox(width:10),Expanded(flex:2,child:FilledButton.icon(onPressed:exporting?null:()async{
-       final st=trimStart.round(),en=trimEnd.round();
-       if(en<=st||en-st<500){_show(t('حدد مدة قص صحيحة','Choose a valid trim range'));return;}
-       final sub=subtitleController.text.trim();
-       final ss=double.tryParse(subtitleStartController.text.trim())??-1,se=double.tryParse(subtitleEndController.text.trim())??-1;
-       if(sub.isNotEmpty&&(ss<0||se<=ss||se*1000>en-st)){_show(t('تحقق من توقيت الترجمة','Check subtitle timing'));return;}
-       setEditor(()=>exporting=true);
-       try{
-        final dir=await getTemporaryDirectory(),id=DateTime.now().millisecondsSinceEpoch;
-        final out='${dir.path}/OURS_edited_$id.mp4',cover='${dir.path}/OURS_cover_$id.jpg';
-        final exported=await NativeVideoEditor.processVideo(VideoEditRequest(inputPath:path,outputPath:out,trimStart:Duration(milliseconds:st),trimEnd:Duration(milliseconds:en),speedMultiplier:playbackSpeed,muteAudio:muted),onProgress:(v){if(ctx.mounted)setEditor(()=>progress=v);});
-        final thumb=await NativeVideoEditor.extractThumbnail(VideoThumbnailRequest(inputPath:exported,outputPath:cover,position:Duration(milliseconds:(coverAt-st).clamp(0,en-st).round()),quality:92));
-        String? subtitlePath;
-        if(sub.isNotEmpty){subtitlePath='${dir.path}/OURS_subtitles_$id.srt';final srt='1\n${stamp((ss*1000).round())} --> ${stamp((se*1000).round())}\n$sub\n';await File(subtitlePath).writeAsString(srt,flush:true);}
-        _editedVideoPath=exported;_editedVideoCoverPath=thumb;_editedVideoSubtitlePath=subtitlePath;
-        if(ctx.mounted)Navigator.pop(ctx,mode);
-       }catch(e){setEditor(()=>exporting=false);_show(t('فشل تصدير الفيديو: $e','Video export failed: $e'));}
-      },icon:const Icon(Icons.movie_filter_rounded),label:Text(t('تصدير وإرسال','Export & send'))))
-     ]))
-    ])))
-   )));
-   _previewCaption=captionController.text.trim();
+     PositionedDirectional(start:10,end:10,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
+      ValueListenableBuilder<VideoPlayerValue>(valueListenable:controller,builder:(context,value,child){
+       final duration=value.duration.inMilliseconds,position=value.position.inMilliseconds.clamp(0,duration>0?duration:0);
+       return Row(children:[
+        IconButton(onPressed:()=>value.isPlaying?controller.pause():controller.play(),icon:Icon(value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.accent)),
+        Expanded(child:Slider(value:duration>0?position.toDouble().clamp(0,duration.toDouble()):0,min:0,max:duration>0?duration.toDouble():1,activeColor:skin.accent,onChanged:(v)=>controller.seekTo(Duration(milliseconds:v.round())))),
+        Text('\${value.position.inSeconds}s',style:TextStyle(color:skin.accent,fontSize:10))
+       ]);
+      }),
+      Row(children:[
+       Expanded(child:TextField(controller:captionController,minLines:1,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),prefixIcon:Icon(Icons.add_circle_outline_rounded,color:skin.accent),border:InputBorder.none))),
+       IconButton(onPressed:()=>_startRecording(),icon:Icon(Icons.mic_none_rounded,color:skin.accent)),
+       for(final v in ['normal','once','twice'])Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode=v),borderRadius:BorderRadius.circular(30),child:Container(width:35,height:35,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:mode==v?skin.accent:Colors.white.withValues(alpha:.1),border:Border.all(color:skin.accent.withValues(alpha:.5))),child:Text(v=='normal'?'∞':v=='once'?'1':'2',style:TextStyle(color:mode==v?skin.bg:Colors.white,fontSize:15,fontWeight:FontWeight.w900))))),
+       const SizedBox(width:4),
+       IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:exporting?null:()async{
+        final st=trimStart.round(),en=trimEnd.round();if(en<=st||en-st<500){_show(t('حدد مدة قص صحيحة','Choose a valid trim range'));return;}
+        final sub=subtitleController.text.trim(),ss=double.tryParse(subtitleStartController.text.trim())??-1,se=double.tryParse(subtitleEndController.text.trim())??-1;
+        if(sub.isNotEmpty&&(ss<0||se<=ss||se*1000>en-st)){_show(t('تحقق من توقيت الترجمة','Check subtitle timing'));return;}
+        setEditor(()=>exporting=true);
+        try{
+         final dir=await getTemporaryDirectory(),id=DateTime.now().millisecondsSinceEpoch,out='\${dir.path}/OURS_edited_$id.mp4';
+         final exported=await NativeVideoEditor.processVideo(VideoEditRequest(inputPath:path,outputPath:out,trimStart:Duration(milliseconds:st),trimEnd:Duration(milliseconds:en),speedMultiplier:playbackSpeed,muteAudio:muted),onProgress:(v){if(ctx.mounted)setEditor(()=>progress=v);});
+         String? subtitlePath;
+         if(sub.isNotEmpty){subtitlePath='\${dir.path}/OURS_subtitles_$id.srt';await File(subtitlePath).writeAsString('1\n\${stamp((ss*1000).round())} --> \${stamp((se*1000).round())}\n$sub\n',flush:true);}
+         _editedVideoPath=exported;_editedVideoCoverPath=null;_editedVideoSubtitlePath=subtitlePath;_previewCaption=captionController.text.trim();
+         if(ctx.mounted)Navigator.pop(ctx,mode);
+        }catch(e){setEditor(()=>exporting=false);_show(t('فشل تصدير الفيديو: $e','Video export failed: $e'));}
+       },style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:exporting?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_rounded,size:20))
+      ]),
+      if(exporting)LinearProgressIndicator(value:progress==0?null:progress,color:skin.accent,backgroundColor:skin.accent.withValues(alpha:.15))
+     ])))
+    ]))));
+   }));
    return result;
   }finally{captionController.dispose();subtitleController.dispose();subtitleStartController.dispose();subtitleEndController.dispose();await controller.dispose();}
  }
