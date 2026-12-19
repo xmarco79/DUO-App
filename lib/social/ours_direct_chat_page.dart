@@ -1052,7 +1052,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
   final sourceAspect=w/h;
-  final targetAspect=ratio=='1:1'?1.0:ratio=='4:5'?.8:ratio=='16:9'?16/9:ratio=='9:16'?9/16:sourceAspect;
+  var targetAspect=sourceAspect;
+  if(ratio=='1:1'){targetAspect=1.0;}
+  else if(ratio=='4:5'){targetAspect=0.8;}
+  else if(ratio=='16:9'){targetAspect=16/9;}
+  else if(ratio=='9:16'){targetAspect=9/16;}
   var sw=w,sh=h;
   if(sourceAspect>targetAspect){sw=h*targetAspect;}else{sh=w/targetAspect;}
   sw/=crop;sh/=crop;
