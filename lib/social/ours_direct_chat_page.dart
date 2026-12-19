@@ -1167,7 +1167,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        Center(child:Transform.scale(scale:crop,child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:constraints.maxWidth,height:constraints.maxHeight)))),
        CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty)activeStroke])),
       ]),
-     )),
+     ))) ,
     )))),
     if(!video)Container(padding:const EdgeInsets.fromLTRB(14,10,14,12),decoration:BoxDecoration(color:const Color(0xFF171326),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.22)))),child:Column(mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
