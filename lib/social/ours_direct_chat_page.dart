@@ -1140,7 +1140,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
-  ));
+  )));
   _previewCaption=captionController.text.trim();
   captionController.dispose();
   return result;
