@@ -573,6 +573,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  final Set<String> hiddenIds={},pinnedMessageIds={},_reactionBusyIds={};
  final Map<String,List<Map<String,dynamic>>> messageReactions={};
  Uint8List? _editedPreviewBytes;
+ String _previewCaption='';
  Map<String,dynamic>? replyTo;
  RealtimeChannel? channel,liveChannel;AudioRecorder? recorder;String? recordingPath;
  Timer? typingTimer,recordingTimer;final ValueNotifier<Duration> _recordingClock=ValueNotifier<Duration>(Duration.zero);bool typingSent=false,partnerOnline=false,partnerTyping=false;DateTime? partnerLastSeen,recordingStartedAt;Duration recordingElapsed=Duration.zero;String? highlightedMessageId, _draggingReplyMessageId;
@@ -1075,10 +1076,20 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
   var mode='normal',filter=0;var crop=1.0;var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
+  final captionController=TextEditingController();
+  _previewCaption='';
   _editedPreviewBytes=null;
-  return await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor)=>Dialog(
+  final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor)=>Dialog(
    backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.auto_awesome_rounded,color:skin.accent),const SizedBox(width:9),Expanded(child:Text(t('استوديو معاينة الوسائط','Media preview studio'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close,color:Colors.white))])),
+    Padding(padding:const EdgeInsets.fromLTRB(10,0,10,8),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+     _previewTopTool(t('قص','Crop'),Icons.crop_rounded,()=>setEditor(()=>crop=crop>=1.8?1.0:crop+.2),crop>1.01),
+     _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor(()=>drawing=!drawing),drawing),
+     _previewTopTool(t('فلتر','Filter'),Icons.filter_vintage_rounded,()=>setEditor(()=>filter=(filter+1)%15),filter!=0),
+     _previewTopTool('HD',Icons.hd_rounded,()=>setEditor(()=>hd=!hd),hd),
+     _previewTopTool(t('قبل/بعد','Before/After'),Icons.compare_rounded,()=>setEditor(()=>showOriginal=!showOriginal),showOriginal),
+    ]))),
+
     Expanded(child:Center(child:video?Container(width:double.infinity,margin:const EdgeInsets.all(16),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(22)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.video_file_rounded,color:skin.accent,size:72),Text(name,style:TextStyle(color:skin.accent),maxLines:2,overflow:TextOverflow.ellipsis)])):LayoutBuilder(builder:(context,constraints)=>GestureDetector(
      onPanStart:drawing?(d)=>setEditor(()=>activeStroke=[Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1).toDouble(),(d.localPosition.dy/constraints.maxHeight).clamp(0,1).toDouble())]):null,
      onPanUpdate:drawing?(d)=>setEditor(()=>activeStroke.add(Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1),(d.localPosition.dy/constraints.maxHeight).clamp(0,1)))):null,
@@ -1108,20 +1119,42 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       ChoiceChip(label:Text(t('مرتين','Twice')),selected:mode=='twice',onSelected:(_)=>setEditor(()=>mode='twice')),
      ])
     ])),
+    Padding(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:TextField(
+     controller:captionController,
+     minLines:1,maxLines:3,
+     style:const TextStyle(color:Colors.white,fontSize:14),
+     textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,
+     decoration:InputDecoration(
+      hintText:t('أضف شرحًا للوسائط...','Add a caption...'),
+      hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),
+      filled:true,fillColor:const Color(0xFF211B31),
+      prefixIcon:Icon(Icons.edit_note_rounded,color:skin.accent),
+      contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:11),
+      border:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.25))),
+      enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent.withValues(alpha:.25))),
+      focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(22),borderSide:BorderSide(color:skin.accent)),
+     ),
+    )),
     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,14),child:Row(children:[
      Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
      const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
-  )));
+  ));
+  _previewCaption=captionController.text.trim();
+  captionController.dispose();
+  return result;
  }
+ Widget _previewTopTool(String label,IconData icon,VoidCallback onTap,bool active)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ActionChip(avatar:Icon(icon,size:17,color:active?Colors.black:skin.accent),label:Text(label,style:TextStyle(color:active?Colors.black:skin.accent,fontSize:11,fontWeight:FontWeight.w700)),backgroundColor:active?skin.accent:const Color(0xFF211B31),side:BorderSide(color:skin.accent.withValues(alpha:.35)),onPressed:onTap));
  Widget _previewTool(String label,IconData icon,bool active,VoidCallback onTap)=>Expanded(child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(vertical:9,horizontal:3),decoration:BoxDecoration(color:active?skin.accent.withValues(alpha:.17):Colors.white.withValues(alpha:.04),borderRadius:BorderRadius.circular(13),border:Border.all(color:active?skin.accent.withValues(alpha:.6):Colors.white.withValues(alpha:.08))),child:Column(children:[Icon(icon,color:skin.accent,size:21),const SizedBox(height:4),Text(label,style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))]))));
  Future<void> _pickImageWithMode() async{
   try{
    final f=await picker.pickImage(source:ImageSource.gallery,imageQuality:100,maxWidth:4096,maxHeight:4096);if(f==null)return;
    final bytes=await f.readAsBytes();final mode=await _previewMedia(bytes:bytes,name:f.name,video:false);if(mode==null)return;final edited=_editedPreviewBytes??bytes;_editedPreviewBytes=null;
    final ext=f.name.split('.').last.toLowerCase();final name=['png','webp'].contains(ext)?f.name:'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg';
+   final caption=_previewCaption;_previewCaption='';
    await _upload(edited,name,mode=='normal'?'image':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   if(caption.isNotEmpty&&mounted){final draft=input.text;input.text=caption;await _sendText();input.text=draft;}
   }catch(e){_show(t('تعذر اختيار الصورة: $e','Could not select image: $e'));}
  }
  Future<String?> _previewVideoFile(String path) async{
@@ -1129,10 +1162,18 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   try{await controller.initialize().timeout(const Duration(seconds:30));await controller.setVolume(0);await controller.pause();}
   catch(_){await controller.dispose();_show(t('تعذر قراءة الفيديو. جرّب مقطع MP4 أو WebM متوافقًا.','Could not read this video. Try a compatible MP4 or WebM clip.'));return null;}
   var mode='normal',hd=true;
+  final captionController=TextEditingController();
+  _previewCaption='';
   try{
    final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor)=>Dialog(
     backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
      Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.movie_creation_outlined,color:skin.accent),const SizedBox(width:9),Expanded(child:Text(t('معاينة الفيديو','Video preview'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close,color:Colors.white))])),
+     Padding(padding:const EdgeInsets.fromLTRB(14,0,14,8),child:TextField(
+      controller:captionController,minLines:1,maxLines:3,
+      style:const TextStyle(color:Colors.white,fontSize:14),
+      textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,
+      decoration:InputDecoration(hintText:t('أضف شرحًا للفيديو...','Add a video caption...'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),filled:true,fillColor:const Color(0xFF211B31),prefixIcon:Icon(Icons.edit_note_rounded,color:skin.accent),border:OutlineInputBorder(borderRadius:BorderRadius.circular(22))),
+     )),
      Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller))))),
      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       IconButton(onPressed:()=>setEditor(()=>controller.value.isPlaying?controller.pause():controller.play()),icon:Icon(controller.value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,color:skin.accent,size:42)),
@@ -1149,8 +1190,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      ]))
     ])))
    )));
+   _previewCaption=captionController.text.trim();
    return result;
-  }finally{await controller.dispose();}
+  }finally{captionController.dispose();await controller.dispose();}
  }
  Future<void> _pickVideo() async{
   try{
@@ -1161,7 +1203,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(!['mp4','m4v','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
    if(await file.length()>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
    final mode=await _previewVideoFile(file.path);if(mode==null)return;
+   final caption=_previewCaption;_previewCaption='';
    await _uploadVideoFile(file,name,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   if(caption.isNotEmpty&&mounted){final draft=input.text;input.text=caption;await _sendText();input.text=draft;}
   }catch(e){_show(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
  }
  Future<String> _signedSticker(String path){
