@@ -1175,7 +1175,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      ],
      if(activeTool=='quality')SwitchListTile(dense:true,title:const Text('HD',style:TextStyle(color:Colors.white)),value:hd,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>hd=v)),
      if(activeTool=='compare')SwitchListTile(dense:true,title:Text(t('عرض الأصل','Show original'),style:const TextStyle(color:Colors.white)),value:showOriginal,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>showOriginal=v)),
-    ])))),
+    ]))))),
     PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
       Expanded(child:TextField(controller:captionController,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),prefixIcon:Icon(Icons.add_circle_outline_rounded,color:skin.accent),border:InputBorder.none))),
@@ -1234,7 +1234,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        TextField(controller:subtitleController,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(hintText:t('نص الترجمة','Subtitle text'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.5)),isDense:true)),
        Row(children:[Expanded(child:TextField(controller:subtitleStartController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('البداية','Start'),labelStyle:TextStyle(color:skin.accent)))),const SizedBox(width:8),Expanded(child:TextField(controller:subtitleEndController,keyboardType:TextInputType.number,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:t('النهاية','End'),labelStyle:TextStyle(color:skin.accent))))])
       ]
-     ])))),
+     ]))))),
      PositionedDirectional(start:10,end:10,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
       ValueListenableBuilder<VideoPlayerValue>(valueListenable:controller,builder:(context,value,child){
        final duration=value.duration.inMilliseconds,position=value.position.inMilliseconds.clamp(0,duration>0?duration:0);
