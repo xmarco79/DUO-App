@@ -1161,7 +1161,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     Expanded(child:Center(child:video?Container(width:double.infinity,margin:const EdgeInsets.all(16),decoration:BoxDecoration(color:skin.partner,borderRadius:BorderRadius.circular(22)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.video_file_rounded,color:skin.accent,size:72),Text(name,style:TextStyle(color:skin.accent),maxLines:2,overflow:TextOverflow.ellipsis)])):LayoutBuilder(builder:(context,constraints)=>GestureDetector(
      onPanStart:(drawing||privacyMode)?(d)=>setEditor(()=>activeStroke=[Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1).toDouble(),(d.localPosition.dy/constraints.maxHeight).clamp(0,1).toDouble())]):null,
      onPanUpdate:(drawing||privacyMode)?(d)=>setEditor(()=>activeStroke.add(Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1),(d.localPosition.dy/constraints.maxHeight).clamp(0,1)))):null,
-     onPanEnd:drawing?(_)=>setEditor((){if(activeStroke.isNotEmpty)strokes.add(List<Offset>.from(activeStroke));activeStroke=[];}):null,
+     onPanEnd:(drawing||privacyMode)?(_)=>setEditor((){if(activeStroke.isNotEmpty){if(privacyMode){redactions.add(List<Offset>.from(activeStroke));}else{strokes.add(List<Offset>.from(activeStroke));}}activeStroke=[];}):null,
      child:RotatedBox(quarterTurns:quarterTurns,child:Transform.rotate(angle:rotationDegrees*math.pi/180,child:Transform(
       alignment:Alignment.center,
       transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),
