@@ -317,7 +317,6 @@ jobs:
           splash_width, splash_height = splash_original.size
           splash = Image.new("RGBA", (splash_width, splash_height), bg)
           splash_logo = splash_original.copy()
-          splash.thumbnail((1, 1)) if False else None
           splash.alpha_composite(splash_logo, ((splash_width-splash_logo.width)//2, (splash_height-splash_logo.height)//2))
           splash.save(splash_dir / "ours_splash.png", optimize=True)
           launch = '''<?xml version="1.0" encoding="utf-8"?>
