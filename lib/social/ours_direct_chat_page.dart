@@ -1189,7 +1189,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       Expanded(child:Text(t('المعاينة','Preview'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))),
       TextButton.icon(onPressed:()=>setEditor(()=>showOriginal=!showOriginal),icon:Icon(showOriginal?Icons.auto_awesome:Icons.compare,color:skin.accent,size:16),label:Text(showOriginal?t('عرض التعديلات','Show edits'):t('قبل / بعد','Before / after'),style:TextStyle(color:skin.accent,fontSize:10))),
       IconButton(onPressed:()=>setEditor(()=>redactions.isNotEmpty?redactions.removeLast():strokes.isEmpty?null:strokes.removeLast()),tooltip:t('تراجع عن آخر خط','Undo last stroke'),icon:Icon(Icons.undo_rounded,color:skin.accent)),
-      IconButton(onPressed:()=>setEditor(()=>strokes.clear();redactions.clear()),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
+      IconButton(onPressed:()=>setEditor((){strokes.clear();redactions.clear();}),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
      ]),
      const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الدقة الأصلية','Original resolution'):t('دقة متوازنة · حد أقصى 1920px','Balanced resolution · max 1920px'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;exposure=0;contrast=1;saturation=1;crop=1;cropRatio='free';flipH=false;flipV=false;drawing=false;privacyMode=false;strokes.clear();redactions.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
      Wrap(spacing:7,children:[
