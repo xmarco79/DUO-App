@@ -330,6 +330,23 @@ class OursApp extends StatelessWidget {
   }
 }
 
+class OursLaunchSplashPage extends StatelessWidget {
+  const OursLaunchSplashPage({super.key});
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Color(0xFF08070E),
+    body: SizedBox.expand(
+      child: Center(
+        child: Image(
+          image: AssetImage('assets/ours_splash.webp'),
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    ),
+  );
+}
+
 // The entry gate remains mounted so auth changes always route to the right screen.
 class OursEntryGate extends StatefulWidget {
   const OursEntryGate({super.key});
@@ -339,12 +356,17 @@ class OursEntryGate extends StatefulWidget {
 
 class _OursEntryGateState extends State<OursEntryGate> with WidgetsBindingObserver {
   bool showLogin = false;
+  bool _showLaunchSplash = true;
+  Timer? _launchSplashTimer;
   StreamSubscription<AuthState>? authSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _launchSplashTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _showLaunchSplash = false);
+    });
     authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut && mounted) {
         unawaited(OursMusicPlayback.stop());
@@ -365,12 +387,14 @@ class _OursEntryGateState extends State<OursEntryGate> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _launchSplashTimer?.cancel();
     authSubscription?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_showLaunchSplash) return const OursLaunchSplashPage();
     final auth = Supabase.instance.client.auth;
     return StreamBuilder<AuthState>(
       stream: auth.onAuthStateChange,
