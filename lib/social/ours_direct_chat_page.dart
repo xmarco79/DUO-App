@@ -1173,26 +1173,46 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final controller=VideoPlayerController.file(File(path));
   try{await controller.initialize().timeout(const Duration(seconds:30));await controller.setVolume(0);await controller.pause();}
   catch(_){await controller.dispose();_show(t('تعذر قراءة الفيديو. جرّب مقطع MP4 أو WebM متوافقًا.','Could not read this video. Try a compatible MP4 or WebM clip.'));return null;}
-  var mode='normal',hd=true;
+  var mode='normal',playbackSpeed=1.0,muted=true;
   final captionController=TextEditingController();
   _previewCaption='';
   try{
    final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor)=>Dialog(
     backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
      Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.movie_creation_outlined,color:skin.accent),const SizedBox(width:9),Expanded(child:Text(t('معاينة الفيديو','Video preview'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close,color:Colors.white))])),
-     Padding(padding:const EdgeInsets.fromLTRB(14,0,14,8),child:TextField(
-      controller:captionController,minLines:1,maxLines:3,
-      style:const TextStyle(color:Colors.white,fontSize:14),
-      textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,
-      decoration:InputDecoration(hintText:t('أضف شرحًا للفيديو...','Add a video caption...'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),filled:true,fillColor:const Color(0xFF211B31),prefixIcon:Icon(Icons.edit_note_rounded,color:skin.accent),border:OutlineInputBorder(borderRadius:BorderRadius.circular(22))),
-     )),
      Expanded(child:Center(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller))))),
-     Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-      IconButton(onPressed:()=>setEditor(()=>controller.value.isPlaying?controller.pause():controller.play()),icon:Icon(controller.value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,color:skin.accent,size:42)),
-      IconButton(onPressed:()=>setEditor(()=>controller.seekTo(Duration.zero)),icon:Icon(Icons.replay_rounded,color:skin.accent,size:28))
-     ]),
+     ValueListenableBuilder<VideoPlayerValue>(valueListenable:controller,builder:(context,value,child){
+      final durationMs=value.duration.inMilliseconds;
+      final positionMs=value.position.inMilliseconds.clamp(0,durationMs>0?durationMs:0);
+      return Padding(padding:const EdgeInsets.fromLTRB(14,0,14,6),child:Column(children:[
+       if(durationMs>0)Slider(
+        value:positionMs.toDouble().clamp(0,durationMs.toDouble()),min:0,max:durationMs.toDouble(),
+        activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.22),
+        onChanged:(v)=>controller.seekTo(Duration(milliseconds:v.round())),
+       ),
+       Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        IconButton(onPressed:()=>value.isPlaying?controller.pause():controller.play(),icon:Icon(value.isPlaying?Icons.pause_circle_filled:Icons.play_circle_fill,color:skin.accent,size:42)),
+        IconButton(onPressed:()=>controller.seekTo(Duration.zero),icon:Icon(Icons.replay_rounded,color:skin.accent,size:28)),
+        IconButton(onPressed:(){final next=!muted;setEditor(()=>muted=next);controller.setVolume(next?0:1);},icon:Icon(muted?Icons.volume_off_rounded:Icons.volume_up_rounded,color:skin.accent,size:25)),
+        PopupMenuButton<double>(
+         initialValue:playbackSpeed,color:const Color(0xFF211B31),
+         onSelected:(v){setEditor(()=>playbackSpeed=v);controller.setPlaybackSpeed(v);},
+         itemBuilder:(_)=>[.5,.75,1.0,1.25,1.5,2.0].map((v)=>PopupMenuItem<double>(value:v,child:Text('${v}x',style:TextStyle(color:skin.accent)))).toList(),
+         child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),child:Text('${playbackSpeed}x',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),
+        ),
+       ]),
+       if(durationMs>0)Align(alignment:Alignment.centerRight,child:Text('${value.position.inSeconds}s / ${value.duration.inSeconds}s',style:TextStyle(color:skin.accent,fontSize:11))),
+      ]));
+     }),
      Container(width:double.infinity,padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF171326),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.2)))),child:Column(children:[
-      Row(children:[Expanded(child:Text(t('جودة الفيديو','Video quality'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700))),Switch(value:hd,onChanged:(v)=>setEditor(()=>hd=v),activeThumbColor:skin.accent),Text('HD',style:TextStyle(color:skin.accent,fontWeight:FontWeight.w900))]),
+      Row(children:[Expanded(child:Text(t('إرسال الفيديو الأصلي دون إعادة ضغط','Send original video without re-encoding'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)))]),
+      TextField(
+       controller:captionController,minLines:1,maxLines:3,
+       style:const TextStyle(color:Colors.white,fontSize:14),
+       textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,
+       decoration:InputDecoration(hintText:t('أضف شرحًا للفيديو...','Add a video caption...'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),filled:true,fillColor:const Color(0xFF211B31),prefixIcon:Icon(Icons.edit_note_rounded,color:skin.accent),border:OutlineInputBorder(borderRadius:BorderRadius.circular(22))),
+      ),
+      const SizedBox(height:12),
       Wrap(spacing:7,children:[
        ChoiceChip(label:Text(t('عادية','Normal')),selected:mode=='normal',onSelected:(_)=>setEditor(()=>mode='normal')),
        ChoiceChip(label:Text(t('مرة واحدة','Once')),selected:mode=='once',onSelected:(_)=>setEditor(()=>mode='once')),
