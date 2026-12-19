@@ -1133,7 +1133,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   ];
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
-  for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth:(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+  for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
@@ -1151,8 +1151,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      _previewTopTool(t('تدوير','Rotate'),Icons.rotate_right_rounded,()=>setEditor(()=>quarterTurns=(quarterTurns+1)%4),quarterTurns!=0),
      _previewTopTool(t('عكس أفقي','Flip H'),Icons.flip_rounded,()=>setEditor(()=>flipH=!flipH),flipH),
      _previewTopTool(t('عكس رأسي','Flip V'),Icons.flip_camera_android_rounded,()=>setEditor(()=>flipV=!flipV),flipV),
-     _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor(()=>{drawing=!drawing;privacyMode=false;}),drawing),
-     _previewTopTool(t('إخفاء بيانات','Redact'),Icons.visibility_off_rounded,()=>setEditor(()=>{privacyMode=!privacyMode;drawing=false;}),privacyMode),
+     _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor((){drawing=!drawing;privacyMode=false;}),drawing),
+     _previewTopTool(t('إخفاء بيانات','Redact'),Icons.visibility_off_rounded,()=>setEditor((){privacyMode=!privacyMode;drawing=false;}),privacyMode),
      _previewTopTool(t('فلتر','Filter'),Icons.filter_vintage_rounded,()=>setEditor(()=>filter=(filter+1)%15),filter!=0),
      _previewTopTool('HD',Icons.hd_rounded,()=>setEditor(()=>hd=!hd),hd),
      _previewTopTool(t('قبل/بعد','Before/After'),Icons.compare_rounded,()=>setEditor(()=>showOriginal=!showOriginal),showOriginal),
