@@ -1047,7 +1047,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(mounted&&showUploading)setState(()=>uploading=false);
   }
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false}) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
@@ -1063,6 +1063,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final src=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh),dst=Rect.fromLTWH(0,0,sw,sh);
   final turns=quarterTurns%4;
   final outW=turns.isOdd?sh:sw,outH=turns.isOdd?sw:sh;
+  final outputScale=hd?1.0:math.min(1.0,1920/math.max(outW,outH));
+  canvas.scale(outputScale);
   canvas.translate(outW/2,outH/2);
   canvas.rotate(turns*math.pi/2);
   canvas.scale(flipH?-1:1,flipV?-1:1);
@@ -1086,7 +1088,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   ];
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=ColorFilter.matrix(matrices[filter.clamp(0,14).toInt()]));
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
-  final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,outW.round()),math.max(1,outH.round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
+  final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
@@ -1135,7 +1137,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       IconButton(onPressed:()=>setEditor(()=>strokes.isEmpty?null:strokes.removeLast()),tooltip:t('تراجع عن آخر خط','Undo last stroke'),icon:Icon(Icons.undo_rounded,color:skin.accent)),
       IconButton(onPressed:()=>setEditor(()=>strokes.clear()),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
      ]),
-     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الجودة الأصلية · دون ضغط إضافي','Original quality · no extra compression'):t('جودة متوازنة · حجم أقل','Balanced quality · smaller size'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;crop=1;cropRatio='free';quarterTurns=0;flipH=false;flipV=false;drawing=false;strokes.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
+     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الدقة الأصلية','Original resolution'):t('دقة متوازنة · حد أقصى 1920px','Balanced resolution · max 1920px'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;crop=1;cropRatio='free';quarterTurns=0;flipH=false;flipV=false;drawing=false;strokes.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
      Wrap(spacing:7,children:[
       ChoiceChip(label:Text(t('عادية','Normal')),selected:mode=='normal',onSelected:(_)=>setEditor(()=>mode='normal')),
       ChoiceChip(label:Text(t('مرة واحدة','Once')),selected:mode=='once',onSelected:(_)=>setEditor(()=>mode='once')),
@@ -1160,7 +1162,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     )),
     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,14),child:Row(children:[
      Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
-     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
+     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
   )));
