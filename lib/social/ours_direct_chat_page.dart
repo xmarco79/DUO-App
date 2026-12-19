@@ -1047,10 +1047,15 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    if(mounted&&showUploading)setState(()=>uploading=false);
   }
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free'}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
-  final w=source.width.toDouble(),h=source.height.toDouble(),sw=w/crop,sh=h/crop;
+  final w=source.width.toDouble(),h=source.height.toDouble();
+  final sourceAspect=w/h;
+  final targetAspect=ratio=='1:1'?1.0:ratio=='4:5'?.8:ratio=='16:9'?16/9:ratio=='9:16'?9/16:sourceAspect;
+  var sw=w,sh=h;
+  if(sourceAspect>targetAspect){sw=h*targetAspect;}else{sh=w/targetAspect;}
+  sw/=crop;sh/=crop;
   final src=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh),dst=Rect.fromLTWH(0,0,w,h);
   const matrices=<List<double>>[
    <double>[1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0],
@@ -1075,7 +1080,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
-  var mode='normal',filter=0;var crop=1.0;var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
+  var mode='normal',filter=0;var crop=1.0;var cropRatio='free';var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
   final captionController=TextEditingController();
   _previewCaption='';
   _editedPreviewBytes=null;
@@ -1083,7 +1088,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(14,8,8,8),child:Row(children:[Icon(Icons.auto_awesome_rounded,color:skin.accent),const SizedBox(width:9),Expanded(child:Text(t('استوديو معاينة الوسائط','Media preview studio'),style:TextStyle(color:skin.accent,fontSize:17,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close,color:Colors.white))])),
     Padding(padding:const EdgeInsets.fromLTRB(10,0,10,8),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
-     _previewTopTool(t('قص','Crop'),Icons.crop_rounded,()=>setEditor(()=>crop=crop>=1.8?1.0:crop+.2),crop>1.01),
+     _previewTopTool(t('تكبير القص','Crop zoom'),Icons.crop_rounded,()=>setEditor(()=>crop=crop>=1.8?1.0:crop+.2),crop>1.01),
+     _previewTopTool(cropRatio=='free'?t('حر','Free'):cropRatio,Icons.aspect_ratio_rounded,()=>setEditor(()=>cropRatio=({'free':'1:1','1:1':'4:5','4:5':'16:9','16:9':'9:16','9:16':'free'}[cropRatio]??'free')),cropRatio!='free'),
      _previewTopTool(t('رسم','Draw'),Icons.draw_rounded,()=>setEditor(()=>drawing=!drawing),drawing),
      _previewTopTool(t('فلتر','Filter'),Icons.filter_vintage_rounded,()=>setEditor(()=>filter=(filter+1)%15),filter!=0),
      _previewTopTool('HD',Icons.hd_rounded,()=>setEditor(()=>hd=!hd),hd),
@@ -1112,7 +1118,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       IconButton(onPressed:()=>setEditor(()=>strokes.isEmpty?null:strokes.removeLast()),tooltip:t('تراجع عن آخر خط','Undo last stroke'),icon:Icon(Icons.undo_rounded,color:skin.accent)),
       IconButton(onPressed:()=>setEditor(()=>strokes.clear()),tooltip:t('مسح الرسم','Clear drawing'),icon:Icon(Icons.delete_outline_rounded,color:skin.accent)),
      ]),
-     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الجودة الأصلية · دون ضغط إضافي','Original quality · no extra compression'):t('جودة متوازنة · حجم أقل','Balanced quality · smaller size'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;crop=1;drawing=false;strokes.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
+     const SizedBox(height:8),Row(children:[Expanded(child:Text(hd?t('الجودة الأصلية · دون ضغط إضافي','Original quality · no extra compression'):t('جودة متوازنة · حجم أقل','Balanced quality · smaller size'),style:TextStyle(color:skin.accent,fontSize:11))),Text(t('فلتر '+(filter+1).toString()+' / 15','Filter '+(filter+1).toString()+' / 15'),style:TextStyle(color:skin.accent,fontSize:10)),IconButton(onPressed:()=>setEditor((){filter=0;crop=1;cropRatio='free';drawing=false;strokes.clear();activeStroke.clear();}),icon:Icon(Icons.restart_alt_rounded,color:skin.accent))]),
      Wrap(spacing:7,children:[
       ChoiceChip(label:Text(t('عادية','Normal')),selected:mode=='normal',onSelected:(_)=>setEditor(()=>mode='normal')),
       ChoiceChip(label:Text(t('مرة واحدة','Once')),selected:mode=='once',onSelected:(_)=>setEditor(()=>mode='once')),
@@ -1137,7 +1143,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     )),
     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,14),child:Row(children:[
      Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
-     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
+     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
   )));
