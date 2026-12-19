@@ -1227,7 +1227,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
       if(activeTool=='trim')...[
        Text(t('قص الفيديو','Trim video'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)),
-       RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});}),
+       RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});}),
        Text('\${(trimStart/1000).toStringAsFixed(1)}s — \${(trimEnd/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11))
       ],
       if(activeTool=='sound')SwitchListTile(dense:true,title:Text(t('إبقاء الصوت','Keep audio'),style:const TextStyle(color:Colors.white)),value:!muted,activeColor:skin.accent,onChanged:(v){setEditor(()=>muted=!v);controller.setVolume(v?1:0);}),
@@ -1242,7 +1242,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        final duration=value.duration.inMilliseconds,position=value.position.inMilliseconds.clamp(0,duration>0?duration:0);
        return Row(children:[
         IconButton(onPressed:()=>value.isPlaying?controller.pause():controller.play(),icon:Icon(value.isPlaying?Icons.pause_rounded:Icons.play_arrow_rounded,color:skin.accent)),
-        Expanded(child:Slider(value:duration>0?position.toDouble().clamp(0,duration.toDouble()):0,min:0,max:duration>0?duration.toDouble():1,activeColor:skin.accent,onChanged:(v)=>controller.seekTo(Duration(milliseconds:v.round())))),
+        Expanded(child:Slider(value:duration>0?position.toDouble().clamp(0,duration.toDouble()).toDouble():0,min:0,max:duration>0?duration.toDouble():1,activeColor:skin.accent,onChanged:(v)=>controller.seekTo(Duration(milliseconds:v.round())))),
         Text('\${value.position.inSeconds}s',style:TextStyle(color:skin.accent,fontSize:10))
        ]);
       }),
