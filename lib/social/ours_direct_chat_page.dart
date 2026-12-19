@@ -1287,9 +1287,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final caption=_previewCaption;_previewCaption='';
    final editedFile=File(editedPath),editedName='OURS_${DateTime.now().millisecondsSinceEpoch}.mp4';
    await _uploadVideoFile(editedFile,editedName,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
-   if(mode=='normal'&&_editedVideoCoverPath!=null&&await File(_editedVideoCoverPath!).exists()){
-    await _upload(await File(_editedVideoCoverPath!).readAsBytes(),'video_cover_${DateTime.now().millisecondsSinceEpoch}.jpg','image');
-   }
    if(mode=='normal'&&_editedVideoSubtitlePath!=null&&await File(_editedVideoSubtitlePath!).exists()){
     await _upload(await File(_editedVideoSubtitlePath!).readAsBytes(),'video_subtitles_${DateTime.now().millisecondsSinceEpoch}.srt','file');
    }
