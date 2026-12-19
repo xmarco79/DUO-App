@@ -1077,8 +1077,19 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    r*gain,g*gain,(b+saturation)*gain,0,offset,
    0,0,0,1,0,
   ];
-  final flatBase=base[filter.clamp(0,14)].expand((row)=>row).toList();
-  return ColorFilter.compose(inner:ColorFilter.matrix(flatBase),outer:ColorFilter.matrix(tone));
+  final inner=base[filter.clamp(0,14)];
+  final outer=<List<double>>[
+   tone.sublist(0,5),tone.sublist(5,10),tone.sublist(10,15),tone.sublist(15,20),
+  ];
+  final combined=List<List<double>>.generate(4,(row)=>List<double>.filled(5,0));
+  for(var row=0;row<4;row++){
+   for(var col=0;col<4;col++){
+    for(var k=0;k<4;k++){combined[row][col]+=outer[row][k]*inner[k][col];}
+   }
+   combined[row][4]=outer[row][4];
+   for(var k=0;k<4;k++){combined[row][4]+=outer[row][k]*inner[k][4];}
+  }
+  return ColorFilter.matrix(combined.expand((row)=>row).toList());
  }
  Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
