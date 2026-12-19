@@ -1048,7 +1048,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }
  }
 
- ColorFilter _mediaPreviewColorFilter(int filter,double exposure,double contrast,double saturation,bool showOriginal){
+ ColorFilter _mediaPreviewColorFilter(int filter,double exposure,double contrast,double saturation,bool showOriginal,{double warmth=0,double tint=0}){
   if(showOriginal)return const ColorFilter.mode(Colors.transparent,BlendMode.dst);
   const base=<List<List<double>>>[
    [[1,0,0,0,0],[0,1,0,0,0],[0,0,1,0,0],[0,0,0,1,0]],
@@ -1072,9 +1072,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final inv=1-saturation;
   final r=.213*inv,g=.715*inv,b=.072*inv;
   final tone=<double>[
-   (r+saturation)*gain,g*gain,b*gain,0,offset,
-   r*gain,(g+saturation)*gain,b*gain,0,offset,
-   r*gain,g*gain,(b+saturation)*gain,0,offset,
+   (r+saturation+warmth*.10)*gain,g*gain,b*gain,0,offset+warmth*8-tint*5,
+   r*gain,(g+saturation)*gain,b*gain,0,offset+tint*12,
+   r*gain,g*gain,(b+saturation-warmth*.10)*gain,0,offset-warmth*8-tint*5,
    0,0,0,1,0,
   ];
   final inner=base[filter.clamp(0,14)];
@@ -1091,7 +1091,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }
   return ColorFilter.matrix(combined.expand((row)=>row).toList());
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1}) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
@@ -1106,11 +1106,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   sw/=crop;sh/=crop;
   final src=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh),dst=Rect.fromLTWH(0,0,sw,sh);
   final turns=quarterTurns%4;
-  final outW=turns.isOdd?sh:sw,outH=turns.isOdd?sw:sh;
+  final radians=turns*math.pi/2+rotationDegrees*math.pi/180;
+  final outW=(sw*math.cos(radians).abs()+sh*math.sin(radians).abs()),outH=(sw*math.sin(radians).abs()+sh*math.cos(radians).abs());
   final outputScale=(hd?1.0:math.min(1.0,1920/math.max(outW,outH))).toDouble();
   canvas.scale(outputScale);
   canvas.translate(outW/2,outH/2);
-  canvas.rotate(turns*math.pi/2);
+  canvas.rotate(radians);
   canvas.scale(flipH?-1:1,flipV?-1:1);
   canvas.translate(-sw/2,-sh/2);
   const matrices=<List<double>>[
@@ -1130,13 +1131,13 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    <double>[.72,.12,.08,0,0,.08,.82,.1,0,6,.04,.1,1.02,0,12,0,0,0,1,0],
    <double>[.9,.08,.02,0,10,.02,.88,.04,0,2,.02,.06,.82,0,0,0,0,0,1,0],
   ];
-  canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false));
+  canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
-  var mode='normal',filter=0;var exposure=0.0,contrast=1.0,saturation=1.0;var crop=1.0;var cropRatio='free';var quarterTurns=0;var flipH=false,flipV=false;var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
+  var mode='normal',filter=0;var exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,rotationDegrees=0.0;var crop=1.0;var cropRatio='free';var quarterTurns=0;var flipH=false,flipV=false;var drawing=false;var hd=true;var showOriginal=false;var strokes=<List<Offset>>[];var activeStroke=<Offset>[];
   final captionController=TextEditingController();
   _previewCaption='';
   _editedPreviewBytes=null;
@@ -1159,11 +1160,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      onPanStart:drawing?(d)=>setEditor(()=>activeStroke=[Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1).toDouble(),(d.localPosition.dy/constraints.maxHeight).clamp(0,1).toDouble())]):null,
      onPanUpdate:drawing?(d)=>setEditor(()=>activeStroke.add(Offset((d.localPosition.dx/constraints.maxWidth).clamp(0,1),(d.localPosition.dy/constraints.maxHeight).clamp(0,1)))):null,
      onPanEnd:drawing?(_)=>setEditor((){if(activeStroke.isNotEmpty)strokes.add(List<Offset>.from(activeStroke));activeStroke=[];}):null,
-     child:RotatedBox(quarterTurns:quarterTurns,child:Transform(
+     child:RotatedBox(quarterTurns:quarterTurns,child:Transform.rotate(angle:rotationDegrees*math.pi/180,child:Transform(
       alignment:Alignment.center,
       transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),
       child:Stack(fit:StackFit.expand,children:[
-       Center(child:Transform.scale(scale:crop,child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal),child:Image.memory(bytes,fit:BoxFit.contain,width:constraints.maxWidth,height:constraints.maxHeight)))),
+       Center(child:Transform.scale(scale:crop,child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:constraints.maxWidth,height:constraints.maxHeight)))),
        CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty)activeStroke])),
       ]),
      )),
@@ -1179,6 +1180,9 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      Row(children:[Expanded(child:Text(t('التعريض','Exposure'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:exposure,min:-1,max:1,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>exposure=v)))]),
      Row(children:[Expanded(child:Text(t('التباين','Contrast'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:contrast,min:.5,max:1.5,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>contrast=v)))]),
      Row(children:[Expanded(child:Text(t('التشبع','Saturation'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:saturation,min:0,max:2,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>saturation=v)))]),
+     Row(children:[Expanded(child:Text(t('توازن الحرارة','White balance'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:warmth,min:-1,max:1,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>warmth=v)))]),
+     Row(children:[Expanded(child:Text(t('الصبغة','Tint'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:tint,min:-1,max:1,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>tint=v)))]),
+     Row(children:[Expanded(child:Text(t('تدوير دقيق','Fine rotation'),style:TextStyle(color:skin.accent,fontSize:10))),Expanded(flex:3,child:Slider(value:rotationDegrees,min:-15,max:15,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>rotationDegrees=v))),Text('\${rotationDegrees.toStringAsFixed(1)}°',style:TextStyle(color:skin.accent,fontSize:10))]),
      const SizedBox(height:6),Row(children:[
       Expanded(child:Text(t('المعاينة','Preview'),style:TextStyle(color:skin.accent,fontSize:10,fontWeight:FontWeight.w700))),
       TextButton.icon(onPressed:()=>setEditor(()=>showOriginal=!showOriginal),icon:Icon(showOriginal?Icons.auto_awesome:Icons.compare,color:skin.accent,size:16),label:Text(showOriginal?t('عرض التعديلات','Show edits'):t('قبل / بعد','Before / after'),style:TextStyle(color:skin.accent,fontSize:10))),
@@ -1210,7 +1214,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     )),
     Padding(padding:const EdgeInsets.fromLTRB(14,8,14,14),child:Row(children:[
      Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx,null),child:Text(t('إلغاء','Cancel')))),
-     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
+     const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()async{try{if(!video)_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees);if(ctx.mounted)Navigator.pop(ctx,mode);}catch(_){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},icon:const Icon(Icons.send_rounded),label:Text(t('إرسال','Send'))))
     ]))
    ])))
   )));
