@@ -1063,7 +1063,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final src=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh),dst=Rect.fromLTWH(0,0,sw,sh);
   final turns=quarterTurns%4;
   final outW=turns.isOdd?sh:sw,outH=turns.isOdd?sw:sh;
-  final outputScale=hd?1.0:math.min(1.0,1920/math.max(outW,outH));
+  final outputScale=(hd?1.0:math.min(1.0,1920/math.max(outW,outH))).toDouble();
   canvas.scale(outputScale);
   canvas.translate(outW/2,outH/2);
   canvas.rotate(turns*math.pi/2);
