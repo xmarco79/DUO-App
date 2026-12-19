@@ -918,7 +918,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }finally{if(mounted)setState(()=>sending=false);}
  }
  String _mime(String name){
-  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip'};
+  const types={'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp','gif':'image/gif','mp4':'video/mp4','m4v':'video/x-m4v','mov':'video/quicktime','webm':'video/webm','m4a':'audio/mp4','aac':'audio/aac','mp3':'audio/mpeg','ogg':'audio/ogg','pdf':'application/pdf','txt':'text/plain','csv':'text/csv','doc':'application/msword','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xls':'application/vnd.ms-excel','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','ppt':'application/vnd.ms-powerpoint','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','zip':'application/zip','srt':'text/plain'};
   return types[name.split('.').last.toLowerCase()]??'';
  }
  String get _mediaOutboxKey=>'ours_chat_media_outbox_${uid}_${widget.conversationId}';
@@ -1273,11 +1273,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      }),
      Expanded(flex:0,child:Container(width:double.infinity,constraints:const BoxConstraints(maxHeight:330),padding:const EdgeInsets.fromLTRB(14,8,14,8),decoration:BoxDecoration(color:const Color(0xFF171326),border:Border(top:BorderSide(color:skin.accent.withValues(alpha:.2)))),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(t('قص الفيديو','Trim video'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),
-      RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start<500)return;setEditor(()=>{trimStart=v.start;trimEnd=v.end;});}),
+      RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start<500)return;setEditor((){trimStart=v.start;trimEnd=v.end;});}),
       Text('${(trimStart/1000).toStringAsFixed(1)}s — ${(trimEnd/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11)),
       const SizedBox(height:6),
       Row(children:[Expanded(child:Text(t('اختيار إطار الغلاف','Choose cover frame'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),Text('${(coverAt/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11))]),
-      Slider(value:coverAt.clamp(trimStart,trimEnd),min:trimStart,max:math.max(trimStart+1,trimEnd),activeColor:skin.accent,onChanged:(v)async{setEditor(()=>coverAt=v);await controller.seekTo(Duration(milliseconds:v.round()));}),
+      Slider(value:coverAt.clamp(trimStart,trimEnd).toDouble(),min:trimStart,max:math.max(trimStart+1,trimEnd),activeColor:skin.accent,onChanged:(v)async{setEditor(()=>coverAt=v);await controller.seekTo(Duration(milliseconds:v.round()));}),
       Row(children:[Expanded(child:Text(t('الصوت','Audio'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),Switch(value:!muted,activeColor:skin.accent,onChanged:(v){setEditor(()=>muted=!v);controller.setVolume(v?1:0);}),Text(t('إبقاء الصوت','Keep audio'),style:TextStyle(color:skin.accent,fontSize:11))]),
       Text(t('ترجمة متزامنة (سطر واحد حالياً)','Synchronized subtitle (single cue)'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),
       TextField(controller:subtitleController,style:const TextStyle(color:Colors.white,fontSize:12),decoration:InputDecoration(hintText:t('اكتب نص الترجمة','Enter subtitle text'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.5)),isDense:true)),
@@ -1316,15 +1316,24 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   try{
    final picked=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:2));
    if(picked==null)return;
-   final file=File(picked.path),name=picked.name.isNotEmpty?picked.name:File(picked.path).uri.pathSegments.last;
-   final ext=name.split('.').last.toLowerCase();
+   final original=File(picked.path),originalName=picked.name.isNotEmpty?picked.name:File(picked.path).uri.pathSegments.last;
+   final ext=originalName.split('.').last.toLowerCase();
    if(!['mp4','m4v','mov','webm'].contains(ext)){_show(t('صيغة الفيديو غير مدعومة','Unsupported video format'));return;}
-   if(await file.length()>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
-   final mode=await _previewVideoFile(file.path);if(mode==null)return;
+   if(await original.length()>100*1024*1024){_show(t('الحد الأقصى 100 ميجابايت','Maximum size is 100 MB'));return;}
+   final mode=await _previewVideoFile(original.path);if(mode==null)return;
+   final editedPath=_editedVideoPath;
+   if(editedPath==null||!await File(editedPath).exists()){_show(t('لم يتم إنشاء ملف الفيديو المعدل','Edited video file was not created'));return;}
    final caption=_previewCaption;_previewCaption='';
-   await _uploadVideoFile(file,name,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   final editedFile=File(editedPath),editedName='OURS_${DateTime.now().millisecondsSinceEpoch}.mp4';
+   await _uploadVideoFile(editedFile,editedName,mode=='normal'?'video':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   if(mode=='normal'&&_editedVideoCoverPath!=null&&await File(_editedVideoCoverPath!).exists()){
+    await _upload(await File(_editedVideoCoverPath!).readAsBytes(),'video_cover_${DateTime.now().millisecondsSinceEpoch}.jpg','image');
+   }
+   if(mode=='normal'&&_editedVideoSubtitlePath!=null&&await File(_editedVideoSubtitlePath!).exists()){
+    await _upload(await File(_editedVideoSubtitlePath!).readAsBytes(),'video_subtitles_${DateTime.now().millisecondsSinceEpoch}.srt','file');
+   }
    if(caption.isNotEmpty&&mounted){final draft=input.text;input.text=caption;await _sendText();input.text=draft;}
-  }catch(e){_show(t('تعذر اختيار الفيديو: $e','Could not select video: $e'));}
+  }catch(e){_show(t('تعذر اختيار أو تصدير الفيديو: $e','Could not select or export video: $e'));}
  }
  Future<String> _signedSticker(String path){
    return urls.putIfAbsent('sticker:$path',(){
