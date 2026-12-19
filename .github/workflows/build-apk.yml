@@ -23,6 +23,7 @@ on:
       - feature/ours-polish-20261206
       - feature/ours-polish-fixes-20261206
       - feature/ours-media-viewer-redesign-20261207
+      - feature/ours-media-studio-and-launch-20261219
       - feature/ours-watch-together-fullscreen-20261203
       - feature/ours-studio-ibis-mini-20261203
   pull_request:
@@ -254,11 +255,15 @@ jobs:
           from PIL import Image
           import re
 
-          # Use the intact original master artwork; ours_icon.png is a truncated legacy copy.
-          source = Path("assets/ours_launcher_master.webp")
+          # Use the two user-supplied originals: square launcher icon and portrait splash.
+          source = Path("assets/ours_icon.webp")
+          splash_source = Path("assets/ours_splash.webp")
           if not source.is_file():
-              raise SystemExit(f"Missing original OURS launcher artwork: {source}")
+              raise SystemExit(f"Missing supplied OURS launcher icon: {source}")
+          if not splash_source.is_file():
+              raise SystemExit(f"Missing supplied OURS splash artwork: {splash_source}")
           original = Image.open(source).convert("RGBA")
+          splash_original = Image.open(splash_source).convert("RGBA")
 
           root = Path("android/app/src/main/res")
           canvas_size = 1024
@@ -308,11 +313,12 @@ jobs:
 
           splash_dir = root / "drawable-nodpi"
           splash_dir.mkdir(parents=True, exist_ok=True)
-          # Premium splash lockup: original artwork fully visible, scaled down on a clean navy field.
-          splash = Image.new("RGBA", (canvas_size, canvas_size), bg)
-          splash_logo = original.copy()
-          splash_logo.thumbnail((700, 700), Image.Resampling.LANCZOS)
-          splash.alpha_composite(splash_logo, ((canvas_size-splash_logo.width)//2, (canvas_size-splash_logo.height)//2))
+          # Preserve the supplied portrait splash's aspect ratio; no crop or redrawing.
+          splash_width, splash_height = splash_original.size
+          splash = Image.new("RGBA", (splash_width, splash_height), bg)
+          splash_logo = splash_original.copy()
+          splash.thumbnail((1, 1)) if False else None
+          splash.alpha_composite(splash_logo, ((splash_width-splash_logo.width)//2, (splash_height-splash_logo.height)//2))
           splash.save(splash_dir / "ours_splash.png", optimize=True)
           launch = '''<?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -329,7 +335,7 @@ jobs:
           <resources>
             <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
               <item name="android:windowSplashScreenBackground">#08070E</item>
-              <item name="android:windowSplashScreenAnimatedIcon">@drawable/ours_splash</item>
+              <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
               <item name="android:windowSplashScreenIconBackgroundColor">#08070E</item>
               <item name="android:windowBackground">@android:color/black</item>
             </style>
