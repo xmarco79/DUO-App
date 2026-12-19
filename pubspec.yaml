@@ -35,7 +35,10 @@ dependencies:
   path_provider: ^2.1.5
   share_plus: ^10.1.4
   video_player: ^2.10.0
-  native_video_editor: ^0.4.1
+  native_video_editor:
+    git:
+      url: https://github.com/MuhammadFahad0/native_video_editor.git
+      ref: 084c70241ac2a617fbcecb8cd264db92b620a8b3
   image_background_remover: ^2.0.1
   webview_flutter: ^4.10.0
   emoji_picker_flutter: ^4.4.0
