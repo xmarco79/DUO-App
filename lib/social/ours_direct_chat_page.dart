@@ -1148,7 +1148,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   var strokes=<List<Offset>>[],redactions=<List<Offset>>[],activeStroke=<Offset>[];
   final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white,overlayFont='System';_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
-   final size=MediaQuery.of(ctx).size;
+   final size=MediaQuery.of(ctx).size;final fittedPreview=applyBoxFit(BoxFit.contain,sourceSize,size);final previewImageRect=Alignment.center.inscribe(fittedPreview.destination,Offset.zero&size);
    Widget tool(String key, IconData icon) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -1185,8 +1185,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    Widget slider(String label,double value,double min,double max,ValueChanged<double> onChanged)=>Row(children:[SizedBox(width:65,child:Text(label,style:TextStyle(color:skin.accent,fontSize:10))),Expanded(child:Slider(value:value,min:min,max:max,activeColor:skin.accent,onChanged:onChanged))]);
    return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
     Positioned.fill(child:GestureDetector(
-     onPanStart:(drawing||privacyMode)?(d){final box=ctx.findRenderObject() as RenderBox;final p=box.globalToLocal(d.globalPosition);setEditor(()=>activeStroke=[Offset((p.dx/box.size.width).clamp(0,1),(p.dy/box.size.height).clamp(0,1))]);}:null,
-     onPanUpdate:(drawing||privacyMode)?(d){final box=ctx.findRenderObject() as RenderBox;final p=box.globalToLocal(d.globalPosition);setEditor(()=>activeStroke.add(Offset((p.dx/box.size.width).clamp(0,1),(p.dy/box.size.height).clamp(0,1))));}:null,
+     onPanStart:(drawing||privacyMode)?(d){final box=ctx.findRenderObject() as RenderBox;final p=box.globalToLocal(d.globalPosition);setEditor(()=>activeStroke=[Offset(((p.dx-previewImageRect.left)/previewImageRect.width).clamp(0,1),((p.dy-previewImageRect.top)/previewImageRect.height).clamp(0,1))]);}:null,
+     onPanUpdate:(drawing||privacyMode)?(d){final box=ctx.findRenderObject() as RenderBox;final p=box.globalToLocal(d.globalPosition);setEditor(()=>activeStroke.add(Offset(((p.dx-previewImageRect.left)/previewImageRect.width).clamp(0,1),((p.dy-previewImageRect.top)/previewImageRect.height).clamp(0,1))));}:null,
      onPanEnd:(drawing||privacyMode)?(_)=>setEditor((){if(activeStroke.isNotEmpty){if(privacyMode)redactions.add(List<Offset>.from(activeStroke));else {strokes.add(List<Offset>.from(activeStroke));strokeColors.add(brushColor);strokeWidths.add(brushWidth*(brushStyle==1?2.3:1));strokeStyles.add(brushStyle);}}activeStroke=[];}):null,
      child:Center(child:Transform.scale(scale:crop,child:RotatedBox(quarterTurns:quarterTurns,child:Transform(alignment:Alignment.center,transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:size.width,height:size.height)))))),
     )),
@@ -1194,7 +1194,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      final fitted=applyBoxFit(BoxFit.contain,sourceSize,constraints.biggest);final imageRect=Alignment.center.inscribe(fitted.destination,Offset.zero&constraints.biggest);
      return Stack(children:[Positioned(left:imageRect.left+imageRect.width*.08,top:imageRect.top+imageRect.height*.38,width:imageRect.width*.84,child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.12),borderRadius:BorderRadius.circular(8)),child:Text(overlayTextController.text,textAlign:TextAlign.center,maxLines:5,overflow:TextOverflow.ellipsis,style:overlayFont=='System'?TextStyle(color:overlayColor,fontSize:(imageRect.width*.065).clamp(18,54),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black87,blurRadius:5,offset:Offset(1,2))]):GoogleFonts.getFont(overlayFont,textStyle:TextStyle(color:overlayColor,fontSize:(imageRect.width*.065).clamp(18,54),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black87,blurRadius:5,offset:Offset(1,2))]))))))]);
     }))),
-    Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],strokeColors:strokeColors,strokeWidths:strokeWidths,strokeStyles:strokeStyles,redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])))),
+    Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],strokeColors:strokeColors,strokeWidths:strokeWidths,strokeStyles:strokeStyles,sourceWidth:sourceSize.width,contentRect:previewImageRect,redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])))),
     if(activeTool=='crop')Positioned.fill(child:LayoutBuilder(builder:(context,constraints){
      final fitted=applyBoxFit(BoxFit.contain,sourceSize,constraints.biggest);final imageRect=Alignment.center.inscribe(fitted.destination,Offset.zero&constraints.biggest);
      final frame=Rect.fromLTWH(imageRect.left+cropRect.left*imageRect.width,imageRect.top+cropRect.top*imageRect.height,cropRect.width*imageRect.width,cropRect.height*imageRect.height);
