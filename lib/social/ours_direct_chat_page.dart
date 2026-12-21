@@ -1221,24 +1221,35 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     if(activeTool=='crop')Positioned(left:cropRect.left*size.width,top:cropRect.top*size.height,width:cropRect.width*size.width,height:cropRect.height*size.height,child:GestureDetector(onPanStart:(d)=>cropDragStart=d.localPosition,onPanUpdate:(d)=>setEditor((){final dx=d.delta.dx/size.width,dy=d.delta.dy/size.height;cropRect=Rect.fromLTRB((cropRect.left+dx).clamp(0.0,.75),(cropRect.top+dy).clamp(0.0,.75),(cropRect.right+dx).clamp(.25,1.0),(cropRect.bottom+dy).clamp(.25,1.0));}),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Align(alignment:Alignment.bottomRight,child:GestureDetector(onPanUpdate:(d)=>setEditor((){cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,(cropRect.right+d.delta.dx/size.width).clamp(cropRect.left+.18,1.0),(cropRect.bottom+d.delta.dy/size.height).clamp(cropRect.top+.18,1.0));}),child:Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent,shape:BoxShape.circle),child:Icon(Icons.open_in_full,color:skin.bg,size:15))))))),
 
     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
-    PositionedDirectional(top:8,start:8,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
-    if(activeTool.isNotEmpty)PositionedDirectional(top:64,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.42),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
-     if(activeTool=='crop')...[
-      Text(t('حرّك الإطار واسحب زاويته لتغيير حجمه','Move the frame and drag its corner to resize'),style:const TextStyle(color:Colors.white,fontSize:12)),
-     ],
-     if(activeTool=='draw')SwitchListTile(dense:true,title:Text(t('الرسم','Draw'),style:const TextStyle(color:Colors.white)),value:drawing,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>drawing=v)),
-     if(activeTool=='filter')...[
-      slider(t('التعريض','Exposure'),exposure,-1,1,(v)=>setEditor(()=>exposure=v)),slider(t('التباين','Contrast'),contrast,.5,1.5,(v)=>setEditor(()=>contrast=v)),slider(t('التشبع','Saturation'),saturation,0,2,(v)=>setEditor(()=>saturation=v)),slider(t('الحرارة','Warmth'),warmth,-1,1,(v)=>setEditor(()=>warmth=v)),slider(t('الصبغة','Tint'),tint,-1,1,(v)=>setEditor(()=>tint=v)),
-      Wrap(spacing:3,children:[for(var i=0;i<15;i++)ChoiceChip(label:Text('\${i+1}'),selected:filter==i,onSelected:(_)=>setEditor(()=>filter=i))])
-     ],
-     if(activeTool=='text')...[
-      TextField(controller:overlayTextController,onChanged:(_)=>setEditor((){}),style:TextStyle(color:overlayColor,fontWeight:FontWeight.w800),decoration:InputDecoration(hintText:t('اكتب النص على الصورة','Type text on photo'),hintStyle:const TextStyle(color:Colors.white54),isDense:true)),
-      const SizedBox(height:8),
-      Wrap(spacing:9,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:27,height:27,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])
-     ],
-    ]))))),
-    PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
+    if(activeTool.isEmpty)PositionedDirectional(top:8,start:8,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
+    if(activeTool.isNotEmpty)PositionedDirectional(top:8,start:10,end:10,child:Row(children:[
+     IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:const Icon(Icons.close_rounded,color:Colors.white)),
+     const Spacer(),
+     Text(activeTool=='crop'?t('قص الصورة','Crop'):activeTool=='draw'?t('الرسم','Draw'):activeTool=='filter'?t('الفلاتر','Filters'):t('إضافة نص','Add text'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800)),
+     const Spacer(),
+     TextButton(onPressed:()=>setEditor(()=>activeTool=''),child:Text(t('اعتماد','Done'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),
+    ])),
+    if(activeTool=='draw')PositionedDirectional(start:8,top:size.height*.30,bottom:size.height*.28,child:Container(padding:const EdgeInsets.symmetric(vertical:8,horizontal:5),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.42),borderRadius:BorderRadius.circular(24)),child:Column(mainAxisSize:MainAxisSize.min,children:[
+     for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(margin:const EdgeInsets.symmetric(vertical:4),width:24,height:24,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1)))),
+    ]))),
+    if(activeTool=='draw')PositionedDirectional(start:12,end:12,bottom:18,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+     for(var i=0;i<3;i++)Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:InkWell(onTap:()=>setEditor(()=>drawing=true),child:Container(width:48,height:48,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.42),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.65))),child:Icon(i==0?Icons.edit_rounded:i==1?Icons.brush_rounded:Icons.gesture_rounded,color:skin.accent)))),
+    ]))),
+    if(activeTool=='filter')PositionedDirectional(start:8,end:8,bottom:18,child:SizedBox(height:92,child:ListView(scrollDirection:Axis.horizontal,children:[
+     for(var i=0;i<15;i++)GestureDetector(onTap:()=>setEditor(()=>filter=i),child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Column(children:[
+      Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:filter==i?skin.accent:Colors.white54,width:filter==i?3:1)),child:ClipOval(child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(i,0,1,1,false),child:Image.memory(bytes,fit:BoxFit.cover,width:62,height:62)))),
+      const SizedBox(height:4),Text(i==0?t('أصلي','Original'):'\${i}',style:const TextStyle(color:Colors.white,fontSize:10)),
+     ]))),
+    ])))),
+    if(activeTool=='text')PositionedDirectional(start:8,top:size.height*.28,bottom:size.height*.28,child:Container(padding:const EdgeInsets.symmetric(vertical:8,horizontal:5),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.42),borderRadius:BorderRadius.circular(24)),child:Column(mainAxisSize:MainAxisSize.min,children:[
+     for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(margin:const EdgeInsets.symmetric(vertical:4),width:24,height:24,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1)))),
+    ]))),
+    if(activeTool=='text')PositionedDirectional(start:12,end:12,bottom:18,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+     for(var i=0;i<5;i++)Padding(padding:const EdgeInsets.symmetric(horizontal:7),child:InkWell(onTap:()=>setEditor(()=>{}),child:Container(width:48,height:48,decoration:BoxDecoration(color:Colors.black.withValues(alpha:.42),shape:BoxShape.circle,border:Border.all(color:skin.accent.withValues(alpha:.65))),alignment:Alignment.center,child:Text('Aa',style:TextStyle(color:overlayColor,fontWeight:i.isEven?FontWeight.w900:FontWeight.w400,fontStyle:i.isOdd?FontStyle.italic:FontStyle.normal,fontSize:17))))),
+    ]))),
+    if(activeTool=='text')PositionedDirectional(start:54,end:54,top:58,child:TextField(controller:overlayTextController,onChanged:(_)=>setEditor((){}),textAlign:TextAlign.center,style:TextStyle(color:overlayColor,fontWeight:FontWeight.w800),decoration:InputDecoration(hintText:t('اكتب النص على الصورة','Type text on photo'),hintStyle:const TextStyle(color:Colors.white70),filled:true,fillColor:Colors.black.withValues(alpha:.35),border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),
+    if(activeTool=='text'&&overlayTextController.text.trim().isNotEmpty)Center(child:IgnorePointer(child:Text(overlayTextController.text,style:TextStyle(color:overlayColor,fontSize:28,fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5)])))),
+    if(activeTool.isEmpty)PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
       Expanded(child:TextField(controller:captionController,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),border:InputBorder.none))),
       
