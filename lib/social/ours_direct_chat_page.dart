@@ -1204,7 +1204,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(tooltip:t('اعتماد','Apply'),onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))
     ])),
     if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
-    if(activeTool.isNotEmpty)PositionedDirectional(top:12,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.76),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(activeTool.isNotEmpty)PositionedDirectional(top:56,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.68),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
      if(activeTool=='crop')...[
       Text(t('حرّك الإطار واسحب زاويته لتغيير حجمه','Move the frame and drag its corner to resize'),style:const TextStyle(color:Colors.white,fontSize:12)),
