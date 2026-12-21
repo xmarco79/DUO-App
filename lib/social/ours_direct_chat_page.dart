@@ -1426,7 +1426,7 @@ x=>x.replace("color.withValues(alpha:style==1?.62:1)","color.withValues(alpha:st
        ]);
       }),
       if(activeTool=='trim')...[
-       Row(children:[Text(stamp(trimStart.round()),style:TextStyle(color:skin.accent,fontSize:10,fontFeatures:const [FontFeature.tabularFigures()])),Expanded(child:RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.22),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});})),Text(stamp(trimEnd.round()),style:TextStyle(color:skin.accent,fontSize:10,fontFeatures:const [FontFeature.tabularFigures()]))]),
+       Row(children:[Text(stamp(trimStart.round()),style:TextStyle(color:skin.accent,fontSize:10)),Expanded(child:RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.22),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});})),Text(stamp(trimEnd.round()),style:TextStyle(color:skin.accent,fontSize:10))]),
        Align(alignment:AlignmentDirectional.center,child:Text(t('اسحب طرفي الشريط لتحديد بداية ونهاية المقطع','Drag both handles to set the clip start and end'),style:TextStyle(color:skin.accent.withValues(alpha:.9),fontSize:10)))
       ],
       if(activeTool!='trim')Row(children:[
@@ -2234,7 +2234,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
     Expanded(child:recording
      ?Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:22),const SizedBox(width:10),Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('${elapsed.inMinutes.toString().padLeft(2,'0')}:${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()])))),
+       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:ValueListenableBuilder<Duration>(valueListenable:_recordingClock,builder:(context,elapsed,_)=>Text('${elapsed.inMinutes.toString().padLeft(2,'0')}:${(elapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800)))),
       ]))
      :TextField(controller:controller,minLines:1,maxLines:5,textInputAction:TextInputAction.send,textDirection:Directionality.of(context),style:const TextStyle(fontSize:14,height:1.25),textAlignVertical:TextAlignVertical.center,onSubmitted:(_)=>onSend(),decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:const TextStyle(fontSize:13,height:1.25),filled:true,fillColor:skin.partner.withValues(alpha:.94),border:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.10),width:.7)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(21),borderSide:BorderSide(color:skin.accent.withValues(alpha:.48),width:1.1)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12)))),
     if(!recording)IconButton(constraints:const BoxConstraints.tightFor(width:40,height:42),padding:EdgeInsets.zero,onPressed:sending?null:()async{await _startRecording();refreshComposer((){});},tooltip:t('تسجيل صوتي','Record audio'),icon:Icon(Icons.mic_none_rounded,color:skin.accent,size:21)),
@@ -2664,7 +2664,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
       Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(gradient:LinearGradient(begin:AlignmentDirectional.centerStart,end:AlignmentDirectional.centerEnd,colors:[skin.partner.withValues(alpha:.92),skin.partner.withValues(alpha:.58)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:skin.accent.withValues(alpha:.22))),child:Row(children:[
        Icon(Icons.graphic_eq_rounded,color:skin.accent,size:22),const SizedBox(width:10),
        Expanded(child:Text(t('تسجيل صوتي','Recording audio'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800,fontFeatures:const [FontFeature.tabularFigures()]))),
+       Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:skin.bg.withValues(alpha:.48),borderRadius:BorderRadius.circular(12),border:Border.all(color:skin.accent.withValues(alpha:.16))),child:Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w800))),
       ]))),
       IconButton(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:sending?null:_sendRecording,tooltip:t('إيقاف وإرسال التسجيل','Stop and send recording'),icon:Icon(Icons.send_rounded,color:skin.accent))
      ]):Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2680,7 +2680,7 @@ String _time(dynamic v){final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
          Container(width:9,height:9,decoration:const BoxDecoration(color:Colors.redAccent,shape:BoxShape.circle)),
          const SizedBox(width:8),
          Expanded(child:Text(t('تسجيل صوتي','Audio recording'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w700))),
-         Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w900,fontFeatures:const [FontFeature.tabularFigures()])),
+         Text('${recordingElapsed.inMinutes.toString().padLeft(2,'0')}:${(recordingElapsed.inSeconds%60).toString().padLeft(2,'0')}',style:TextStyle(color:skin.accent,fontSize:15,fontWeight:FontWeight.w900)),
         ]),
         const SizedBox(height:7),
         ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:null,minHeight:3,backgroundColor:skin.accent.withValues(alpha:.18),color:Colors.redAccent))
@@ -2955,7 +2955,7 @@ class _DirectAudioBubbleState extends State<_DirectAudioBubble>{
      final duration=streamedDuration>Duration.zero?streamedDuration:totalDuration;
      return StreamBuilder<Duration>(stream:player.onPositionChanged,initialData:Duration.zero,builder:(c,p){
       final position=p.data??Duration.zero;
-      return Text(_time(playing?position:duration),style:TextStyle(color:widget.skin.accent,fontSize:9,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()]));
+      return Text(_time(playing?position:duration),style:TextStyle(color:widget.skin.accent,fontSize:9,fontWeight:FontWeight.w700));
      });
     }),
     const SizedBox(width:7),
