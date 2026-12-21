@@ -1193,6 +1193,16 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     if(activeTool=='crop')Positioned(left:cropRect.left*size.width,top:cropRect.top*size.height,width:cropRect.width*size.width,height:cropRect.height*size.height,child:GestureDetector(onPanStart:(d)=>cropDragStart=d.localPosition,onPanUpdate:(d)=>setEditor((){final dx=d.delta.dx/size.width,dy=d.delta.dy/size.height;cropRect=Rect.fromLTRB((cropRect.left+dx).clamp(0.0,.75),(cropRect.top+dy).clamp(0.0,.75),(cropRect.right+dx).clamp(.25,1.0),(cropRect.bottom+dy).clamp(.25,1.0));}),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Align(alignment:Alignment.bottomRight,child:GestureDetector(onPanUpdate:(d)=>setEditor((){cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,(cropRect.right+d.delta.dx/size.width).clamp(cropRect.left+.18,1.0),(cropRect.bottom+d.delta.dy/size.height).clamp(cropRect.top+.18,1.0));}),child:Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent,shape:BoxShape.circle),child:Icon(Icons.open_in_full,color:skin.bg,size:15))))))),
 
     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
+    if(activeTool.isNotEmpty)PositionedDirectional(top:8,start:58,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+     Material(color:Colors.black.withValues(alpha:.42),shape:const CircleBorder(),child:IconButton(tooltip:t('تراجع عن الأداة','Reset tool'),onPressed:()=>setEditor((){
+      if(activeTool=='crop')cropRect=const Rect.fromLTWH(.08,.08,.92,.92);
+      if(activeTool=='draw'){strokes.clear();strokeColors.clear();strokeWidths.clear();activeStroke.clear();}
+      if(activeTool=='filter'){filter=0;exposure=0;contrast=1;saturation=1;warmth=0;tint=0;}
+      if(activeTool=='text'){overlayTextController.clear();overlayColor=Colors.white;overlayFont='System';}
+     }),icon:Icon(Icons.undo_rounded,color:skin.accent))),
+     const SizedBox(width:8),
+     Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(tooltip:t('اعتماد','Apply'),onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))
+    ])),
     if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
     if(activeTool.isNotEmpty)PositionedDirectional(top:12,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.76),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
