@@ -1155,7 +1155,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => setEditor(() {
-            activeTool = activeTool == key ? '' : key;
+            if (key == 'quality') { hd = true; activeTool = ''; }
+            else { activeTool = activeTool == key ? '' : key; }
           }),
           child: Container(
             width: 44,
@@ -1228,7 +1229,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       slider(t('التعريض','Exposure'),exposure,-1,1,(v)=>setEditor(()=>exposure=v)),slider(t('التباين','Contrast'),contrast,.5,1.5,(v)=>setEditor(()=>contrast=v)),slider(t('التشبع','Saturation'),saturation,0,2,(v)=>setEditor(()=>saturation=v)),slider(t('الحرارة','Warmth'),warmth,-1,1,(v)=>setEditor(()=>warmth=v)),slider(t('الصبغة','Tint'),tint,-1,1,(v)=>setEditor(()=>tint=v)),
       Wrap(spacing:3,children:[for(var i=0;i<15;i++)ChoiceChip(label:Text('\${i+1}'),selected:filter==i,onSelected:(_)=>setEditor(()=>filter=i))])
      ],
-     if(activeTool=='quality')setEditor(()=>hd=true),
     ]))))),
     PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
