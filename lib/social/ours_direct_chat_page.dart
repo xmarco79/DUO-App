@@ -1141,6 +1141,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
+  final dimensionCodec=await ui.instantiateImageCodec(bytes);final dimensionFrame=await dimensionCodec.getNextFrame();final sourceSize=Size(dimensionFrame.image.width.toDouble(),dimensionFrame.image.height.toDouble());dimensionFrame.image.dispose();dimensionCodec.dispose();
   var mode='normal',filter=0,exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,crop=1.0,rotationDegrees=0.0;
   var cropRatio='free',quarterTurns=0,flipH=false,flipV=false,drawing=false,privacyMode=false,hd=true,showOriginal=false,activeTool='';
   var cropRect=const Rect.fromLTWH(.08,.08,.92,.92),cropDragStart=Offset.zero;var brushColor=const Color(0xFFFFD66B),brushWidth=5.0,brushStyle=0;final strokeColors=<Color>[],strokeWidths=<double>[]; 
@@ -1190,7 +1191,23 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      child:Center(child:Transform.scale(scale:crop,child:RotatedBox(quarterTurns:quarterTurns,child:Transform(alignment:Alignment.center,transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:size.width,height:size.height)))))),
     )),
     Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],strokeColors:strokeColors,strokeWidths:strokeWidths,redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])))),
-    if(activeTool=='crop')Positioned(left:cropRect.left*size.width,top:cropRect.top*size.height,width:cropRect.width*size.width,height:cropRect.height*size.height,child:GestureDetector(onPanStart:(d)=>cropDragStart=d.localPosition,onPanUpdate:(d)=>setEditor((){final dx=d.delta.dx/size.width,dy=d.delta.dy/size.height;cropRect=Rect.fromLTRB((cropRect.left+dx).clamp(0.0,.75),(cropRect.top+dy).clamp(0.0,.75),(cropRect.right+dx).clamp(.25,1.0),(cropRect.bottom+dy).clamp(.25,1.0));}),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Align(alignment:Alignment.bottomRight,child:GestureDetector(onPanUpdate:(d)=>setEditor((){cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,(cropRect.right+d.delta.dx/size.width).clamp(cropRect.left+.18,1.0),(cropRect.bottom+d.delta.dy/size.height).clamp(cropRect.top+.18,1.0));}),child:Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent,shape:BoxShape.circle),child:Icon(Icons.open_in_full,color:skin.bg,size:15))))))),
+    if(activeTool=='crop')Positioned.fill(child:LayoutBuilder(builder:(context,constraints){
+     final fitted=applyBoxFit(BoxFit.contain,sourceSize,constraints.biggest);final imageRect=Alignment.center.inscribe(fitted.destination,Offset.zero&constraints.biggest);
+     final frame=Rect.fromLTWH(imageRect.left+cropRect.left*imageRect.width,imageRect.top+cropRect.top*imageRect.height,cropRect.width*imageRect.width,cropRect.height*imageRect.height);
+     return Stack(children:[
+      Positioned.fromRect(rect:frame,child:GestureDetector(onPanUpdate:(d)=>setEditor((){
+       final dx=d.delta.dx/imageRect.width,dy=d.delta.dy/imageRect.height;final w=cropRect.width,h=cropRect.height;
+       final left=(cropRect.left+dx).clamp(0.0,1.0-w),top=(cropRect.top+dy).clamp(0.0,1.0-h);cropRect=Rect.fromLTWH(left,top,w,h);
+      }),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Stack(children:[
+       Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_CropGridPainter(skin.accent)))),
+       PositionedDirectional(end:0,bottom:0,child:GestureDetector(onPanUpdate:(d)=>setEditor((){
+        final right=(cropRect.right+d.delta.dx/imageRect.width).clamp(cropRect.left+.08,1.0),bottom=(cropRect.bottom+d.delta.dy/imageRect.height).clamp(cropRect.top+.08,1.0);
+        cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,right,bottom);
+       }),child:Container(width:32,height:32,decoration:BoxDecoration(color:skin.accent,borderRadius:const BorderRadiusDirectional.only(topStart:Radius.circular(9),bottomEnd:Radius.circular(7))),child:Icon(Icons.open_in_full,color:skin.bg,size:17))))
+      ])))),
+     ]);
+    })),
+
 
     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
     if(activeTool.isNotEmpty)PositionedDirectional(top:8,start:58,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.end,children:[
@@ -4059,6 +4076,12 @@ class _ChatDetailTile extends StatelessWidget{
  @override Widget build(BuildContext c)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(height:84,margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.symmetric(horizontal:14,vertical:13),decoration:BoxDecoration(color:const Color(0xFF211D30),borderRadius:BorderRadius.circular(17),border:Border.all(color:accent.withValues(alpha:.15))),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:accent,size:21)),const SizedBox(width:11),Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:accent.withValues(alpha:.8),fontSize:11))])),Icon(Icons.chevron_right_rounded,color:accent.withValues(alpha:.6))])));}
 
 
+
+class _CropGridPainter extends CustomPainter{
+ final Color color;const _CropGridPainter(this.color);
+ @override void paint(Canvas canvas,Size size){final p=Paint()..color=color.withValues(alpha:.55)..strokeWidth=1;for(var i=1;i<=2;i++){final x=size.width*i/3,y=size.height*i/3;canvas.drawLine(Offset(x,0),Offset(x,size.height),p);canvas.drawLine(Offset(0,y),Offset(size.width,y),p);}}
+ @override bool shouldRepaint(covariant _CropGridPainter old)=>old.color!=color;
+}
 
 class _PreviewStrokePainter extends CustomPainter{
  final List<List<Offset>> strokes,redactions;final List<Color> strokeColors;final List<double> strokeWidths;
