@@ -1093,7 +1093,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }
   return ColorFilter.matrix(combined.expand((row)=>row).toList());
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{List<List<Offset>> redactions=const [],String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0,String overlayText='',Color overlayColor=Colors.white,Rect? cropRect}) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{List<List<Offset>> redactions=const [],String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0,String overlayText='',Color overlayColor=Colors.white,String overlayFont='System',Rect? cropRect}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
@@ -1136,7 +1136,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
   for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
-  if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:TextStyle(color:overlayColor,fontSize:(w*.065).clamp(24,96).toDouble(),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5,offset:Offset(1,2))])),textDirection:ui.TextDirection.rtl,textAlign:TextAlign.center)..layout(maxWidth:sw*.84);tp.paint(canvas,Offset((sw-tp.width)/2,(sh-tp.height)/2));}
+  if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:TextStyle(fontFamily:overlayFont=='System'?null:overlayFont,color:overlayColor,fontSize:(w*.065).clamp(24,96).toDouble(),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5,offset:Offset(1,2))])),textDirection:ui.TextDirection.rtl,textAlign:TextAlign.center)..layout(maxWidth:sw*.84);tp.paint(canvas,Offset((sw-tp.width)/2,(sh-tp.height)/2));}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
   source.dispose();image.dispose();picture.dispose();codec.dispose();if(data==null)throw Exception('Image export failed');return data.buffer.asUint8List();
  }
@@ -1145,7 +1145,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   var cropRatio='free',quarterTurns=0,flipH=false,flipV=false,drawing=false,privacyMode=false,hd=true,showOriginal=false,activeTool='';
   var cropRect=const Rect.fromLTWH(.08,.08,.92,.92),cropDragStart=Offset.zero; 
   var strokes=<List<Offset>>[],redactions=<List<Offset>>[],activeStroke=<Offset>[];
-  final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white;_previewCaption='';_editedPreviewBytes=null;
+  final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white,overlayFont='System';_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
    final size=MediaQuery.of(ctx).size;
    Widget tool(String key, IconData icon) {
@@ -1220,7 +1220,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       const SizedBox(height:7),
       SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent,Colors.purpleAccent,Colors.cyanAccent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:30,height:30,margin:const EdgeInsetsDirectional.only(end:9),decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])),
       Text(t('نمط الخط','Text style'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)),
-      Wrap(spacing:7,runSpacing:5,children:[for(final font in ['System','Noto Sans Arabic','Cairo','Tajawal','Roboto','Inter','Lato'])ChoiceChip(label:Text(font,style:TextStyle(color:Colors.white,fontSize:10)),selected:false,onSelected:(_){})])
+      Wrap(spacing:7,runSpacing:5,children:[for(final font in ['System','Noto Sans Arabic','Cairo','Tajawal','Roboto','Inter','Lato'])ChoiceChip(label:Text(font,style:TextStyle(color:Colors.white,fontSize:10)),selected:overlayFont==font,onSelected:(_)=>setEditor(()=>overlayFont=font))])
      ],
     ]))))),
     if(activeTool.isEmpty)PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
@@ -1230,7 +1230,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       const SizedBox(width:3),
       Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode=mode=='once'?'normal':'once'),borderRadius:BorderRadius.circular(24),child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:mode=='once'?LinearGradient(colors:[skin.accent,skin.accent.withValues(alpha:.72)]):null,color:mode=='once'?null:Colors.white.withValues(alpha:.09),border:Border.all(color:skin.accent.withValues(alpha:.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.timer_outlined,size:17,color:mode=='once'?skin.bg:skin.accent),const SizedBox(width:6),Text(t('عرض مرة واحدة','View once'),style:TextStyle(color:mode=='once'?skin.bg:Colors.white,fontSize:11,fontWeight:FontWeight.w800))])))),
       const SizedBox(width:4),
-      IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:()async{try{_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions,overlayText:overlayTextController.text,overlayColor:overlayColor,cropRect:cropRect);_previewCaption=captionController.text.trim();if(ctx.mounted)Navigator.pop(ctx,mode);}catch(e){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20))
+      IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:()async{try{_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions,overlayText:overlayTextController.text,overlayColor:overlayColor,overlayFont:overlayFont,cropRect:cropRect);_previewCaption=captionController.text.trim();if(ctx.mounted)Navigator.pop(ctx,mode);}catch(e){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20))
      ])
     ])))
    ]))));
