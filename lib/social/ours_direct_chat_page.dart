@@ -1144,11 +1144,11 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final dimensionCodec=await ui.instantiateImageCodec(bytes);final dimensionFrame=await dimensionCodec.getNextFrame();final sourceSize=Size(dimensionFrame.image.width.toDouble(),dimensionFrame.image.height.toDouble());dimensionFrame.image.dispose();dimensionCodec.dispose();
   var mode='normal',filter=0,exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,crop=1.0,rotationDegrees=0.0;
   var cropRatio='free',quarterTurns=0,flipH=false,flipV=false,drawing=false,privacyMode=false,hd=true,showOriginal=false,activeTool='';
-  var cropRect=const Rect.fromLTWH(.08,.08,.92,.92),cropDragStart=Offset.zero;var brushColor=const Color(0xFFFFD66B),brushWidth=5.0,brushStyle=0;final strokeColors=<Color>[],strokeWidths=<double>[];final strokeStyles=<int>[]; 
+  var cropRect=const Rect.fromLTWH(.08,.08,.92,.92);var brushColor=const Color(0xFFFFD66B),brushWidth=5.0,brushStyle=0;final strokeColors=<Color>[],strokeWidths=<double>[];final strokeStyles=<int>[]; 
   var strokes=<List<Offset>>[],redactions=<List<Offset>>[],activeStroke=<Offset>[];
   final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white,overlayFont='System';_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
-   final size=MediaQuery.of(ctx).size;final fittedPreview=applyBoxFit(BoxFit.contain,sourceSize,size);final previewImageRect=Alignment.center.inscribe(fittedPreview.destination,Offset.zero&size);
+   final size=MediaQuery.of(ctx).size;
    Widget tool(String key, IconData icon) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
