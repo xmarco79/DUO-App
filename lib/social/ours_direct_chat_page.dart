@@ -1404,13 +1404,8 @@ x=>x.replace("color.withValues(alpha:style==1?.62:1)","color.withValues(alpha:st
      PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
      if(activeTool=='trim'||activeTool=='speed')PositionedDirectional(top:7,end:8,child:Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))),
      if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('trim',Icons.content_cut_rounded),tool('sound',muted?Icons.volume_off_rounded:Icons.volume_up_rounded),tool('speed',Icons.speed_rounded),tool('subtitle',Icons.text_fields_rounded)])),
-     if(activeTool.isNotEmpty)PositionedDirectional(start:10,end:10,bottom:activeTool=='trim'||activeTool=='speed'?104:92,child:ConstrainedBox(constraints:BoxConstraints(maxHeight:size.height*.34),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+     if(activeTool.isNotEmpty&&activeTool!='trim')PositionedDirectional(start:10,end:10,bottom:activeTool=='speed'?104:92,child:ConstrainedBox(constraints:BoxConstraints(maxHeight:size.height*.34),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
-      if(activeTool=='trim')...[
-       Text(t('قص الفيديو','Trim video'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w700)),
-       RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.2),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});}),
-       Text('\${(trimStart/1000).toStringAsFixed(1)}s — \${(trimEnd/1000).toStringAsFixed(1)}s',style:TextStyle(color:skin.accent,fontSize:11))
-      ],
       if(activeTool=='sound')Text(muted?t('الصوت مكتوم','Audio muted'):t('الصوت يعمل','Audio on'),style:const TextStyle(color:Colors.white)),
       if(activeTool=='speed')Wrap(spacing:3,children:[for(final v in [.5,.75,1.0,1.25,1.5,2.0])ChoiceChip(label:Text('\${v}x'),selected:playbackSpeed==v,onSelected:(_){setEditor(()=>playbackSpeed=v);controller.setPlaybackSpeed(v);},selectedColor:skin.accent,backgroundColor:Colors.white10,labelStyle:TextStyle(color:playbackSpeed==v?Colors.black:Colors.white))]),
       if(activeTool=='subtitle')...[
@@ -1430,7 +1425,11 @@ x=>x.replace("color.withValues(alpha:style==1?.62:1)","color.withValues(alpha:st
         Text('\${value.position.inSeconds}s',style:TextStyle(color:skin.accent,fontSize:10))
        ]);
       }),
-      Row(children:[
+      if(activeTool=='trim')...[
+       Row(children:[Text(stamp(trimStart.round()),style:TextStyle(color:skin.accent,fontSize:10,fontFeatures:const [FontFeature.tabularFigures()])),Expanded(child:RangeSlider(values:RangeValues(trimStart,trimEnd),min:0,max:total.inMilliseconds.toDouble().clamp(1,double.infinity).toDouble(),activeColor:skin.accent,inactiveColor:skin.accent.withValues(alpha:.22),onChanged:(v){if(v.end-v.start>=500)setEditor((){trimStart=v.start;trimEnd=v.end;});})),Text(stamp(trimEnd.round()),style:TextStyle(color:skin.accent,fontSize:10,fontFeatures:const [FontFeature.tabularFigures()]))]),
+       Align(alignment:AlignmentDirectional.center,child:Text(t('اسحب طرفي الشريط لتحديد بداية ونهاية المقطع','Drag both handles to set the clip start and end'),style:TextStyle(color:skin.accent.withValues(alpha:.9),fontSize:10)))
+      ],
+      if(activeTool!='trim')Row(children:[
        Expanded(child:TextField(controller:captionController,minLines:1,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),border:InputBorder.none))),
        for (final value in ['normal', 'once', 'twice']) modeButton(value),
        const SizedBox(width:4),
