@@ -1190,6 +1190,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      onPanEnd:(drawing||privacyMode)?(_)=>setEditor((){if(activeStroke.isNotEmpty){if(privacyMode)redactions.add(List<Offset>.from(activeStroke));else {strokes.add(List<Offset>.from(activeStroke));strokeColors.add(brushColor);strokeWidths.add(brushWidth*(brushStyle==1?2.3:brushStyle==2?1.5:1));}}activeStroke=[];}):null,
      child:Center(child:Transform.scale(scale:crop,child:RotatedBox(quarterTurns:quarterTurns,child:Transform(alignment:Alignment.center,transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:size.width,height:size.height)))))),
     )),
+    if(activeTool=='text'&&overlayTextController.text.trim().isNotEmpty)Positioned.fill(child:IgnorePointer(child:LayoutBuilder(builder:(context,constraints){
+     final fitted=applyBoxFit(BoxFit.contain,sourceSize,constraints.biggest);final imageRect=Alignment.center.inscribe(fitted.destination,Offset.zero&constraints.biggest);
+     return Stack(children:[Positioned(left:imageRect.left+imageRect.width*.08,top:imageRect.top+imageRect.height*.38,width:imageRect.width*.84,child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.12),borderRadius:BorderRadius.circular(8)),child:Text(overlayTextController.text,textAlign:TextAlign.center,maxLines:5,overflow:TextOverflow.ellipsis,style:TextStyle(fontFamily:overlayFont=='System'?null:overlayFont,color:overlayColor,fontSize:(imageRect.width*.065).clamp(18,54),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black87,blurRadius:5,offset:Offset(1,2))])))))]);
+    }))),
     Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],strokeColors:strokeColors,strokeWidths:strokeWidths,redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])))),
     if(activeTool=='crop')Positioned.fill(child:LayoutBuilder(builder:(context,constraints){
      final fitted=applyBoxFit(BoxFit.contain,sourceSize,constraints.biggest);final imageRect=Alignment.center.inscribe(fitted.destination,Offset.zero&constraints.biggest);
@@ -1255,7 +1259,10 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       const SizedBox(height:7),
       SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent,Colors.purpleAccent,Colors.cyanAccent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:30,height:30,margin:const EdgeInsetsDirectional.only(end:9),decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])),
       Text(t('نمط الخط','Text style'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)),
-      Wrap(spacing:7,runSpacing:5,children:[for(final font in ['System','Noto Sans Arabic','Cairo','Tajawal','Roboto','Inter','Lato'])ChoiceChip(label:Text(font,style:TextStyle(color:Colors.white,fontSize:10)),selected:overlayFont==font,onSelected:(_)=>setEditor(()=>overlayFont=font))])
+      SizedBox(height:76,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:7,separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(context,i){final font=['System','Noto Sans Arabic','Cairo','Tajawal','Roboto','Inter','Lato'][i];final selected=overlayFont==font;return GestureDetector(onTap:()=>setEditor(()=>overlayFont=font),child:Column(children:[
+       Container(width:52,height:52,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:selected?skin.accent.withValues(alpha:.22):Colors.white.withValues(alpha:.08),border:Border.all(color:selected?skin.accent:Colors.white24,width:selected?2.5:1)),child:Text('Aa',style:TextStyle(fontFamily:font=='System'?null:font,color:Colors.white,fontSize:21,fontWeight:FontWeight.w800))),
+       const SizedBox(height:4),Text(font,style:TextStyle(color:selected?skin.accent:Colors.white70,fontSize:9))
+      ]));}))
      ],
     ]))))),
     if(activeTool.isEmpty)PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
