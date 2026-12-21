@@ -1135,8 +1135,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   ];
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
   for(var bi=0;bi<blurStrokes.length;bi++){final stroke=blurStrokes[bi];if(stroke.length<2)continue;final width=bi<blurWidths.length?blurWidths[bi]:(w/90).clamp(18,54).toDouble();final style=bi<blurStyles.length?blurStyles[bi]:0;final path=_blurStrokeArea(stroke,w,h,src,width);canvas.save();canvas.clipPath(path);canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint)..imageFilter=ImageFilter.blur(sigmaX:style==0?7:style==1?16:22,sigmaY:style==0?7:style==1?16:30));canvas.restore();}
-  for(var si=0;si<strokes.length;si++){final stroke=strokes[si];if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}final color=si<strokeColors.length?strokeColors[si]:const Color(0xFFFFD66B);final width=si<strokeWidths.length?strokeWidths[si]:(w/260).clamp(4,16).toDouble();final style=si<strokeStyles.length?strokeStyles[si]:0;if(style==2){canvas.drawPath(path,Paint()..color=color.withValues(alpha:.48)..strokeWidth=width*3.4..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,7)..style=PaintingStyle.stroke);}canvas.drawPath(path,Paint()..color=color.withValues(alpha:style==1?.62:1)..strokeWidth=width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
-  for(var bi=0;bi<blurStrokes.length;bi++){final stroke=blurStrokes[bi];if(stroke.length<2)continue;final path=Path()..moveTo(contentRect.left+stroke.first.dx*contentRect.width,contentRect.top+stroke.first.dy*contentRect.height);for(final point in stroke.skip(1)){path.lineTo(contentRect.left+point.dx*contentRect.width,contentRect.top+point.dy*contentRect.height);}final style=bi<blurStyles.length?blurStyles[bi]:0;final width=(bi<blurWidths.length?blurWidths[bi]:34)*(contentRect.width/sourceWidth);canvas.drawPath(path,Paint()..color=Colors.white.withValues(alpha:.25)..strokeWidth:width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..maskFilter=MaskFilter.blur(BlurStyle.normal,style==0?4:style==1?9:7)..style=PaintingStyle.stroke);}
+x=>x.replace("color.withValues(alpha:style==1?.62:1)","color.withValues(alpha:style==1 ? .62 : 1.0)")
+
   for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:overlayFont=='System'?TextStyle(color:overlayColor,fontSize:((w*.065).clamp(24,96).toDouble()*overlayScale).clamp(12,220),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5,offset:Offset(1,2))]):GoogleFonts.getFont(overlayFont,textStyle:TextStyle(color:overlayColor,fontSize:((w*.065).clamp(24,96).toDouble()*overlayScale).clamp(12,220),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5,offset:Offset(1,2))]))),textDirection:ui.TextDirection.rtl,textAlign:TextAlign.center)..layout(maxWidth:sw*.84);tp.paint(canvas,Offset((sw*overlayPosition.dx-tp.width/2).clamp(0.0,math.max(0.0,sw-tp.width)),(sh*overlayPosition.dy-tp.height/2).clamp(0.0,math.max(0.0,sh-tp.height))));}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
@@ -1151,6 +1151,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white,overlayFont='System';var overlayScale=1.0,overlayPosition=const Offset(.5,.5),textGestureScale=1.0;_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
    final size=MediaQuery.of(ctx).size;
+   final previewImageRect=Alignment.center.inscribe(applyBoxFit(BoxFit.contain,sourceSize,size).destination,Offset.zero&size);
    Widget tool(String key, IconData icon) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -1174,7 +1175,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
               border: Border.all(color: skin.accent.withValues(alpha: .3)),
             ),
             child: Icon(
-              key=='sound'?(muted?Icons.volume_off_rounded:Icons.volume_up_rounded):icon,
+              icon,
               color: activeTool == key ? skin.accent : Colors.white,
               size: 21,
             ),
@@ -1241,7 +1242,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      if(activeTool=='draw')...[
       SwitchListTile(dense:true,title:Text(t('الرسم','Draw'),style:const TextStyle(color:Colors.white)),value:drawing,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>drawing=v)),
       Text(t('نوع الفرشاة','Brush type'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)),
-      Row(children:[for(var i=0;i<3;i++)Expanded(child(Padding(padding:const EdgeInsets.symmetric(horizontal:4),child(ChoiceChip(label:Row(mainAxisSize:MainAxisSize.min,children:[Icon(i==0?Icons.edit_rounded:i==1?Icons.brush_rounded:Icons.auto_awesome_rounded,size:15,color:Colors.white),const SizedBox(width:4),Text(i==0?t('قلم','Pen'):i==1?t('عريض','Marker'):t('متوهج','Glow'),style:const TextStyle(color:Colors.white,fontSize:10))]),selected:brushStyle==i,onSelected:(_)=>setEditor(()=>brushStyle=i)))))]),
+      Row(children:[for(var i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Row(mainAxisSize:MainAxisSize.min,children:[Icon(i==0?Icons.edit_rounded:i==1?Icons.brush_rounded:Icons.auto_awesome_rounded,size:15,color:Colors.white),const SizedBox(width:4),Text(i==0?t('قلم','Pen'):i==1?t('عريض','Marker'):t('متوهج','Glow'),style:const TextStyle(color:Colors.white,fontSize:10))]),selected:brushStyle==i,onSelected:(_)=>setEditor(()=>brushStyle=i))))]),
       const SizedBox(height:7),Text(t('لون الفرشاة','Brush color'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w800)),
       Wrap(spacing:10,children:[for(final c in [Colors.white,Colors.yellow,Colors.orange,Colors.redAccent,Colors.pinkAccent,Colors.purpleAccent,Colors.lightBlueAccent,Colors.greenAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>brushColor=c),child:Container(width:27,height:27,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:brushColor==c?skin.accent:Colors.white54,width:brushColor==c?3:1))))]),
       slider(t('حجم الفرشاة','Brush size'),brushWidth,2,18,(v)=>setEditor(()=>brushWidth=v)),
@@ -1249,7 +1250,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
 
      if(activeTool=='blur')...[
       Text(t('اختر أسلوب التغبيش','Choose a blur style'),style:TextStyle(color:skin.accent,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:9),
-      Row(children:[for(var i=0;i<3;i++)Expanded(child(Padding(padding:const EdgeInsets.symmetric(horizontal:3),child(ChoiceChip(label:Column(mainAxisSize:MainAxisSize.min,children:[Icon(i==0?Icons.blur_circular_rounded:i==1?Icons.blur_on_rounded:Icons.grid_on_rounded,color:Colors.white,size:20),const SizedBox(height:4),Text(i==0?t('ناعم','Soft'):i==1?t('قوي','Strong'):t('فسيفساء','Mosaic'),style:const TextStyle(color:Colors.white,fontSize:10))]),selected:blurStyle==i,onSelected:(_)=>setEditor(()=>blurStyle=i)))))]),
+      Row(children:[for(var i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Column(mainAxisSize:MainAxisSize.min,children:[Icon(i==0?Icons.blur_circular_rounded:i==1?Icons.blur_on_rounded:Icons.grid_on_rounded,color:Colors.white,size:20),const SizedBox(height:4),Text(i==0?t('ناعم','Soft'):i==1?t('قوي','Strong'):t('فسيفساء','Mosaic'),style:const TextStyle(color:Colors.white,fontSize:10))]),selected:blurStyle==i,onSelected:(_)=>setEditor(()=>blurStyle=i))))]),
       slider(t('حجم الفرشاة','Brush size'),blurWidth,12,90,(v)=>setEditor(()=>blurWidth=v)),Text(t('مرّر إصبعك فوق المنطقة المطلوبة','Brush over the area you want to blur'),style:const TextStyle(color:Colors.white,fontSize:11)),
      ],
      if(activeTool=='filter')...[
@@ -1380,7 +1381,26 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     Widget panel(Widget content){return Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xCC171326),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:content);}
     return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
      Positioned.fill(child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio>0?controller.value.aspectRatio:16/9,child:VideoPlayer(controller)))),
-     if(activeTool=='subtitle'&&subtitleController.text.trim().isNotEmpty)Positioned.fill(child:LayoutBuilder(builder:(context,c){final w=c.maxWidth,h=c.maxHeight;return Stack(children:[Positioned(left:w*overlayPosition.dx-w*.42,top:h*overlayPosition.dy-30,width:w*.84,child:GestureDetector(onScaleStart:(_)=>textGestureScale=overlayScale,onScaleUpdate:(d)=>setEditor((){overlayPosition=Offset((overlayPosition.dx+d.focalPointDelta.dx/w).clamp(.05,.95),(overlayPosition.dy+d.focalPointDelta.dy/h).clamp(.05,.95));overlayScale=(textGestureScale*d.scale).clamp(.5,2.5);}),child:Center(child:Transform.scale(scale:overlayScale,child:Text(subtitleController.text,textAlign:TextAlign.center,style:(overlayFont=='System'?TextStyle(fontSize:24,fontWeight:FontWeight.w900):GoogleFonts.getFont(overlayFont,textStyle:const TextStyle(fontSize:24,fontWeight:FontWeight.w900))).copyWith(color:overlayColor,shadows:const [Shadow(color:Colors.black87,blurRadius:5)])))))]);})),
+      if(activeTool=='subtitle'&&subtitleController.text.trim().isNotEmpty)
+       Positioned.fill(
+        child:LayoutBuilder(builder:(context,c){
+         final w=c.maxWidth,h=c.maxHeight;
+         return Stack(children:[
+          Positioned(left:w*overlayPosition.dx-w*.42,top:h*overlayPosition.dy-30,width:w*.84,
+           child:GestureDetector(
+            onScaleStart:(_)=>textGestureScale=overlayScale,
+            onScaleUpdate:(d)=>setEditor((){
+             overlayPosition=Offset((overlayPosition.dx+d.focalPointDelta.dx/w).clamp(.05,.95).toDouble(),(overlayPosition.dy+d.focalPointDelta.dy/h).clamp(.05,.95).toDouble());
+             overlayScale=(textGestureScale*d.scale).clamp(.5,2.5).toDouble();
+            }),
+            child:Center(child:Transform.scale(scale:overlayScale,child:Text(subtitleController.text,textAlign:TextAlign.center,
+             style:(overlayFont=='System'?TextStyle(fontSize:24,fontWeight:FontWeight.w900):GoogleFonts.getFont(overlayFont,textStyle:const TextStyle(fontSize:24,fontWeight:FontWeight.w900))).copyWith(color:overlayColor,shadows:const [Shadow(color:Colors.black87,blurRadius:5)]),
+            ))),
+           ),
+          ),
+         ]);
+        }),
+       ),
      PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
      if(activeTool=='trim'||activeTool=='speed')PositionedDirectional(top:7,end:8,child:Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))),
      if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('trim',Icons.content_cut_rounded),tool('sound',muted?Icons.volume_off_rounded:Icons.volume_up_rounded),tool('speed',Icons.speed_rounded),tool('subtitle',Icons.text_fields_rounded)])),
