@@ -1180,34 +1180,6 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       ),
     );
    }
-   Widget modeButton(String value) {
-    final selected = mode == value;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4),
-      child: InkWell(
-        onTap: () => setEditor(() => mode = value),
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          width: 35,
-          height: 35,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: selected ? skin.accent : Colors.white.withValues(alpha: .1),
-            border: Border.all(color: skin.accent.withValues(alpha: .5)),
-          ),
-          child: Text(
-            value == 'normal' ? '∞' : value == 'once' ? '1' : '2',
-            style: TextStyle(
-              color: selected ? skin.bg : Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-      ),
-    );
-   }
    Widget panel(Widget content){return Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xCC171326),borderRadius:BorderRadius.circular(18),border:Border.all(color:skin.accent.withValues(alpha:.3))),child:content);}
    Widget slider(String label,double value,double min,double max,ValueChanged<double> onChanged)=>Row(children:[SizedBox(width:65,child:Text(label,style:TextStyle(color:skin.accent,fontSize:10))),Expanded(child:Slider(value:value,min:min,max:max,activeColor:skin.accent,onChanged:onChanged))]);
    return Dialog(backgroundColor:Colors.black,insetPadding:EdgeInsets.zero,child:SizedBox.expand(child:SafeArea(child:Stack(fit:StackFit.expand,children:[
@@ -1221,8 +1193,8 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
     if(activeTool=='crop')Positioned(left:cropRect.left*size.width,top:cropRect.top*size.height,width:cropRect.width*size.width,height:cropRect.height*size.height,child:GestureDetector(onPanStart:(d)=>cropDragStart=d.localPosition,onPanUpdate:(d)=>setEditor((){final dx=d.delta.dx/size.width,dy=d.delta.dy/size.height;cropRect=Rect.fromLTRB((cropRect.left+dx).clamp(0.0,.75),(cropRect.top+dy).clamp(0.0,.75),(cropRect.right+dx).clamp(.25,1.0),(cropRect.bottom+dy).clamp(.25,1.0));}),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Align(alignment:Alignment.bottomRight,child:GestureDetector(onPanUpdate:(d)=>setEditor((){cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,(cropRect.right+d.delta.dx/size.width).clamp(cropRect.left+.18,1.0),(cropRect.bottom+d.delta.dy/size.height).clamp(cropRect.top+.18,1.0));}),child:Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent,shape:BoxShape.circle),child:Icon(Icons.open_in_full,color:skin.bg,size:15))))))),
 
     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
-    PositionedDirectional(top:8,start:8,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
-    if(activeTool.isNotEmpty)PositionedDirectional(top:64,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.42),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
+    if(activeTool.isNotEmpty)PositionedDirectional(top:12,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.76),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
      if(activeTool=='crop')...[
       Text(t('حرّك الإطار واسحب زاويته لتغيير حجمه','Move the frame and drag its corner to resize'),style:const TextStyle(color:Colors.white,fontSize:12)),
@@ -1238,12 +1210,12 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       Wrap(spacing:9,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:27,height:27,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])
      ],
     ]))))),
-    PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
+    if(activeTool.isEmpty)PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
       Expanded(child:TextField(controller:captionController,minLines:1,maxLines:3,style:const TextStyle(color:Colors.white,fontSize:14),textDirection:ar?ui.TextDirection.rtl:ui.TextDirection.ltr,decoration:InputDecoration(isDense:true,hintText:t('اكتب رسالة…','Write a message…'),hintStyle:TextStyle(color:Colors.white.withValues(alpha:.55)),border:InputBorder.none))),
       
       const SizedBox(width:3),
-      Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode='once'),borderRadius:BorderRadius.circular(24),child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:mode=='once'?LinearGradient(colors:[skin.accent,skin.accent.withValues(alpha:.72)]):null,color:mode=='once'?null:Colors.white.withValues(alpha:.09),border:Border.all(color:skin.accent.withValues(alpha:.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.timer_outlined,size:17,color:mode=='once'?skin.bg:skin.accent),const SizedBox(width:6),Text(t('عرض مرة واحدة','View once'),style:TextStyle(color:mode=='once'?skin.bg:Colors.white,fontSize:11,fontWeight:FontWeight.w800))])))),
+      Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode=mode=='once'?'normal':'once'),borderRadius:BorderRadius.circular(24),child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:mode=='once'?LinearGradient(colors:[skin.accent,skin.accent.withValues(alpha:.72)]):null,color:mode=='once'?null:Colors.white.withValues(alpha:.09),border:Border.all(color:skin.accent.withValues(alpha:.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.timer_outlined,size:17,color:mode=='once'?skin.bg:skin.accent),const SizedBox(width:6),Text(t('عرض مرة واحدة','View once'),style:TextStyle(color:mode=='once'?skin.bg:Colors.white,fontSize:11,fontWeight:FontWeight.w800))])))),
       const SizedBox(width:4),
       IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:()async{try{_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions,overlayText:overlayTextController.text,overlayColor:overlayColor,cropRect:cropRect);_previewCaption=captionController.text.trim();if(ctx.mounted)Navigator.pop(ctx,mode);}catch(e){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20))
      ])
@@ -1262,7 +1234,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    final ext=f.name.split('.').last.toLowerCase();
    final name=rendered!=null?'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.png':(['png','webp','gif'].contains(ext)?f.name:'photo_'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg');
    final caption=_previewCaption;_previewCaption='';
-   await _upload(edited,name,mode=='normal'?'image':mode=='once'?'view_once':'view_twice',maxViews:mode=='twice'?2:1);
+   await _upload(edited,name,mode=='once'?'view_once':'image',maxViews:1);
    if(caption.isNotEmpty&&mounted){final draft=input.text;input.text=caption;await _sendText();input.text=draft;}
   }catch(e){_show(t('تعذر اختيار الصورة: $e','Could not select image: $e'));}
  }
