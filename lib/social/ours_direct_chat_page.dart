@@ -1201,13 +1201,26 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      ],
      if(activeTool=='draw')SwitchListTile(dense:true,title:Text(t('الرسم','Draw'),style:const TextStyle(color:Colors.white)),value:drawing,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>drawing=v)),
      if(activeTool=='filter')...[
-      slider(t('التعريض','Exposure'),exposure,-1,1,(v)=>setEditor(()=>exposure=v)),slider(t('التباين','Contrast'),contrast,.5,1.5,(v)=>setEditor(()=>contrast=v)),slider(t('التشبع','Saturation'),saturation,0,2,(v)=>setEditor(()=>saturation=v)),slider(t('الحرارة','Warmth'),warmth,-1,1,(v)=>setEditor(()=>warmth=v)),slider(t('الصبغة','Tint'),tint,-1,1,(v)=>setEditor(()=>tint=v)),
-      Wrap(spacing:3,children:[for(var i=0;i<15;i++)ChoiceChip(label:Text('\${i+1}'),selected:filter==i,onSelected:(_)=>setEditor(()=>filter=i))])
+      Text(t('اختر التأثير','Choose a look'),style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800,fontSize:12)),
+      const SizedBox(height:10),
+      SizedBox(height:100,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:15,separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(context,i)=>GestureDetector(onTap:()=>setEditor(()=>filter=i),child:Column(children:[
+       Container(width:66,height:66,padding:const EdgeInsets.all(2),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:filter==i?skin.accent:Colors.white24,width:filter==i?3:1)),child:ClipOval(child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(i,0,1,1,false),child:Image.memory(bytes,fit:BoxFit.cover)))),
+       const SizedBox(height:5),Text(i==0?t('أصلي','Original'):'${i}',style:TextStyle(color:filter==i?skin.accent:Colors.white70,fontSize:10,fontWeight:FontWeight.w700))
+      ])))),
+      slider(t('التعريض','Exposure'),exposure,-1,1,(v)=>setEditor(()=>exposure=v)),
+      slider(t('التباين','Contrast'),contrast,.5,1.5,(v)=>setEditor(()=>contrast=v)),
+      slider(t('التشبع','Saturation'),saturation,0,2,(v)=>setEditor(()=>saturation=v)),
+      slider(t('الحرارة','Warmth'),warmth,-1,1,(v)=>setEditor(()=>warmth=v)),
+      slider(t('الصبغة','Tint'),tint,-1,1,(v)=>setEditor(()=>tint=v)),
      ],
      if(activeTool=='text')...[
       TextField(controller:overlayTextController,onChanged:(_)=>setEditor((){}),style:TextStyle(color:overlayColor,fontWeight:FontWeight.w800),decoration:InputDecoration(hintText:t('اكتب النص على الصورة','Type text on photo'),hintStyle:const TextStyle(color:Colors.white54),isDense:true)),
-      const SizedBox(height:8),
-      Wrap(spacing:9,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:27,height:27,decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])
+      const SizedBox(height:10),
+      Text(t('لون النص','Text color'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)),
+      const SizedBox(height:7),
+      SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:[for(final c in [Colors.white,Colors.black,Colors.redAccent,Colors.orange,Colors.yellow,Colors.greenAccent,Colors.lightBlueAccent,Colors.pinkAccent,skin.accent,Colors.purpleAccent,Colors.cyanAccent])GestureDetector(onTap:()=>setEditor(()=>overlayColor=c),child:Container(width:30,height:30,margin:const EdgeInsetsDirectional.only(end:9),decoration:BoxDecoration(color:c,shape:BoxShape.circle,border:Border.all(color:overlayColor==c?skin.accent:Colors.white54,width:overlayColor==c?3:1))))])),
+      Text(t('نمط الخط','Text style'),style:TextStyle(color:skin.accent,fontSize:11,fontWeight:FontWeight.w700)),
+      Wrap(spacing:7,runSpacing:5,children:[for(final font in ['System','Noto Sans Arabic','Cairo','Tajawal','Roboto','Inter','Lato'])ChoiceChip(label:Text(font,style:TextStyle(color:Colors.white,fontSize:10)),selected:false,onSelected:(_){})])
      ],
     ]))))),
     if(activeTool.isEmpty)PositionedDirectional(start:9,end:9,bottom:8,child:panel(Column(mainAxisSize:MainAxisSize.min,children:[
