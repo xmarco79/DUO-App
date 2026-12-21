@@ -1093,7 +1093,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   }
   return ColorFilter.matrix(combined.expand((row)=>row).toList());
  }
- Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{List<List<Offset>> redactions=const [],String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0,String overlayText='',Color overlayColor=Colors.white}) async{
+ Future<Uint8List> _renderEditedImage(Uint8List bytes,int filter,double crop,List<List<Offset>> strokes,{List<List<Offset>> redactions=const [],String ratio='free',int quarterTurns=0,bool flipH=false,bool flipV=false,bool hd=true,double exposure=0,double contrast=1,double saturation=1,double warmth=0,double tint=0,double rotationDegrees=0,String overlayText='',Color overlayColor=Colors.white,Rect? cropRect}) async{
   final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();final source=frame.image;
   final recorder=ui.PictureRecorder();final canvas=Canvas(recorder);
   final w=source.width.toDouble(),h=source.height.toDouble();
@@ -1106,7 +1106,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
   var sw=w,sh=h;
   if(sourceAspect>targetAspect){sw=h*targetAspect;}else{sh=w/targetAspect;}
   sw/=crop;sh/=crop;
-  final src=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh),dst=Rect.fromLTWH(0,0,sw,sh);
+  final baseSrc=Rect.fromLTWH((w-sw)/2,(h-sh)/2,sw,sh);final src=cropRect==null?baseSrc:Rect.fromLTRB(baseSrc.left+baseSrc.width*cropRect.left,baseSrc.top+baseSrc.height*cropRect.top,baseSrc.left+baseSrc.width*cropRect.right,baseSrc.top+baseSrc.height*cropRect.bottom);sw=src.width;sh=src.height;final dst=Rect.fromLTWH(0,0,sw,sh);
   final turns=quarterTurns%4;
   final radians=turns*math.pi/2+rotationDegrees*math.pi/180;
   final outW=(sw*math.cos(radians).abs()+sh*math.sin(radians).abs()),outH=(sw*math.sin(radians).abs()+sh*math.cos(radians).abs());
@@ -1143,6 +1143,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
  Future<String?> _previewMedia({required Uint8List bytes,required String name,required bool video}) async{
   var mode='normal',filter=0,exposure=0.0,contrast=1.0,saturation=1.0,warmth=0.0,tint=0.0,crop=1.0,rotationDegrees=0.0;
   var cropRatio='free',quarterTurns=0,flipH=false,flipV=false,drawing=false,privacyMode=false,hd=true,showOriginal=false,activeTool='';
+  var cropRect=const Rect.fromLTWH(.08,.08,.92,.92),cropDragStart=Offset.zero; 
   var strokes=<List<Offset>>[],redactions=<List<Offset>>[],activeStroke=<Offset>[];
   final captionController=TextEditingController(),overlayTextController=TextEditingController();var overlayColor=Colors.white;_previewCaption='';_editedPreviewBytes=null;
   final result=await showDialog<String>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setEditor){
@@ -1217,13 +1218,14 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      child:Center(child:Transform.scale(scale:crop,child:RotatedBox(quarterTurns:quarterTurns,child:Transform(alignment:Alignment.center,transform:Matrix4.diagonal3Values(flipH?-1:1,flipV?-1:1,1),child:ColorFiltered(colorFilter:_mediaPreviewColorFilter(filter,exposure,contrast,saturation,showOriginal,warmth:warmth,tint:tint),child:Image.memory(bytes,fit:BoxFit.contain,width:size.width,height:size.height)))))),
     )),
     Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_PreviewStrokePainter([...strokes,if(activeStroke.isNotEmpty&&!privacyMode)activeStroke],redactions:[...redactions,if(activeStroke.isNotEmpty&&privacyMode)activeStroke])))),
+    if(activeTool=='crop')Positioned(left:cropRect.left*size.width,top:cropRect.top*size.height,width:cropRect.width*size.width,height:cropRect.height*size.height,child:GestureDetector(onPanStart:(d)=>cropDragStart=d.localPosition,onPanUpdate:(d)=>setEditor((){final dx=d.delta.dx/size.width,dy=d.delta.dy/size.height;cropRect=Rect.fromLTRB((cropRect.left+dx).clamp(0.0,.75),(cropRect.top+dy).clamp(0.0,.75),(cropRect.right+dx).clamp(.25,1.0),(cropRect.bottom+dy).clamp(.25,1.0));}),child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:skin.accent,width:2),color:skin.accent.withValues(alpha:.06)),child:Align(alignment:Alignment.bottomRight,child:GestureDetector(onPanUpdate:(d)=>setEditor((){cropRect=Rect.fromLTRB(cropRect.left,cropRect.top,(cropRect.right+d.delta.dx/size.width).clamp(cropRect.left+.18,1.0),(cropRect.bottom+d.delta.dy/size.height).clamp(cropRect.top+.18,1.0));}),child:Container(width:28,height:28,decoration:BoxDecoration(color:skin.accent,shape:BoxShape.circle),child:Icon(Icons.open_in_full,color:skin.bg,size:15))))))),
+
     PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
     PositionedDirectional(top:8,start:8,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded)])),
     if(activeTool.isNotEmpty)PositionedDirectional(top:64,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.42),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
      if(activeTool=='crop')...[
-      Text(t('اسحب إطار القص بحرية حول الجزء الذي تريد الاحتفاظ به','Drag the crop frame freely around the area to keep'),style:const TextStyle(color:Colors.white,fontSize:12)),
-      slider(t('حجم الإطار','Frame size'),crop,1,2,(v)=>setEditor(()=>crop=v)),
+      Text(t('حرّك الإطار واسحب زاويته لتغيير حجمه','Move the frame and drag its corner to resize'),style:const TextStyle(color:Colors.white,fontSize:12)),
      ],
      if(activeTool=='draw')SwitchListTile(dense:true,title:Text(t('الرسم','Draw'),style:const TextStyle(color:Colors.white)),value:drawing,activeColor:skin.accent,onChanged:(v)=>setEditor(()=>drawing=v)),
      if(activeTool=='filter')...[
@@ -1243,7 +1245,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
       const SizedBox(width:3),
       Padding(padding:const EdgeInsetsDirectional.only(start:4),child:InkWell(onTap:()=>setEditor(()=>mode='once'),borderRadius:BorderRadius.circular(24),child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:mode=='once'?LinearGradient(colors:[skin.accent,skin.accent.withValues(alpha:.72)]):null,color:mode=='once'?null:Colors.white.withValues(alpha:.09),border:Border.all(color:skin.accent.withValues(alpha:.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.timer_outlined,size:17,color:mode=='once'?skin.bg:skin.accent),const SizedBox(width:6),Text(t('عرض مرة واحدة','View once'),style:TextStyle(color:mode=='once'?skin.bg:Colors.white,fontSize:11,fontWeight:FontWeight.w800))])))),
       const SizedBox(width:4),
-      IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:()async{try{_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions,overlayText:overlayTextController.text,overlayColor:overlayColor);_previewCaption=captionController.text.trim();if(ctx.mounted)Navigator.pop(ctx,mode);}catch(e){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20))
+      IconButton.filled(constraints:const BoxConstraints.tightFor(width:42,height:42),padding:EdgeInsets.zero,onPressed:()async{try{_editedPreviewBytes=await _renderEditedImage(bytes,filter,crop,strokes,ratio:cropRatio,quarterTurns:quarterTurns,flipH:flipH,flipV:flipV,hd:hd,exposure:exposure,contrast:contrast,saturation:saturation,warmth:warmth,tint:tint,rotationDegrees:rotationDegrees,redactions:redactions,overlayText:overlayTextController.text,overlayColor:overlayColor,cropRect:cropRect);_previewCaption=captionController.text.trim();if(ctx.mounted)Navigator.pop(ctx,mode);}catch(e){_show(t('تعذر تطبيق التعديلات','Could not apply edits'));}},style:IconButton.styleFrom(backgroundColor:skin.accent,foregroundColor:skin.bg),icon:const Icon(Icons.send_rounded,size:20))
      ])
     ])))
    ]))));
