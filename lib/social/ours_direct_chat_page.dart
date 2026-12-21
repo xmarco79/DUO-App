@@ -1233,7 +1233,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
      const SizedBox(width:8),
      Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(tooltip:t('اعتماد','Apply'),onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))
     ])),
-    if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded),tool('blur',Icons.blur_on_rounded)])),
+     if(activeTool.isEmpty)Positioned(top:8,right:8,child:Column(mainAxisSize:MainAxisSize.min,children:[tool('crop',Icons.crop_rounded),tool('draw',Icons.draw_rounded),tool('filter',Icons.auto_awesome_rounded),tool('quality',Icons.hd_rounded),tool('text',Icons.text_fields_rounded),tool('blur',Icons.blur_on_rounded)])),
     if(activeTool.isNotEmpty)PositionedDirectional(top:56,start:12,end:12,child:ConstrainedBox(constraints:BoxConstraints(maxWidth:size.width-24,maxHeight:size.height*.68),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
      if(activeTool=='crop')...[
@@ -1403,7 +1403,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
        ),
      PositionedDirectional(top:7,start:8,child:Material(color:Colors.black.withValues(alpha:.32),shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>Navigator.pop(ctx,null),icon:const Icon(Icons.close_rounded,color:Colors.white)))),
      if(activeTool=='trim'||activeTool=='speed')PositionedDirectional(top:7,end:8,child:Material(color:skin.accent,shape:const CircleBorder(),child:IconButton(onPressed:exporting?null:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.check_rounded,color:skin.bg)))),
-     if(activeTool.isEmpty)PositionedDirectional(top:8,start:54,end:8,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[tool('trim',Icons.content_cut_rounded),tool('sound',muted?Icons.volume_off_rounded:Icons.volume_up_rounded),tool('speed',Icons.speed_rounded),tool('subtitle',Icons.text_fields_rounded)])),
+      if(activeTool.isEmpty)Positioned(top:8,right:8,child:Column(mainAxisSize:MainAxisSize.min,children:[tool('trim',Icons.content_cut_rounded),tool('sound',muted?Icons.volume_off_rounded:Icons.volume_up_rounded),tool('speed',Icons.speed_rounded),tool('subtitle',Icons.text_fields_rounded)])),
      if(activeTool.isNotEmpty&&activeTool!='trim')PositionedDirectional(start:10,end:10,bottom:activeTool=='speed'?104:92,child:ConstrainedBox(constraints:BoxConstraints(maxHeight:size.height*.34),child:panel(SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:Text(activeTool,style:TextStyle(color:skin.accent,fontWeight:FontWeight.w800))),IconButton(onPressed:()=>setEditor(()=>activeTool=''),icon:Icon(Icons.close,color:skin.accent,size:17))]),
       if(activeTool=='sound')Text(muted?t('الصوت مكتوم','Audio muted'):t('الصوت يعمل','Audio on'),style:const TextStyle(color:Colors.white)),
