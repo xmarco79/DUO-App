@@ -1134,7 +1134,7 @@ class _OursDirectChatPageState extends State<OursDirectChatPage>{
    <double>[.9,.08,.02,0,10,.02,.88,.04,0,2,.02,.06,.82,0,0,0,0,0,1,0],
   ];
   canvas.drawImageRect(source,src,dst,Paint()..filterQuality=FilterQuality.high..colorFilter=_mediaPreviewColorFilter(filter,exposure,contrast,saturation,false,warmth:warmth,tint:tint));
-  for(var si=0;si<strokes.length;si++){final stroke=strokes[si];if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color:(si<strokeColors.length?strokeColors[si]:const Color(0xFFFFD66B))..strokeWidth=si<strokeWidths.length?strokeWidths[si]:(w/260).clamp(4,16).toDouble()..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
+  for(var si=0;si<strokes.length;si++){final stroke=strokes[si];if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color:(si<strokeColors.length?strokeColors[si]:const Color(0xFFFFD66B))..strokeWidth=(si<strokeWidths.length?strokeWidths[si]:(w/260).clamp(4,16).toDouble())..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke);}
   for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*w-src.left,stroke.first.dy*h-src.top);for(final point in stroke.skip(1)){path.lineTo(point.dx*w-src.left,point.dy*h-src.top);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=(w/13).clamp(24,110).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
   if(overlayText.trim().isNotEmpty){final tp=TextPainter(text:TextSpan(text:overlayText,style:TextStyle(fontFamily:overlayFont=='System'?null:overlayFont,color:overlayColor,fontSize:(w*.065).clamp(24,96).toDouble(),fontWeight:FontWeight.w800,shadows:const [Shadow(color:Colors.black54,blurRadius:5,offset:Offset(1,2))])),textDirection:ui.TextDirection.rtl,textAlign:TextAlign.center)..layout(maxWidth:sw*.84);tp.paint(canvas,Offset((sw-tp.width)/2,(sh-tp.height)/2));}
   final picture=recorder.endRecording();final image=await picture.toImage(math.max(1,(outW*outputScale).round()),math.max(1,(outH*outputScale).round()));final data=await image.toByteData(format:ui.ImageByteFormat.png);
@@ -4051,13 +4051,13 @@ class _ChatDetailTile extends StatelessWidget{
 
 
 class _PreviewStrokePainter extends CustomPainter{
- final List<List<Offset>> strokes,redactions;
- const _PreviewStrokePainter(this.strokes,{this.redactions=const []});
+ final List<List<Offset>> strokes,redactions;final List<Color> strokeColors;final List<double> strokeWidths;
+ const _PreviewStrokePainter(this.strokes,{this.redactions=const [],this.strokeColors=const [],this.strokeWidths=const []});
  @override void paint(Canvas canvas,Size size){
-  for(final stroke in strokes){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final point in stroke.skip(1)){path.lineTo(point.dx*size.width,point.dy*size.height);}canvas.drawPath(path,Paint()..color=const Color(0xFFFFD66B)..strokeWidth=4..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
+  for(var i=0;i<strokes.length;i++){final stroke=strokes[i];if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final point in stroke.skip(1)){path.lineTo(point.dx*size.width,point.dy*size.height);}final color=i<strokeColors.length?strokeColors[i]:const Color(0xFFFFD66B);final width=i<strokeWidths.length?strokeWidths[i]:4.0;final paint=Paint()..color=color..strokeWidth=width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke;if(i<strokeWidths.length&&strokeWidths[i]>7){paint.maskFilter=const MaskFilter.blur(BlurStyle.normal,2.5);}canvas.drawPath(path,paint);}
   for(final stroke in redactions){if(stroke.length<2)continue;final path=Path()..moveTo(stroke.first.dx*size.width,stroke.first.dy*size.height);for(final point in stroke.skip(1)){path.lineTo(point.dx*size.width,point.dy*size.height);}canvas.drawPath(path,Paint()..color=Colors.black..strokeWidth=26..strokeCap=StrokeCap.round..style=PaintingStyle.stroke);}
  }
- @override bool shouldRepaint(covariant _PreviewStrokePainter old)=>old.strokes!=strokes||old.redactions!=redactions;
+ @override bool shouldRepaint(covariant _PreviewStrokePainter old)=>old.strokes!=strokes||old.redactions!=redactions||old.strokeColors!=strokeColors||old.strokeWidths!=strokeWidths;
 }
 
 
